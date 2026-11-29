@@ -12,7 +12,7 @@
 
 **HookWise turns monitoring and security alerts into the right ConnectWise Manage ticket, once.**
 
-Point Uptime Kuma, Zabbix, Grafana, Datadog, CIPP or any JSON webhook at a HookWise endpoint. HookWise works out which customer the alert belongs to, opens, updates or closes the matching ticket without creating duplicates, and keeps retrying until ConnectWise accepts it.
+Point Uptime Kuma, Zabbix, Grafana, Datadog, CIPP or any JSON webhook at a HookWise endpoint. HookWise works out which customer the alert belongs to, opens, updates or closes the matching ticket without creating duplicates, and retries failed ConnectWise deliveries up to the endpoint's retry limit; exhausted or non-retryable deliveries move to a dead-letter queue for operator replay.
 
 ## ✨ Why HookWise
 
@@ -31,6 +31,8 @@ Endpoint configuration → **5. Additional Delivery** controls ConnectWise deliv
 and whether Forwarding connectors may listen (both enabled by default), and lists
 the attached connectors. Disable ConnectWise delivery for external-webhook-only use.
 See [Forwarding](docs/CUSTOMER_WEBHOOKS.md) for setup, delivery guarantees and the receiver contract.
+Completed Forwarding payloads are discarded immediately and history follows the
+configured log-retention period.
 
 ---
 
