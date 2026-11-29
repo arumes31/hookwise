@@ -882,6 +882,10 @@ and GitHub's [environment protection rules](https://docs.github.com/en/actions/r
 
 ### Database Migrations
 
+Web, worker and Beat startup automatically apply pending database migrations under
+a database lock. Failed migrations stop startup; `AUTO_DB_UPGRADE=false` is available
+for separately managed migration workflows.
+
 When changing `models.py`:
 
 ```bash
