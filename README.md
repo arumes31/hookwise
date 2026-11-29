@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="static/img/logo.png" alt="HookWise Logo" width="200">
+  <img src="./assets/readme/hero.svg" width="100%" alt="HookWise turns alerts from Uptime Kuma, Zabbix, Grafana, Datadog and CIPP into deduplicated ConnectWise Manage tickets">
 </p>
 
 # HookWise
@@ -10,9 +10,20 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Docker](https://img.shields.io/badge/docker-ready-blue.svg?logo=docker&logoColor=white)](https://www.docker.com/)
 
-**Enterprise-Grade Webhook Router & ConnectWise Bridge**
+**HookWise turns monitoring and security alerts into the right ConnectWise Manage ticket, once.**
 
-HookWise is a high-performance webhook router that connects monitoring and security sources such as Uptime Kuma, Zabbix, Grafana, Datadog, and CIPP to **ConnectWise Manage** tickets. It provides company-aware duplicate detection, durable asynchronous delivery, optional local AI analysis, and configuration/asset association.
+Point Uptime Kuma, Zabbix, Grafana, Datadog, CIPP or any JSON webhook at a HookWise endpoint. HookWise works out which customer the alert belongs to, opens, updates or closes the matching ticket without creating duplicates, and retries failed ConnectWise deliveries up to the endpoint's retry limit; exhausted or non-retryable deliveries move to a dead-letter queue for operator replay.
+
+## ✨ Why HookWise
+
+- **Right company, right board:** company comes from `#CW<ID>` tags, JSONPath mappings, regex rules or a global TenantMap, and regex routing picks board and priority. See [Dynamic Company Identification](#-dynamic-company-identification).
+- **One ticket per problem:** recovery events close the ticket, repeats add notes, and open tickets are revalidated in ConnectWise before reuse.
+- **Nothing gets lost:** each webhook and its delivery intent are committed to PostgreSQL before queuing; an outbox recovers them if Redis is down, and exhausted deliveries land in a replayable dead-letter queue.
+- **Quiet during maintenance:** recurring maintenance windows and heartbeat alerts for endpoints that stop sending data.
+- **Optional local AI:** with the bundled Compose `hookwise-llm` service, Ollama adds an internal root-cause note to new tickets without sending payloads off-host. Pointing `OLLAMA_HOST` at a remote service sends alert payloads there.
+- **Operator console:** live activity feed, history with replay, RBAC with Entra ID sign-in, and encrypted configuration backups.
+
+### Forwarding to customer systems
 
 Customer-owned alarm chains can receive matching alerts through **Forwarding**:
 configure a customer, source endpoint, HTTPS target and minimum numeric score.
@@ -20,11 +31,8 @@ Endpoint configuration → **5. Additional Delivery** controls ConnectWise deliv
 and whether Forwarding connectors may listen (both enabled by default), and lists
 the attached connectors. Disable ConnectWise delivery for external-webhook-only use.
 See [Forwarding](docs/CUSTOMER_WEBHOOKS.md) for setup, delivery guarantees and the receiver contract.
-
-Web, worker and Beat startup automatically apply pending database migrations under
-a database lock. Failed migrations stop startup; `AUTO_DB_UPGRADE=false` is available
-for separately managed migration workflows. Completed Forwarding payloads are
-discarded immediately and history follows the configured log-retention period.
+Completed Forwarding payloads are discarded immediately and history follows the
+configured log-retention period.
 
 ---
 
@@ -69,52 +77,6 @@ Requirements: Docker Engine with Docker Compose and ConnectWise Manage API crede
 4. For local HTTP-only evaluation, add `SESSION_COOKIE_SECURE=false` to the shared Compose environment, then open `http://localhost:5000` and sign in as `admin` with the configured `GUI_PASSWORD`. The one-shot `hookwise-migrate` service applies database migrations and bootstraps this account before the application services start.
 
 Never deploy the sample passwords or keys. For production, place HookWise behind an HTTPS reverse proxy and keep secure session cookies enabled. If AI RCA is enabled, pull the default model once with `docker exec hookwise-llm ollama pull qwen3.5:4b`. See the [operator runbook](docs/RUNBOOK.md) for health checks, recovery, secret rotation, and DLQ procedures.
-
-### Image channels and production approval
-
-The GHCR workflow runs the existing CI quality gates, builds a candidate image,
-scans that exact digest, and runs migrations, readiness, CSRF login, dashboard,
-and authenticated API checks against disposable PostgreSQL and Redis services.
-Candidates use `candidate-<commit>-<run>-<attempt>` tags. Promotion copies the
-tested digest to its final tags without rebuilding it.
-
-| Source | Published channel after validation | Approval |
-| --- | --- | --- |
-| `dev` branch | `dev` and a commit tag | Automatic, non-production |
-| `main` branch | `main`, `latest`, and a commit tag | `production` environment |
-| Stable `v*` semantic version tag | Version, major.minor, `latest`, and a commit tag | `production` environment |
-| Prerelease version tag | Prerelease and a commit tag; does not move `latest` | `production` environment |
-| Pull request or manual run on another branch | Local build and scan only | No publication |
-
-Before enabling production publication, a repository administrator must configure
-[Settings → Environments → production](https://github.com/arumes31/hookwise/settings/environments):
-
-1. Enable **Required reviewers** and add `arumes31` and every current collaborator.
-   Any one listed reviewer can approve. GitHub supports at most six users or teams;
-   an organization repository can use a team for a larger collaborator group.
-   Keep the reviewer list in sync when collaborators change.
-2. Leave **Prevent self-review** off if the person pushing the change should also
-   be able to approve it. Disable administrator bypass of protection rules.
-3. Restrict deployment branches/tags to the `main` branch and `v*` tags. The `dev`
-   environment can allow the `dev` branch without required reviewers.
-
-The promotion job refuses to update production aliases if the required-reviewer
-rule is absent or cannot be verified. In Actions, open the successful candidate
-run, inspect its commit/digest summary, then choose **Review deployments →
-production → Approve and deploy**. This updates GHCR tags; the production host
-still needs to pull and restart its containers (or use its existing update service).
-
-Each promotion saves an `image-digest-*` artifact with the candidate digest and
-previous `latest` digest. When `latest` moves, `rollback` retains its previous
-image. To roll back, use the recorded `ghcr.io/arumes31/hookwise@sha256:...`
-reference for all four HookWise services, including the migration service, and
-recreate them. Image rollback does not undo database migrations; check schema
-compatibility and restore the database backup if required. Package cleanup keeps
-`latest`, `main`, `dev`, and `rollback`; avoid cleaning pending candidates before
-approving them. If a pending digest is deleted, rerun the build and staging checks.
-
-This follows the [FortiGate image promotion flow](https://github.com/arumes31/fortigate-scp-backup/blob/main/.github/workflows/image-pipeline.yml)
-and GitHub's [environment protection rules](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments).
 
 ---
 
@@ -872,7 +834,60 @@ uv tool install pre-commit   # or: pipx install pre-commit
 pre-commit install
 ```
 
+### Release images and production approval
+
+The GHCR workflow runs the existing CI quality gates, builds a candidate image,
+scans that exact digest, and runs migrations, readiness, CSRF login, dashboard,
+and authenticated API checks against disposable PostgreSQL and Redis services.
+Candidates use `candidate-<commit>-<run>-<attempt>` tags. Promotion copies the
+tested digest to its final tags without rebuilding it.
+
+| Source | Published channel after validation | Approval |
+| --- | --- | --- |
+| `dev` branch | `dev` and a commit tag | Automatic, non-production |
+| `main` branch | `main`, `latest`, and a commit tag | `production` environment |
+| Stable `v*` semantic version tag | Version, major.minor, `latest`, and a commit tag | `production` environment |
+| Prerelease version tag | Prerelease and a commit tag; does not move `latest` | `production` environment |
+| Pull request or manual run on another branch | Local build and scan only | No publication |
+
+Before enabling production publication, a repository administrator must configure
+[Settings → Environments → production](https://github.com/arumes31/hookwise/settings/environments):
+
+1. Enable **Required reviewers** and add `arumes31` and every current collaborator.
+   Any one listed reviewer can approve. GitHub supports at most six users or teams;
+   an organization repository can use a team for a larger collaborator group.
+   Keep the reviewer list in sync when collaborators change.
+2. Leave **Prevent self-review** off if the person pushing the change should also
+   be able to approve it. Disable administrator bypass of protection rules.
+3. Restrict deployment branches/tags to the `main` branch and `v*` tags. The `dev`
+   environment can allow the `dev` branch without required reviewers.
+
+The promotion job refuses to update production aliases if the required-reviewer
+rule is absent or cannot be verified. In Actions, open the successful candidate
+run, inspect its commit/digest summary, then choose **Review deployments →
+production → Approve and deploy**. This updates GHCR tags; the production host
+still needs to pull and restart its containers (or use its existing update service).
+
+Each promotion saves an `image-digest-*` artifact with the candidate digest and
+previous `latest` digest. When `latest` moves, `rollback` retains its previous
+image. To roll back, use the recorded `ghcr.io/arumes31/hookwise@sha256:...`
+reference for all four HookWise services, including the migration service, and
+recreate them. Image rollback does not undo database migrations; check schema
+compatibility and restore the database backup if required. Package cleanup keeps
+`latest`, `main`, `dev`, and `rollback`; avoid cleaning pending candidates before
+approving them. If a pending digest is deleted, rerun the build and staging checks.
+
+This follows the [FortiGate image promotion flow](https://github.com/arumes31/fortigate-scp-backup/blob/main/.github/workflows/image-pipeline.yml)
+and GitHub's [environment protection rules](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments).
+
 ### Database Migrations
+
+Web, worker and Beat startup automatically apply pending database migrations under
+a database lock. Failed migrations stop startup; `AUTO_DB_UPGRADE=false` is available
+for separately managed migration workflows.
+The bundled Compose files still run `flask db upgrade` in the one-shot `hookwise-migrate`
+service (followed by `flask bootstrap-admin`) before the other services start; for
+separately managed migrations, change that command to keep only `flask bootstrap-admin`.
 
 When changing `models.py`:
 
