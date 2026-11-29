@@ -20,7 +20,7 @@ Point Uptime Kuma, Zabbix, Grafana, Datadog, CIPP or any JSON webhook at a HookW
 - **One ticket per problem:** recovery events close the ticket, repeats add notes, and open tickets are revalidated in ConnectWise before reuse.
 - **Nothing gets lost:** each webhook and its delivery intent are committed to PostgreSQL before queuing; an outbox recovers them if Redis is down, and exhausted deliveries land in a replayable dead-letter queue.
 - **Quiet during maintenance:** recurring maintenance windows and heartbeat alerts for endpoints that stop sending data.
-- **Optional local AI:** Ollama adds an internal root-cause note to new tickets; no payload leaves your network.
+- **Optional local AI:** with the bundled Compose `hookwise-llm` service, Ollama adds an internal root-cause note to new tickets without sending payloads off-host. Pointing `OLLAMA_HOST` at a remote service sends alert payloads there.
 - **Operator console:** live activity feed, history with replay, RBAC with Entra ID sign-in, and encrypted configuration backups.
 
 ### Forwarding to customer systems
@@ -885,6 +885,9 @@ and GitHub's [environment protection rules](https://docs.github.com/en/actions/r
 Web, worker and Beat startup automatically apply pending database migrations under
 a database lock. Failed migrations stop startup; `AUTO_DB_UPGRADE=false` is available
 for separately managed migration workflows.
+The bundled Compose files still run `flask db upgrade` in the one-shot `hookwise-migrate`
+service (followed by `flask bootstrap-admin`) before the other services start; for
+separately managed migrations, change that command to keep only `flask bootstrap-admin`.
 
 When changing `models.py`:
 
