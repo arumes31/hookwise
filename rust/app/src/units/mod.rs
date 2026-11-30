@@ -69,7 +69,9 @@ pub fn router() -> Router<Original> {
             "/settings/account/sessions/{session_id}/revoke",
             any(route_9),
         )
-        .route("/w/{config_id}", any(route_10))
+        .route("/socket.io/", any(route_10))
+        .route("/socket.io/{*rest}", any(route_11))
+        .route("/w/{config_id}", any(route_12))
         .fallback(original::proxy)
 }
 
@@ -157,6 +159,25 @@ async fn route_9(State(original): State<Original>, req: Request) -> Response {
 }
 
 async fn route_10(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle("/socket.io/", HashMap::new(), req).await
+}
+
+async fn route_11(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle(
+        "/socket.io/{*rest}",
+        path_params("/socket.io/{*rest}", req.uri().path()),
+        req,
+    )
+    .await
+}
+
+async fn route_12(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
