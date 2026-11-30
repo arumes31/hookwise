@@ -6,6 +6,10 @@ c7e9f1a3b5d7
 <uuid>	\N	login	operator	User operator logged in	<ts>
 <uuid>	\N	login	viewer	User viewer logged in	<ts>
 <uuid>	\N	perm_denied	viewer	viewer lacks user:read for /api/users	<ts>
+<uuid>	\N	rotate_token	admin	fixture audit 3 <b>	<ts>
+<uuid>	\N	update	admin	fixture audit 1 <b>	<ts>
+<uuid>	cfg-alpha-0000000000000000000000000000000000000000000000000001	create	\N	fixture audit 0 <b>	<ts>
+<uuid>	cfg-alpha-0000000000000000000000000000000000000000000000000001	delete	admin	fixture audit 2 <b>	<ts>
 ## table cipp_defender_incident_state
 ## table customer_webhook
 ## table customer_webhook_delivery
@@ -61,23 +65,35 @@ c7e9f1a3b5d7
 <uuid>	<uuid>	<ts>	backfill
 <uuid>	<uuid>	<ts>	backfill
 ## table saved_history_search
+<uuid>	<uuid>	Failed alpha	{"status": "failed", "endpoint_id": "cfg-alpha-0000000000000000000000000000000000000000000000000001"}	<ts>	<ts>
 ## table ticket_operation
 ## table user
-<uuid>	admin	scrypt:32768:8:1$8zdXkebq49AQ7dO5$2198900d4d3c966144e846a48f7a1690a733bc7b33898afaab49d71dfff6fe4d0a1d40ffcae69594e0a494373e54bdff3d21728480c06f311d60a51c1760b3b1	\N	False	admin	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
-<uuid>	operator	scrypt:32768:8:1$QXbDJlsz8Ij8ghUa$41a3d66c15feec52bc2b5dda971ed82c4ae244e7df6beded85cc7894b5d8dcc76cd6eae5cb4abad870314f1ed2311dea1f3ee448949d012c2e7436ec5cf60a54	\N	False	user	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
-<uuid>	viewer	scrypt:32768:8:1$p2TBRKwdUKKO57kA$f5a56d3d17b2dba75785cfaaa0daa22f6c2b757470c640f4acd7ff4f604f738228ee1c7ce5acb16fdf3750dc411ce2e05c28ad5444674a7ad9dbbc8a624e2fd3	\N	False	viewer	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
+<uuid>	admin	scrypt:32768:8:1$HA8oIAsHwoufbMkI$813845fd8c06ad846a5dbd607ce5a32387caf3c2bfc2932864a53f9c46b81446da2fc2c0ef21b007732b528d8a9768f8e295edb3c4e4c59029c3cdda3fddf767	\N	False	admin	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
+<uuid>	operator	scrypt:32768:8:1$Vj8efEEOubgwzsK0$65c34242ee96f096dd6743d01719526acd8563feb55cfc4c3676ee87c10f934ab391a58a65af61bdb6a996c5d69786ed0b0a38f5ed127bbf5b2a87c6c5dba561	\N	False	user	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
+<uuid>	viewer	scrypt:32768:8:1$2ghuFUjLfL9Ox6BK$9008b14784a4e20672dc2b9122c829d8b485eed485b96e98daad196224e9c4fc6b964e6b1508abe48c262bb82d68848b20b252a5e45c450e78a15265f6139ed1	\N	False	viewer	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
 ## table user_preference
 ## table webhook_config
 cfg-alpha-0000000000000000000000000000000000000000000000000001	Alpha uptime	fernet(alpha-bearer-token-0001)	ACME	Service Board	New	\N	\N	\N	Priority 3	heartbeat.status	0	1	\N	\N	\N	\N	\N	\N	<ts>	\N	True	False	\N	\N	False	1	\N	False	True	False	OK	\N	\N	\N	\N	False	24	\N	\N	\N	60	True	5	1	300	False	\N	\N	60	\N	False	\N	\N	\N	True	True
 cfg-bravo-0000000000000000000000000000000000000000000000000002	Bravo backups	fernet(bravo-bearer-token-0002)	\N	\N	\N	\N	\N	\N	\N	heartbeat.status	0	1	\N	\N	[{"path": "$.monitor.name", "regex": "^db-(?=prod)", "overrides": {"priority": "Priority 1"}, "stop_processing": true}]	\N	10.0.0.0/8	\N	<ts>	\N	False	False	\N	\N	False	2	\N	False	True	False	OK	\N	\N	\N	\N	False	24	\N	\N	\N	60	True	5	1	300	False	\N	\N	60	\N	False	\N	\N	\N	True	True
+cfg-charlie-000000000000000000000000000000000000000000000000003	Charlie paused	fernet(charlie-bearer-token-0003)	\N	\N	\N	\N	\N	\N	\N	heartbeat.status	0	1	\N	\N	\N	\N	\N	\N	<ts>	\N	False	False	\N	\N	True	3	\N	False	True	False	OK	\N	\N	\N	\N	False	24	\N	\N	\N	60	True	5	1	300	False	\N	\N	60	\N	False	\N	\N	\N	True	True
 ## table webhook_log
+<uuid>	cfg-alpha-0000000000000000000000000000000000000000000000000001	hist-req-301	{"api_key": "s3cr3t", "score": 1e2, "nested": {"Password": "x", "ok": [1, 2.50]}, "name": "Zoë"}	retrying	HTTP 502 from ConnectWise	\N	<ts>	\N	{"Authorization": "Bearer abc", "X-Trace": "t1"}	rule-a	1.25	198.51.100.4	2	corr-0301	<ts>	<ts>	<ts>	<ts>	<ts>	\N	\N	cw_timeout	[{"stage": "connectwise", "token": "zzz", "detail": {"status": 502}}]	\N	<ts>	\N	\N
+<uuid>	cfg-alpha-0000000000000000000000000000000000000000000000000001	hist-req-302	not json{	failed	Bad payload	\N	<ts>	\N	\N	\N	\N	\N	0	\N	<ts>	<ts>	\N	\N	\N	\N	\N	parse_error	broken	\N	\N	\N	\N
+<uuid>	cfg-alpha-0000000000000000000000000000000000000000000000000001	hist-req-303	{"monitor": {"name": "db-1"}, "heartbeat": {"status": 0}}	dlq	\N	\N	<ts>	\N	\N	\N	\N	\N	5	\N	<ts>	<ts>	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+<uuid>	cfg-alpha-0000000000000000000000000000000000000000000000000001	hist-req-304	{"monitor": {"name": "web-9"}}	processed	\N	2001	<ts>	close	\N	\N	0.5	\N	0	\N	<ts>	<ts>	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+<uuid>	cfg-alpha-0000000000000000000000000000000000000000000000000001	hist-req-307	{"monitor": {"name": "bulk-victim"}}	skipped	\N	\N	<ts>	\N	\N	\N	\N	\N	0	\N	<ts>	<ts>	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+<uuid>	cfg-alpha-0000000000000000000000000000000000000000000000000001	hist-req-308	{"monitor": {"name": "single-victim"}}	processed	\N	\N	<ts>	create	\N	\N	\N	\N	0	\N	<ts>	<ts>	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
 <uuid>	cfg-alpha-0000000000000000000000000000000000000000000000000001	req-0000	{"heartbeat": {"status": 0}, "monitor": {"name": "web-0"}, "msg": "\u00dcn\u00efc\u00f8d\u00e9 \u2713"}	processed	\N	1000	<ts>	create	{"Content-Type": "application/json"}	\N	\N	203.0.113.7	0	\N	<ts>	<ts>	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
 <uuid>	cfg-alpha-0000000000000000000000000000000000000000000000000001	req-0001	{"heartbeat": {"status": 1}, "monitor": {"name": "web-1"}, "msg": "\u00dcn\u00efc\u00f8d\u00e9 \u2713"}	failed	\N	\N	<ts>	\N	{"Content-Type": "application/json"}	\N	\N	203.0.113.7	0	\N	<ts>	<ts>	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
 <uuid>	cfg-alpha-0000000000000000000000000000000000000000000000000001	req-0002	{"heartbeat": {"status": 0}, "monitor": {"name": "web-2"}, "msg": "\u00dcn\u00efc\u00f8d\u00e9 \u2713"}	dlq	\N	\N	<ts>	\N	{"Content-Type": "application/json"}	\N	\N	203.0.113.7	0	\N	<ts>	<ts>	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+<uuid>	cfg-charlie-000000000000000000000000000000000000000000000000003	hist-req-305	{"monitor": {"name": "c-1"}}	failed	\N	\N	<ts>	\N	\N	\N	\N	\N	0	\N	<ts>	<ts>	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+<uuid>	cfg-charlie-000000000000000000000000000000000000000000000000003	hist-req-306	{"monitor": {"name": "c-2"}}	dlq	\N	\N	<ts>	\N	\N	\N	\N	\N	0	\N	<ts>	<ts>	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
 ## table webhook_retry_attempt
+<uuid>	<uuid>	1	<ts>	<ts>	\N	2.5	failed	attempt 1 failed
+<uuid>	<uuid>	2	<ts>	<ts>	\N	5.0	failed	attempt 2 failed
 ## redis
-hookwise:user-session:<sid> string expiring "{\"id\":\"<sid>\",\"user_id\":\"[..]\",\"username\":\"operator\",\"auth_source\":\"local\",\"created_at\":\"[..]\",\"last_seen_at\":\"[..]\",\"ip_address\":\"127.0.0.1\",\"user_agent\":\"hookwise-harness/1\"}"
 hookwise:user-session:<sid> string expiring "{\"id\":\"<sid>\",\"user_id\":\"[..]\",\"username\":\"admin\",\"auth_source\":\"local\",\"created_at\":\"[..]\",\"last_seen_at\":\"[..]\",\"ip_address\":\"127.0.0.1\",\"user_agent\":\"hookwise-harness/1\"}"
+hookwise:user-session:<sid> string expiring "{\"id\":\"<sid>\",\"user_id\":\"[..]\",\"username\":\"operator\",\"auth_source\":\"local\",\"created_at\":\"[..]\",\"last_seen_at\":\"[..]\",\"ip_address\":\"127.0.0.1\",\"user_agent\":\"hookwise-harness/1\"}"
 hookwise:user-session:<sid> string expiring "{\"id\":\"<sid>\",\"user_id\":\"[..]\",\"username\":\"viewer\",\"auth_source\":\"local\",\"created_at\":\"[..]\",\"last_seen_at\":\"[..]\",\"ip_address\":\"127.0.0.1\",\"user_agent\":\"hookwise-harness/1\"}"
 hookwise:user-sessions:[..] set expiring ["<sid>"]
 hookwise:user-sessions:[..] set expiring ["<sid>"]

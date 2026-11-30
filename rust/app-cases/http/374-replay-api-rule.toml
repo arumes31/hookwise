@@ -1,0 +1,24 @@
+[request]
+method = "POST"
+path = "/api/logs/00000000-0000-4000-8000-000000000301/replay"
+
+[request.headers]
+Cookie = "session=.eJyVkEFPwzAMhf9Lzgw1bdq0ve0EhwkmxACBUOQm6RqxNSVxNwbiv5MWKiZ24ub3yc9-9geBHhvhbe-kJiXZWAkbcjbS91MsvasF2hfdBqggSlOIIkm5pFVRpzlwXTFFE5VIRmVWpwkLMPg67baelE9hrjJYOg0qUAW-qSw4NQHdqs6aFktwsjE7fYz-tqD2eKz3zuBgaIxH6w5T_69EdwjaaxnKIHd6vGjSFmG0e41o2rWf_KhbaHEL3Sn43vj8c53QnZUNKeNJ90aFJ3GZKRUXbJbynM2YqumsiqGeUaaTLOa1BM7DVGc3w597r90YwntjWzFOmFOxiGHXrcSd3L_O549LbleLt6ube3pQFw_XuWW362q_vJSrI6tHcKiVACQl5UUW8YgV-XnGYxaHiMMi8Z-Ag6GF7RDShvsgPJV8fgFe6Lxx.aw3cYg.2WeSQNUq7G8ZbFHjyMy4poC2F0w"
+User-Agent = "hookwise-harness/1"
+X-CSRFToken = "ImRhMDU1YTAwYzE3YzFiOWY1OGE3ZWI0ZDEzZDNjNDFjNmY1MzQ1OGEi.aw3cYg.keJMAsiHcSEPWjXhL2bmPcqUmfA"
+
+[response]
+status = 200
+optional_headers = []
+
+[response.headers]
+cache-control = "no-store, no-cache, must-revalidate, max-age=0"
+content-security-policy = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws: wss:;"
+content-type = "application/json"
+expires = "0"
+pragma = "no-cache"
+strict-transport-security = "max-age=31536000; includeSubDomains"
+vary = "Cookie"
+x-content-type-options = "nosniff"
+x-frame-options = "SAMEORIGIN"
+x-xss-protection = "1; mode=block"
