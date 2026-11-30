@@ -11,7 +11,15 @@
       "routes": [
         "/health",
         "/login",
-        "/readyz"
+        "/logout",
+        "/readyz",
+        "/settings/2fa/disable",
+        "/settings/2fa/setup",
+        "/settings/account",
+        "/settings/account/password",
+        "/settings/account/sessions/revoke-others",
+        "/settings/account/sessions/{session_id}/revoke",
+        "/w/{config_id}"
       ],
       "switch": "RUST_ANYTHING_UNIT_HOOKWISE_CORE"
     }

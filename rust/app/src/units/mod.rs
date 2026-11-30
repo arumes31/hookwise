@@ -16,11 +16,60 @@ fn sent_to_original(unit: &str) -> bool {
     std::env::var(format!("RUST_ANYTHING_UNIT_{unit}")).is_ok_and(|v| v == "original")
 }
 
+/// The parameters of `route` (`/users/{id}`, `/files/{*rest}`) in `path`, percent-decoded; one
+/// whose escapes are not UTF-8 stays as sent.
+fn path_params(route: &str, path: &str) -> HashMap<String, String> {
+    let mut out = HashMap::new();
+    let mut segments = path.trim_start_matches('/').split('/');
+    for part in route.trim_start_matches('/').split('/') {
+        if let Some(name) = part.strip_prefix("{*").and_then(|p| p.strip_suffix('}')) {
+            let rest: Vec<&str> = segments.by_ref().collect();
+            out.insert(name.to_string(), decode(&rest.join("/")));
+            break;
+        }
+        let segment = segments.next().unwrap_or_default();
+        if let Some(name) = part.strip_prefix('{').and_then(|p| p.strip_suffix('}')) {
+            out.insert(name.to_string(), decode(segment));
+        }
+    }
+    out
+}
+
+fn decode(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        let hex = |at: usize| bytes.get(at).and_then(|b| char::from(*b).to_digit(16));
+        if bytes[i] == b'%'
+            && let (Some(high), Some(low)) = (hex(i + 1), hex(i + 2))
+        {
+            out.push((high * 16 + low) as u8);
+            i += 3;
+        } else {
+            out.push(bytes[i]);
+            i += 1;
+        }
+    }
+    String::from_utf8(out).unwrap_or_else(|_| text.to_string())
+}
+
 pub fn router() -> Router<Original> {
     Router::new()
         .route("/health", any(route_0))
         .route("/login", any(route_1))
-        .route("/readyz", any(route_2))
+        .route("/logout", any(route_2))
+        .route("/readyz", any(route_3))
+        .route("/settings/2fa/disable", any(route_4))
+        .route("/settings/2fa/setup", any(route_5))
+        .route("/settings/account", any(route_6))
+        .route("/settings/account/password", any(route_7))
+        .route("/settings/account/sessions/revoke-others", any(route_8))
+        .route(
+            "/settings/account/sessions/{session_id}/revoke",
+            any(route_9),
+        )
+        .route("/w/{config_id}", any(route_10))
         .fallback(original::proxy)
 }
 
@@ -42,5 +91,79 @@ async fn route_2(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
+    hookwise_core::handle("/logout", HashMap::new(), req).await
+}
+
+async fn route_3(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
     hookwise_core::handle("/readyz", HashMap::new(), req).await
+}
+
+async fn route_4(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle("/settings/2fa/disable", HashMap::new(), req).await
+}
+
+async fn route_5(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle("/settings/2fa/setup", HashMap::new(), req).await
+}
+
+async fn route_6(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle("/settings/account", HashMap::new(), req).await
+}
+
+async fn route_7(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle("/settings/account/password", HashMap::new(), req).await
+}
+
+async fn route_8(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle(
+        "/settings/account/sessions/revoke-others",
+        HashMap::new(),
+        req,
+    )
+    .await
+}
+
+async fn route_9(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle(
+        "/settings/account/sessions/{session_id}/revoke",
+        path_params(
+            "/settings/account/sessions/{session_id}/revoke",
+            req.uri().path(),
+        ),
+        req,
+    )
+    .await
+}
+
+async fn route_10(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle(
+        "/w/{config_id}",
+        path_params("/w/{config_id}", req.uri().path()),
+        req,
+    )
+    .await
 }
