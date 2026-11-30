@@ -68,3 +68,7 @@ graphify-out/
 .ruff_cache
 
 docs/
+
+# Rust port
+rust/target/
+rust/**/target/
