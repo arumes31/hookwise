@@ -3,7 +3,7 @@ method = "GET"
 path = "/auth/entra/login"
 
 [request.headers]
-Cookie = "session=eyJjc3JmX3Rva2VuIjoiMzExMTZhZjE3MTM1NzJjMjA3YTYwNjAxOGUzMmM5Y2JiNDMzMjExNSJ9.aw3sZw.Ujhz-hIOE3Ru2o05WwG4K-ZNTKE"
+Cookie = "session=eyJjc3JmX3Rva2VuIjoiODVlYmE2MTgwNzc3YmQ1ZTRmY2YxYzE0YjczODRkZjVhOWY5N2NjYiJ9.aw33yQ.O9CSSHdYLIEhnHyDORt6PqIQ2YE"
 User-Agent = "hookwise-harness/1"
 
 [response]

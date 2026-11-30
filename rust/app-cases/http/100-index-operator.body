@@ -20,7 +20,7 @@
     <link href="/static/css/hookwise-console.css?v=5eb33b94e179" rel="stylesheet">
     <meta name="hookwise-logo-url" content="/static/img/logo.png?v=6bac096cb166">
     <meta name="hookwise-ticket-url-template" content="http://127.0.0.1:[..]/v4_6_release/services/system_io/Service/fv_sr100_request.rails?service_recid={ticket_id}">
-    <meta name="csrf-token" content="IjJmMzQ4MGQ2NTIzMjFjMmQwMGVkMmI5YjNmM2NkMzA4MDY3NDZmMzki.[..]">
+    <meta name="csrf-token" content="IjdiMzc5MDA1MTk4YmQwNDA4MTUyYzljMTQ2MjI0MjI4MjQwYTNkY2Qi.[..]">
     <meta name="hw-account" content="[..]">
     
     <meta name="hw-perms" content="audit:read dashboard:read endpoint:archive endpoint:read endpoint:test endpoint:write history:read history:retry secret:reveal secret:rotate settings:read tenantmap:read tenantmap:write">
@@ -49,7 +49,7 @@
 </head>
 
 <body class="" hx-boost="true"
-    hx-headers='{"X-CSRFToken": "IjJmMzQ4MGQ2NTIzMjFjMmQwMGVkMmI5YjNmM2NkMzA4MDY3NDZmMzki.[..]"}'>
+    hx-headers='{"X-CSRFToken": "IjdiMzc5MDA1MTk4YmQwNDA4MTUyYzljMTQ2MjI0MjI4MjQwYTNkY2Qi.[..]"}'>
     
     
 <svg xmlns="http://www.w3.org/2000/svg" class="hw-sprite" aria-hidden="true" focusable="false">
@@ -324,7 +324,7 @@
                 </a>
                 
                 <form action="/logout" method="POST" hx-boost="false" style="display: contents">
-                    <input type="hidden" name="csrf_token" value="IjJmMzQ4MGQ2NTIzMjFjMmQwMGVkMmI5YjNmM2NkMzA4MDY3NDZmMzki.[..]">
+                    <input type="hidden" name="csrf_token" value="IjdiMzc5MDA1MTk4YmQwNDA4MTUyYzljMTQ2MjI0MjI4MjQwYTNkY2Qi.[..]">
                     <button type="submit" class="nav-link nav-logout">
                         
 <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">

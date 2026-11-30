@@ -1,26 +1,26 @@
-//! Start-up steps shared by the subcommands. The migration and worker parts are filled in when
-//! the migrations (src/migrate.rs) and worker (src/worker/) ports are merged.
+//! Start-up steps shared by the subcommands.
 
 use crate::app::App;
 
-/// `AUTO_DB_UPGRADE` (default true, off under TESTING): upgrade at start, else require head.
+/// `AUTO_DB_UPGRADE` (default true, off under TESTING): upgrade at start; otherwise the
+/// schema must already be at head (ADR-002).
 pub async fn prepare_database(app: &App) -> anyhow::Result<()> {
     let auto = std::env::var("AUTO_DB_UPGRADE").unwrap_or_else(|_| "true".into()).to_lowercase() == "true"
         && std::env::var("TESTING").unwrap_or_else(|_| "false".into()).to_lowercase() != "true";
     if auto {
         migrate(app).await?;
     }
-    Ok(())
+    crate::migrate::ensure_head(&app.db).await
 }
 
-pub async fn migrate(_app: &App) -> anyhow::Result<()> {
-    anyhow::bail!("schema migrations are not merged into this build yet")
+pub async fn migrate(app: &App) -> anyhow::Result<()> {
+    crate::migrate::upgrade(&app.db).await
 }
 
 pub async fn run_worker() -> anyhow::Result<()> {
-    anyhow::bail!("the worker is not merged into this build yet")
+    crate::worker::run_worker().await
 }
 
 pub async fn run_beat() -> anyhow::Result<()> {
-    anyhow::bail!("the scheduler is not merged into this build yet")
+    crate::worker::run_beat().await
 }

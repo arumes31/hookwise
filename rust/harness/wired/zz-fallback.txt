@@ -1,0 +1,2 @@
+# Everything else: the core answers unknown paths (404/405) itself.
+*

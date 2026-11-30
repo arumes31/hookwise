@@ -3,7 +3,7 @@ method = "GET"
 path = "/admin/maintenance"
 
 [request.headers]
-Cookie = "session=.eJyVj1FLwzAUhf9LnldJ2ixt-rgHfXEM5kSGSLlJrmvZktQkdTjxv9tNCwOffPy-cE7O_SQwpLaJfggaSU0OXsOBzC729FfrGF6b5PfoRqmoKQyjeaUKxEJww4wWis2lZIzPC6RS5RQUH3M9BhtJ_UwMxFZ5CKYOCGZ8QWd637k0cdvF5MPHhBFT6twuTpzQgUsW-h_x8lvdYO91S-p84qEz40KhK8ULoBlWaDKuQGdKVDzLDRooKy4kiLE0-MP5yPcOjxgun8bYeddcOrZLfpL79VLtH9Lt7skqau8q6_oVC8v1Y79xi7fmfnFcbez2KhoThISmgURqVkpBSy4ovWG0pIWcz8gQMTT_2XgOOLBXO7--Ad5-jms.aw3saA.UVT7bcFWYKl7zuRYOcyZUaODv3k"
+Cookie = "session=.eJyVj0FLxDAQhf9LzltJ6m6T9OhFqh4sKCuIlEkytcHdpCTpFhX_u9nVwoInD3N4b3jfvPkkMKWhi34KGklNdl7DjqxO7sdfW8fQd8m_ocumXIOgleICSko5SsEr5CVobmgeMIopXRkUOTdi2EdSPxMDcVAegqkDgskbdGb01qVFDzYmH94XGTEl617johM6cGkP44_x8ovucPR6IHW56Mma3FCZngKyTSF6pYu1EayQUkCxFqI0XEvOFWZo8LvjkweLM4bT0Ritd92JEdr2uul9O4yP25twF1lprxqZyXE7bsJ9e3iYm2l-aqrb-SwaE4SEpoNEasZlRTnfsMuLSnDKqFiRKWLo_tPxGHCwP-v59Q3EfI8D.aw33yQ.ft-6qKPWikDc_WZUfxWlN79EgRM"
 User-Agent = "hookwise-harness/1"
 
 [response]
@@ -16,7 +16,7 @@ content-security-policy = "default-src 'self'; script-src 'self' 'unsafe-inline'
 content-type = "text/html; charset=utf-8"
 expires = "0"
 pragma = "no-cache"
-set-cookie = "session=.eJyVj8FOwzAQRP_F5wbZievEOfYAF6pKpQhVCEVre2mi1nawHSqK-HfSQqRKnDjOW83szCeBIbVN9EPQSGpy8BoOZHahp79Yx_DaJL9HN0JFTWEYzStVIBaCG2a0UGwuJWN8XiCVKqeg-OjrMdhI6mdiILbKQzB1QDDjBZ3pfefSpNsuJh8-Jhkxpc7t4qQTOnDJQv8DXn6jG-y9bkmdswkMnRkrCl0pXgDNsEKTcQU6U6LiWW7QQFlxIUGMqcEfzivfOzxiuHyNsfOuuWRsl_wk9-ul2j-k292TVdTeVdb1KxaW68d-4xZvzf3iuNrY7ZU1JggJTQOJ1KyUgpZcUHrDaEkLOZ-RIWJo_tPxbHBgr3p-fQNRLY6c.[..]; HttpOnly; Path=/; SameSite=Lax"
+set-cookie = "session=.eJyVj0FLxDAQhf9LzltJ6m6T9OhFqh4sKCuIlEkytcHdpCTpFhX_u9nVwoInD3N43_DevPkkMKWhi34KGklNdl7DjqxO9OMv1jH0XfJv6DKUaxC0UlxASSlHKXiFvATNDc0DRjGlK4Mi-0YM-0jqZ2IgDspDMHVAMHmDzozeurTowcbkw_siI6Zk3WtcdEIHLu1h_AEvv9Edjl4PpC7ZAiZrckVlegrINoXolS7WRrBCSgHFWojScC05V5hTg98dvzxYnDGcrsZovetOGaFtr5vet8P4uL0Jd5GV9qqROTlux024bw8PczPNT011O59ZY4KQ0HSQSM24rCjnG3Z5UQlOGRUrMkUM3X86Hg0O9mc9v74BN92PNA.[..]; HttpOnly; Path=/; SameSite=Lax"
 strict-transport-security = "max-age=31536000; includeSubDomains"
 vary = "Cookie"
 x-content-type-options = "nosniff"

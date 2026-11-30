@@ -268,6 +268,15 @@ pub const BEAT_SCHEDULE: [(&str, f64); 5] = [
 /// start, as a fresh Celery beat schedule does).
 pub async fn run_beat() -> anyhow::Result<()> {
     let app = App::start().await?;
+    // Liveness for the container healthcheck (`hookwise healthcheck beat`), as the schedule file mtime was.
+    let hb = app.redis.clone();
+    tokio::spawn(async move {
+        loop {
+            let mut r = hb.clone();
+            let _ = redis::AsyncCommands::set_ex::<_, _, ()>(&mut r, "hookwise:beat:heartbeat", "1", 60).await;
+            tokio::time::sleep(Duration::from_secs(10)).await;
+        }
+    });
     let start = tokio::time::Instant::now();
     let mut next: Vec<tokio::time::Instant> = BEAT_SCHEDULE.iter().map(|(_, every)| start + Duration::from_secs_f64(*every)).collect();
     loop {

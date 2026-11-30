@@ -4,9 +4,9 @@ path = "/endpoint/dry-run-llm/cfg-bravo-0000000000000000000000000000000000000000
 body = "x"
 
 [request.headers]
-Cookie = "session=.eJyVkV9LwzAUxb9Ln630X5q0ryIKOkHYEBQJd83tGl2TktypU_zuZtW6qU--5Xc45-Te5C2CDXXS241rMKqjtW1gHR2N6utfufGulWQf0QRxiZlSactEsiybvGrLZcoFInDV5lUGQohMJUnLQm5A1_uovgu9SlPtEFRQFfhuacGpSUCjBqsN1eCaTj_hofTbQujpkJ-dpl2g056s29YK1_hD-CrYI7ltYI9NOAZ8wnHFiS3BGPdIpM3KT_lvni4kNGCoh2Fy7IXJsvHo6h4MrL5p9N5_vYzEwTZdVGcTb7QKD8wEgwp5GrMqF3HBGItFmRcxa1uWFSnnqcpDn7Pr3R-B6rUZB_ReWyPHikW6ik9ur2gxzGbcr84e-PzkUVp5fXk6lzen0GzzIXcv52cXi4OoJ3CESgJFdcqrMuFFmhTHnJdJUYrPDeR_RtwFDPT7Md8_AI4Yzno.aw3qeA.Yltq3YJUqCZY6YLC1SwB1UO9SqA"
+Cookie = "session=.eJyVkc1OwzAQhN8lZ4qcOo2b3ECl_EjAAQ5ICEUbe9NYJHawN5SCeHfcQGiBEzd_o5nxev0WQU914W3vJEZ51FgJTXQwqK9_ZeldVZB9RBNEJqspn-KMl5Wq5oLPcMp4yZhikpWKp-kMqzmbQ8h16Fof5fehV2nKHYIKqgJflxacGgU0qrPaUA5O1voZ96XfFkJP-7x2mraBWnuybpMrbPCH8FWwQ3KbwB5lOAZ8xuGJI1uCIe6RSJuVH_PfPF5IaMBQC93o2Amjpffo8hYMrL5p8D58babAzso6yqcj91qFBasUwj6FnFRYZpMkwXJSxjybYCIkB0jjjG37nG22fwSq1WYY0HttTTFUnCweS396cQLxsmd0uzi-ahbXl9nL8qxLkqMnWC0dbm7obn2-3ot6AkeoCqAoj0WWMiFmMT_kiUhELD5fUPxnxG3AQLsb8_0DlsDRzQ.aw33yQ.KhDmNCktRk57czqn5QX4xSBInVA"
 User-Agent = "hookwise-harness/1"
-X-CSRFToken = "ImJlMmRkMWY1ODBiNmMzOWY2YjE3OGVlYTdkZjM5MmE4ODgyZDAwZjUi.aw3qeA.jB53Wb6s8yrMruo8cCC2bvO4OSQ"
+X-CSRFToken = "IjBjZjIzMmU1M2JmZGY4NzM1ZTIwM2IwMGQwYzBiZDM2NjVlZjgwOGEi.aw33yQ.eKO3z6Bbh9gDTCwT5xEISv0NbII"
 
 [response]
 status = 200
@@ -18,6 +18,7 @@ content-security-policy = "default-src 'self'; script-src 'self' 'unsafe-inline'
 content-type = "application/json"
 expires = "0"
 pragma = "no-cache"
+set-cookie = "session=.eJyVkc1OwzAQhN8lZ4qcOo2b3ECl_EjAAQ5ICEUbe9NYJHawN5SCeHfcQGiBEzfPp5nxev0WQU914W3vJEZ51FgJTXQw0Ne_WHpXFWQf0QTIZDXlU5zxslLVXPAZThkvGVNMslLxNJ1hNWdzCLkOXeuj_D70Kk25Q1CBKvB1acGpEaBRndWGcnCy1s-4j35bCD3t67XTtA3U2pN1m1xhgz_AV8FOktsE7VGGY5DPODxx1JZgiHsk0mblx_y3Hi8kNGCohW507MBo6T26vAUDq281eB--NlNgZ2Ud5dN4BL1WYcMqhbBQIScVltkkSbCclDHPJpgIyQHSOGPbQmeb7SeBarUZJvReW1MMFSeLx9KfXpxAvOwZ3S6Or5rF9WX2sjzrkuToCVZLh5sbulufr_einsARqgIoymORpUyIWcwPeSISEYvPJxT_GXEbMNDuxnz_AE4J0f4.[..]; HttpOnly; Path=/; SameSite=Lax"
 strict-transport-security = "max-age=31536000; includeSubDomains"
 vary = "Cookie"
 x-content-type-options = "nosniff"
