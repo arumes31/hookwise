@@ -38,7 +38,7 @@
     </td>
 
     <td class="py-3 text-secondary font-monospace small" data-request-id="[..]">
-        <span class="user-select-all">[..]...</span>
+        <span class="user-select-all">[..]</span>
         <button class="btn btn-sm btn-link p-0 ms-1 opacity-50" data-hw-arg="[..]" onclick="copyToClipboard(this.dataset.hwArg)"
             data-tooltip="Copy Full ID" aria-label="Copy full request ID">
             <svg class="hw-icon" width="10" height="10" aria-hidden="true" focusable="false"><use href="#i-clipboard"></use></svg>
@@ -132,7 +132,7 @@
     </td>
 
     <td class="py-3 text-secondary font-monospace small" data-request-id="[..]">
-        <span class="user-select-all">[..]...</span>
+        <span class="user-select-all">[..]</span>
         <button class="btn btn-sm btn-link p-0 ms-1 opacity-50" data-hw-arg="[..]" onclick="copyToClipboard(this.dataset.hwArg)"
             data-tooltip="Copy Full ID" aria-label="Copy full request ID">
             <svg class="hw-icon" width="10" height="10" aria-hidden="true" focusable="false"><use href="#i-clipboard"></use></svg>

@@ -18,12 +18,12 @@
 [..]
 # HELP hookwise_webhooks_total Total webhooks received
 # TYPE hookwise_webhooks_total counter
-hookwise_webhooks_total{config_id="cfg-charlie-000000000000000000000000000000000000000000000000003",status="processed"} 3.0
 hookwise_webhooks_total{config_id="cfg \"quoted\" \\ name",status="failed"} 1.0
+hookwise_webhooks_total{config_id="cfg-charlie-000000000000000000000000000000000000000000000000003",status="processed"} 3.0
 # HELP hookwise_webhooks_created Total webhooks received
 # TYPE hookwise_webhooks_created gauge
-hookwise_webhooks_created{config_id="cfg-charlie-000000000000000000000000000000000000000000000000003",status="processed"} 1.[..]+09
 hookwise_webhooks_created{config_id="cfg \"quoted\" \\ name",status="failed"} 1.[..]+09
+hookwise_webhooks_created{config_id="cfg-charlie-000000000000000000000000000000000000000000000000003",status="processed"} 1.[..]+09
 # HELP hookwise_psa_tasks_total Total PSA tasks (ticket creation/resolution)
 # TYPE hookwise_psa_tasks_total counter
 hookwise_psa_tasks_total{result="success",type="close"} 1.0

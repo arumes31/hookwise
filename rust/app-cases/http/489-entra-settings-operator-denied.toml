@@ -5,9 +5,9 @@ body = '{"viewer_app_role": "a", "operator_app_role": "b"}'
 
 [request.headers]
 Content-Type = "application/json"
-Cookie = "session=.eJyVkFtLw0AQhf9LnlvZTbtJNo-iKIpUsIgXJEx2p2a1yYbdSUsq_ne30WCxT77N-Zgzl_MRQUdV4W3nFEZ5tLYK1tFkoLtjrLxbFWTfsQlQ8VisOJOAsUiUKlFlXMQp47Fmes6SWVpmkvMk-Fp0tY_y5zBXG8odgg5Ug69KC06PABvdWtNQDk5VZoOH6G8LoadDvXWG9obKeLKuH_t_Jbk-aI8qlEFucPho1JZgsHskMs2rH_2EDTRUQ3sMvje-_HxXYGtVFeXxqDujQ0gpkxmWKzkNIenpfMayKWgmpyBYFiepzkoJYaqz633OnUc3HOG9sU0xTIif5OWdObta9hdbut3U29peLzcP3ePbOdM3Vb87Lar7x51ZLPyB1RM4Ql0ARTlPZcJSIVJ-EidScCEmw6biPxfuDQ3U-ytteBBCqtHnFxGevLM.aw3wMw.uIMvOFAws1m5Tggf6GmI7Ab1xmk"
+Cookie = "session=.eJyVkE9LxDAQxb9LzruSpn_S9ia4iwiLB1lcEClpMt0Gt0lJppVV_O6m1eKiJ2_zfsybeTPvRAzYVt4OTgIpyclKcSKrmb79xdK7pkL7AiZA1sRJTlWWsphFkilKQbG6qOMmliqmOc14kjVxEXw9uM6T8inMVRpLB0IFqoRvayucWgAY1VttsBROtnqES_S7BcHjpX51GidDqz1ad176fyS6c9AeZCiDHGG-aNEWxWz3gKjN0S9-BCMMdqL_C742Pn9fV0FvZUtKtuhBq_AkXqtc8lStWUTFOmGNXOcJq9dRzoBLmlCVR2Gqs6fpz4MHN4fwXltTzROizW3vDntTt93jw8ble-Vv8sO95n124ON4d9xxh_Vuu73eXFg9CoegKoGkjHiRUZ6kRXFVZCmNo2I1b6r-k3AyGNFNKW04UISvko9PdCS7WA.aw3sZw.Ew7wF7GWELnxH8HN07I9A-CcGZE"
 User-Agent = "hookwise-harness/1"
-X-CSRFToken = "ImMxMjVmMTA5YWUyNTZjY2JlYzgxNTI3MDEyZDBkNDA2MzdiODkxMTYi.aw3wMw.R2h7F7WZR63KOAEK1zSULOCXEF4"
+X-CSRFToken = "IjJmMzQ4MGQ2NTIzMjFjMmQwMGVkMmI5YjNmM2NkMzA4MDY3NDZmMzki.aw3sZw.x7dUs1mAR-gOI_0dWticZu8TnBg"
 
 [response]
 status = 403
@@ -19,7 +19,7 @@ content-security-policy = "default-src 'self'; script-src 'self' 'unsafe-inline'
 content-type = "application/json"
 expires = "0"
 pragma = "no-cache"
-set-cookie = "session=.eJyVkF9LwzAUxb9LnzdJuqVt-iiKosgEh_gHKbfJnY2uTUluNzrxu5tVi8M9-Zbz456bc89HBB1VhbedUxjl0doqWEeTge6OsfJuVZB9xyZAxWOx4kwCxiJRqkSVcRGnjMea6TlLZmmZSc6T4GvR1T7Kn8NebSh3CDpQDb4qLTg9Amx0a01DOThVmQ0eor8jhJ4O9dYZ2hsq48m6fpz_leT6oD2q8Axyg8NFo7YEg90jkWle_egnbKChGtpj8P3jy891BbZWVVHOsxF0RoeWUiYzLFdyGlrS0_mMZVPQTE5BsCxOUp2VEsJaZ9f7ojuPbkjhvbFNMWyIn-TlnTm7WvYXW7rd1NvaXi83D93j2znTN1W_Oy2q-8edWSz8gdUTOEJdAIVMqUxYKkTKT-JECi7EZPip-E_CvaGBep_ShgMh1Bp9fgG4u7zq.[..]; HttpOnly; Path=/; SameSite=Lax"
+set-cookie = "session=.eJyVkE9LxDAQxb9Lz7uSpn-S9ia4iwiLB1lcEClpMt0Gt0lJppVV_O6m1eKiJ2_zfsybeTPvkRiwrbwdnISojE5WilO0munbXyy9ayq0L2ACpE2ScqLyjCY0llQRAorWRZ00iVQJ4SRnad4kRfD14DoflU9hrtJYOhAqUCV8W1vh1ALAqN5qg6VwstUjXKLfLQgeL_Wr0zgZWu3RuvPS_yPRnYP2IEMZ5AjzRYu2KGa7B0Rtjn7xIxhhsBP9X_C18fn7ugp6K9uojPkCBq3Cl1ituGSZWtOYiHVKG7nmKa3XMafAJEmJ4nEY6-xpevTgwc0pvNfWVPOEeHPbu8Pe1G33-LBxfK_8DT_ca9bnBzaOd8cdc1jvttvrzYXVo3AIqhIYMrEiJyzNiuKqyDOSxMVq3lT9J-FkMKKbUtpwoAhvjT4-ARtXu48.[..]; HttpOnly; Path=/; SameSite=Lax"
 strict-transport-security = "max-age=31536000; includeSubDomains"
 vary = "Cookie"
 x-content-type-options = "nosniff"

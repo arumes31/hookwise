@@ -10,17 +10,17 @@
     <title>Edit Endpoint · HookWise</title>
     
     
-    <link rel="icon" type="image/svg+xml" media="(prefers-color-scheme: dark)" href="/static/img/favicon-hook.svg?v=cd2063dbed3c">
-    <link rel="icon" type="image/svg+xml" media="(prefers-color-scheme: light)" href="/static/img/favicon-hook-light.svg?v=78f5399ed000">
+    <link rel="icon" type="image/svg+xml" media="(prefers-color-scheme: dark)" href="/static/img/favicon-hook.svg?v=33794118b354">
+    <link rel="icon" type="image/svg+xml" media="(prefers-color-scheme: light)" href="/static/img/favicon-hook-light.svg?v=a513989d3914">
     <link rel="icon" type="image/png" sizes="32x32" href="/static/img/favicon-hook-cyan-32.png?v=84ae4b578eb1">
     <link rel="apple-touch-icon" sizes="180x180" href="/static/img/apple-touch-hook-cyan.png?v=8f07ca23699a">
-    <link href="/static/css/bootstrap.min.css?v=7413e349e4d1" rel="stylesheet">
-    <link href="/static/css/prism.css?v=cdb95ffbda15" rel="stylesheet">
-    <link href="/static/css/style.css?v=83dc490d576b" rel="stylesheet">
+    <link href="/static/css/bootstrap.min.css?v=a9a3d5f0babb" rel="stylesheet">
+    <link href="/static/css/prism.css?v=754e4f9c5b59" rel="stylesheet">
+    <link href="/static/css/style.css?v=f3a10e0417a6" rel="stylesheet">
     <link href="/static/css/hookwise-console.css?v=5eb33b94e179" rel="stylesheet">
     <meta name="hookwise-logo-url" content="/static/img/logo.png?v=6bac096cb166">
     <meta name="hookwise-ticket-url-template" content="http://127.0.0.1:[..]/v4_6_release/services/system_io/Service/fv_sr100_request.rails?service_recid={ticket_id}">
-    <meta name="csrf-token" content="IjE4ODJhODgxNGYyYTgwY2IwNTM2ZWI1NWM0M2MxMTRlMjhiZjVmMjUi.[..]">
+    <meta name="csrf-token" content="IjcxMjhjY2MwZWIzZGQzZWEyNDVmYmNhNTIzYWJiNDRlZDJjNzUxNDki.[..]">
     <meta name="hw-account" content="[..]">
     
     <meta name="hw-perms" content="audit:read dashboard:read endpoint:archive endpoint:read endpoint:test endpoint:write history:delete history:read history:retry secret:reveal secret:rotate settings:read settings:write tenantmap:read tenantmap:write user:manage user:read">
@@ -36,20 +36,20 @@
             } catch (e) { /* private mode: keep the default */ }
         })();
     </script>
-    <script src="/static/js/http.js?v=93314fc86d7b"></script>
-    <script src="/static/js/bootstrap.bundle.min.js?v=6c57313fe83b" defer></script>
-    <script src="/static/js/socket.io.min.js?v=f78a1725b9f5" defer></script>
+    <script src="/static/js/http.js?v=a82a854f22b1"></script>
+    <script src="/static/js/bootstrap.bundle.min.js?v=07f792ddf0c9" defer></script>
+    <script src="/static/js/socket.io.min.js?v=e51e94b0a84f" defer></script>
     <script src="/static/js/prism.js?v=e7b88bddc6c7" defer></script>
-    <script src="/static/js/mini-charts.js?v=c39ab07a7b7d" defer></script>
+    <script src="/static/js/mini-charts.js?v=1ae239091ff2" defer></script>
     <script src="/static/js/htmx.min.js?v=b3bdcf5c7418" defer></script>
     <script src="/static/js/ux.js?v=215ce93b689f" defer></script>
     <script src="/static/js/endpoints-dashboard.js?v=2c653f02f7f1" defer></script>
     <script src="/static/js/activity.js?v=62abc2a15a90" defer></script>
-    <script src="/static/js/history-operations.js?v=e2829cad162a" defer></script>
+    <script src="/static/js/history-operations.js?v=cd267890541d" defer></script>
 </head>
 
 <body class="" hx-boost="true"
-    hx-headers='{"X-CSRFToken": "IjE4ODJhODgxNGYyYTgwY2IwNTM2ZWI1NWM0M2MxMTRlMjhiZjVmMjUi.[..]"}'>
+    hx-headers='{"X-CSRFToken": "IjcxMjhjY2MwZWIzZGQzZWEyNDVmYmNhNTIzYWJiNDRlZDJjNzUxNDki.[..]"}'>
     
     
 <svg xmlns="http://www.w3.org/2000/svg" class="hw-sprite" aria-hidden="true" focusable="false">
@@ -333,7 +333,7 @@
                 </a>
                 
                 <form action="/logout" method="POST" hx-boost="false" style="display: contents">
-                    <input type="hidden" name="csrf_token" value="IjE4ODJhODgxNGYyYTgwY2IwNTM2ZWI1NWM0M2MxMTRlMjhiZjVmMjUi.[..]">
+                    <input type="hidden" name="csrf_token" value="IjcxMjhjY2MwZWIzZGQzZWEyNDVmYmNhNTIzYWJiNDRlZDJjNzUxNDki.[..]">
                     <button type="submit" class="nav-link nav-logout">
                         
 <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
@@ -540,7 +540,7 @@
             </div>
             <div class="card-body p-4">
                 <form method="POST" id="endpoint-form" hx-boost="false">
-                    <input type="hidden" name="csrf_token" value="IjE4ODJhODgxNGYyYTgwY2IwNTM2ZWI1NWM0M2MxMTRlMjhiZjVmMjUi.[..]"
+                    <input type="hidden" name="csrf_token" value="IjcxMjhjY2MwZWIzZGQzZWEyNDVmYmNhNTIzYWJiNDRlZDJjNzUxNDki.[..]"
                         data-autosave="ignore" />
 
                     
@@ -1323,7 +1323,7 @@
 <meta name="hookwise-base-url" content="http://127.0.0.1:[..]">
 <script id="endpoint-template-data" type="application/json">{"cipp": {"close_value": "Resolved,Success", "description_template": "{{ cipp_results }}", "global_routing_enabled": true, "label": "CIPP", "open_value": "Failed,Alert", "ticket_prefix": "CIPP:", "trigger_field": "$.Status"}, "datadog": {"close_value": "Recovered", "json_mapping": "{\"summary\":\"$.title\",\"description\":\"$.body\"}", "label": "Datadog", "open_value": "Triggered,Warn", "ticket_prefix": "Datadog:", "trigger_field": "$.alert_transition"}, "grafana": {"close_value": "resolved", "json_mapping": "{\"summary\":\"$.title\",\"description\":\"$.message\"}", "label": "Grafana", "open_value": "firing", "ticket_prefix": "Grafana:", "trigger_field": "$.status"}, "uptime-kuma": {"close_value": "1", "description_template": "{{ msg }}", "label": "Uptime Kuma", "open_value": "0", "ticket_prefix": "Uptime:", "trigger_field": "$.heartbeat.status"}, "zabbix": {"close_value": "0", "json_mapping": "{\"summary\":\"$.event_name\",\"description\":\"$.event_description\"}", "label": "Zabbix", "open_value": "1", "ticket_prefix": "Zabbix:", "trigger_field": "$.event_value"}}</script>
 <script src="/static/js/endpoint-form-fields.js?v=e27bfd1aab57"></script>
-<script src="/static/js/endpoint-form-actions.js?v=208945a7c639"></script>
+<script src="/static/js/endpoint-form-actions.js?v=9b42e59df3ef"></script>
 <script>
     /* Stepper: General -> Routing -> Security -> Delivery -> Additional Delivery. "Next" blaettert,
        der Absende-Knopf erscheint erst im letzten Schritt. Die Schritte oben
@@ -1377,7 +1377,7 @@
         })();
     }
 </script>
-<script src="/static/js/endpoint-form.js?v=6ff378f67ee9"></script>
+<script src="/static/js/endpoint-form.js?v=211d9db46c1b"></script>
 <!-- Dry Run / Payload Simulation Modal -->
 
 <div id="dryRunModal" class="hw-dry-backdrop" style="display:none;">
