@@ -5,9 +5,9 @@ body = '{"username": "x4"}'
 
 [request.headers]
 Content-Type = "application/json"
-Cookie = "session=eyJjc3JmX3Rva2VuIjoiODM5ZTY3OTJiYjA1Y2FjYjUzMzJjOTA1OGRhYTA0ODgwZDU2NWQzOCJ9.aw3Zxg.sb7gS9dlzwuq0KveCBUyZc2WpjI"
+Cookie = "session=eyJjc3JmX3Rva2VuIjoiMzU3MzVlNjkxZjdlYzRjYzA4MDcyYjg0ZGRiNjA1MGMyZjgwZGYxMSJ9.aw3oTg.9qKtm42Za4kVvQE5s797NQ1y0KA"
 User-Agent = "hookwise-harness/1"
-X-CSRFToken = "IjgzOWU2NzkyYmIwNWNhY2I1MzMyYzkwNThkYWEwNDg4MGQ1NjVkMzgi.aw3Zxg.okXjmmyNLP6ysz7ujdiUNf16axI"
+X-CSRFToken = "IjM1NzM1ZTY5MWY3ZWM0Y2MwODA3MmI4NGRkYjYwNTBjMmY4MGRmMTEi.aw3oTg.JWrz9A_JveiNziuozFvV_lUVa_M"
 
 [response]
 status = 401

@@ -1,6 +1,6 @@
 [request]
 method = "GET"
-path = "/endpoint/token/cfg-echo-0000000000000000000000000000000000000000000000000000005"
+path = "/endpoint/token/cfg-ep-echo-0000000000000000000000000000000000000000000000000005"
 
 [request.headers]
 User-Agent = "hookwise-harness/1"

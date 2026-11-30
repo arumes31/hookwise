@@ -2,6 +2,8 @@
 # Rebuild the fixture, then record the Python app (ADR-004). Run in the harness toolbox.
 # /metrics: the CPython runtime block (python_gc_*, python_info) has no Rust counterpart and the
 # process_* values are per-process state, so both are masked; hookwise_* stays byte-compared.
+# Truncated request ids (`uuid[:16]...`) are random; werkzeug's Allow header order comes from a
+# Python set (hash-seeded per process), so method lists are masked too.
 set -e
 cd /src
 python3 rust/harness/seed.py
@@ -12,6 +14,8 @@ rust-anything app record . --http --no-traps \
   --db-reset "sh /src/rust/harness/reset.sh" --db-dump "sh /src/rust/harness/dump.sh" \
   --effects http --effect-env CW_URL=http-url --effect-env OLLAMA_HOST=http-url \
   --normalize timestamps --normalize uuids --normalize 'minute-key=\b20[0-9]{10}\b' \
+  --normalize 'uuid-prefix16=\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{2}\.\.\.' \
+  --normalize 'method-list=\b(?:GET|HEAD|OPTIONS|POST|PUT|PATCH|DELETE)(?:, (?:GET|HEAD|OPTIONS|POST|PUT|PATCH|DELETE))+\b' \
   --normalize 'python-runtime-metrics=(?s)\A(# HELP python_gc_objects_collected_total .*?\n)?# HELP process_virtual_memory_bytes' \
   --normalize 'process-metric-value=(?m)^process_(virtual_memory_bytes|resident_memory_bytes|start_time_seconds|cpu_seconds_total|open_fds|max_fds) .*$' \
   -- sh rust/harness/run-original.sh "$@"

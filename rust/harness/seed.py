@@ -31,7 +31,7 @@ USERS = {  # username: (password, legacy role)
     "viewer": ("harness-viewer-pass", "viewer"),
 }
 CONFIG_IDS = ["cfg-alpha-0000000000000000000000000000000000000000000000000001", "cfg-bravo-0000000000000000000000000000000000000000000000000002"]
-HISTORY_CONFIG = "cfg-hist-charlie-000000000000000000000000000000000000000000000003"
+HISTORY_CONFIG = "cfg-hist-charlie-".ljust(63, "0") + "3"
 ENDPOINT_IDS = {name: f"cfg-{name}-".ljust(63, "0") + str(n) for n, name in [(3, "ep-charlie"), (4, "ep-delta"), (5, "ep-echo")]}
 
 

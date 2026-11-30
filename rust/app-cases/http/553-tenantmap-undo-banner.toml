@@ -3,7 +3,7 @@ method = "GET"
 path = "/tenantmap"
 
 [request.headers]
-Cookie = "session=.eJyVkstOxDAMRf-la4rSNn1uASEBEgg2CIQqJ3FpxDSpEneGh_h3MoUOA6zY5R75OtdO3iKYqG-9nZzEqIlWVsIqOpjp618svetask9oAswyISWXeZWLsstylIKJCvKiroVI0qzLKkhFWdbBN6IbfNTch75KU-MQVKAKfC8sOLUANGq02lADTvZ6jfvodwmhp329cZq2hl57su6lUbjCH-Crwbck9xK0RxmOQa5xHnHRlmC2eyTS5tEv_p1eLiQ0YGiAcan4BkvJ5NE1Axh43Km59uFrMy2OVvZRky560iosOEm4YijzuKgriDmHMgaZVnHNk6SsVZrnHYR-zq62bwRq0GYO6L22pp1bXOLtpqjXl1cTY90dwtHdTVxkx9fnt3RyfXZx1uHpUQed0MebPasncISqBYqacFPBwpsW7JCzvMjKzwHa_yTcGgwM-yl3S2ono-zuT_XgTAgRb2E8w5gxlvw14POoHfo5Ik9YyjmvGDtk7x-gf-5I.aw3aSw.JUc7ywzSt23EQkvQ2uxgvCJBleM"
+Cookie = "session=.eJyVkkFv1DAQhf9LzqRyEq8T5wYcOdCithJCKJp4po1FYqf2ZNsu4r_jDc12oSdufp_mjd-M_TODhYcu-iUYytps9AbG7N1KD2-xieGuY_-DXII1VapUSldyJwtRoagbXdEOlcbKQCOoaPqejEq-mcIUs_Zb6ouW20CAiSLEofcQcAPkcPbWcQvBDHZP5-jfEqbI5_oxWD4aBhvZh-cWaaS_wEuDV8nhOelIJh2T3NM64qY9w2qPxGzdfdz8J71dyOTA8QTzVvEKtpIlUmgncHB_Umvt95fNdDR7M2RtuenFYlowpmWWGqr8zijMZY2QN7rXOWEBiGWtQfepX_Dj8Y0AJ-vWgDFa77q1RW-K8vP4gMvh5svV7eP-o7r99H7PdXcjuDEflodpvh4O6qu9jGfWyBCYsAPO2qLWStTVbicupBRaCvVngu5_Ih4NDqbzmKctdYtDf_pUAwSXUuRHmK8wF0IUbw30NNtAcc2Yvl8ppWyEuBC_fgPgN_Gn.aw3oUA.YVjAthWYBfrIc5BWcKyFE3sfhec"
 User-Agent = "hookwise-harness/1"
 
 [response]
@@ -16,6 +16,7 @@ content-security-policy = "default-src 'self'; script-src 'self' 'unsafe-inline'
 content-type = "text/html; charset=utf-8"
 expires = "0"
 pragma = "no-cache"
+set-cookie = "session=.eJyVkktv2zAQhP-LzlVAPUyJurU55tAHmgBFURAr7iYiKpEKuXIaF_3vpQUrdppTb5oPM0vuiL8zWHjQ0S_BUNZlozcwZu9WeniLTQz3mv1Pcgk2VMlSSlXVu7oQFYqmVRXtUCqsDLSCirbvyciUmylMMeu-p7louQsEmChCHHoPATdADmdvHXcQzGD3dIn-tTBFvtRPwfIxMNjIPjx3SCO9AqcBZ8nhOelIJn0muad1xU17hjUeidm6h7jlX_R2IJMDxxPMm-MMNssSKXQTOHh4Uav3x6kZTbM3Q9aVxQYWi6lhTG2WCqr83kjM6wYhb1WvcsICEMtGgerTwODH408CnKxbbxij9U6vI3pTlB_HR1wOt18-3z3tr-Xdzfs9N_pWcGs-LI_T_HU4yG_2U7yIRobAhBo464pGSdFUu524qmuhaiEvVtSLQ6_p12wDxdWenkJZ13UrxJV4Y9yezgDBpaPyI8xXmAshilM5-n-WPwYcTOcC_vwFYKDx2A.[..]; HttpOnly; Path=/; SameSite=Lax"
 strict-transport-security = "max-age=31536000; includeSubDomains"
 vary = "Cookie"
 x-content-type-options = "nosniff"

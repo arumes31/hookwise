@@ -10,17 +10,17 @@
     <title>History · HookWise</title>
     
     
-    <link rel="icon" type="image/svg+xml" media="(prefers-color-scheme: dark)" href="/static/img/favicon-hook.svg?v=cd2063dbed3c">
-    <link rel="icon" type="image/svg+xml" media="(prefers-color-scheme: light)" href="/static/img/favicon-hook-light.svg?v=78f5399ed000">
+    <link rel="icon" type="image/svg+xml" media="(prefers-color-scheme: dark)" href="/static/img/favicon-hook.svg?v=33794118b354">
+    <link rel="icon" type="image/svg+xml" media="(prefers-color-scheme: light)" href="/static/img/favicon-hook-light.svg?v=a513989d3914">
     <link rel="icon" type="image/png" sizes="32x32" href="/static/img/favicon-hook-cyan-32.png?v=84ae4b578eb1">
     <link rel="apple-touch-icon" sizes="180x180" href="/static/img/apple-touch-hook-cyan.png?v=8f07ca23699a">
-    <link href="/static/css/bootstrap.min.css?v=7413e349e4d1" rel="stylesheet">
-    <link href="/static/css/prism.css?v=cdb95ffbda15" rel="stylesheet">
-    <link href="/static/css/style.css?v=83dc490d576b" rel="stylesheet">
+    <link href="/static/css/bootstrap.min.css?v=a9a3d5f0babb" rel="stylesheet">
+    <link href="/static/css/prism.css?v=754e4f9c5b59" rel="stylesheet">
+    <link href="/static/css/style.css?v=f3a10e0417a6" rel="stylesheet">
     <link href="/static/css/hookwise-console.css?v=5eb33b94e179" rel="stylesheet">
     <meta name="hookwise-logo-url" content="/static/img/logo.png?v=6bac096cb166">
     <meta name="hookwise-ticket-url-template" content="http://127.0.0.1:[..]/v4_6_release/services/system_io/Service/fv_sr100_request.rails?service_recid={ticket_id}">
-    <meta name="csrf-token" content="IjIxNmQ0N2QxMmIyYTg5ZjFhNmFmZjg2NDdkZjAyMDk3MTcxNjU4ZjIi.[..]">
+    <meta name="csrf-token" content="IjdlMzYyNjY5MzQ1NDEwM2QwNzg5M2U1ZDY5ZDNjYTgwZTE4YmJlYzYi.[..]">
     <meta name="hw-account" content="[..]">
     
     <meta name="hw-perms" content="audit:read dashboard:read endpoint:archive endpoint:read endpoint:test endpoint:write history:delete history:read history:retry secret:reveal secret:rotate settings:read settings:write tenantmap:read tenantmap:write user:manage user:read">
@@ -36,20 +36,20 @@
             } catch (e) { /* private mode: keep the default */ }
         })();
     </script>
-    <script src="/static/js/http.js?v=93314fc86d7b"></script>
-    <script src="/static/js/bootstrap.bundle.min.js?v=6c57313fe83b" defer></script>
-    <script src="/static/js/socket.io.min.js?v=f78a1725b9f5" defer></script>
+    <script src="/static/js/http.js?v=a82a854f22b1"></script>
+    <script src="/static/js/bootstrap.bundle.min.js?v=07f792ddf0c9" defer></script>
+    <script src="/static/js/socket.io.min.js?v=e51e94b0a84f" defer></script>
     <script src="/static/js/prism.js?v=e7b88bddc6c7" defer></script>
-    <script src="/static/js/mini-charts.js?v=c39ab07a7b7d" defer></script>
+    <script src="/static/js/mini-charts.js?v=1ae239091ff2" defer></script>
     <script src="/static/js/htmx.min.js?v=b3bdcf5c7418" defer></script>
     <script src="/static/js/ux.js?v=215ce93b689f" defer></script>
     <script src="/static/js/endpoints-dashboard.js?v=2c653f02f7f1" defer></script>
     <script src="/static/js/activity.js?v=62abc2a15a90" defer></script>
-    <script src="/static/js/history-operations.js?v=e2829cad162a" defer></script>
+    <script src="/static/js/history-operations.js?v=cd267890541d" defer></script>
 </head>
 
 <body class="" hx-boost="true"
-    hx-headers='{"X-CSRFToken": "IjIxNmQ0N2QxMmIyYTg5ZjFhNmFmZjg2NDdkZjAyMDk3MTcxNjU4ZjIi.[..]"}'>
+    hx-headers='{"X-CSRFToken": "IjdlMzYyNjY5MzQ1NDEwM2QwNzg5M2U1ZDY5ZDNjYTgwZTE4YmJlYzYi.[..]"}'>
     
     
 <svg xmlns="http://www.w3.org/2000/svg" class="hw-sprite" aria-hidden="true" focusable="false">
@@ -174,7 +174,7 @@
                         <span class="d-lg-none">Notifications</span>
                         <span id="notification-count"
                             class="notification-count badge rounded-pill bg-danger"
-                            aria-live="polite">5</span>
+                            aria-live="polite">6</span>
                     </button>
                     <div class="dropdown-menu dropdown-menu-end notification-menu" aria-labelledby="notificationMenu">
                         <div class="notification-header">
@@ -187,6 +187,16 @@
                             </button>
                         </div>
                         <div class="notification-list">
+                            
+                            <a class="dropdown-item notification-item" href="/endpoint/edit/cfg-charlie-000000000000000000000000000000000000000000000000003"
+                                data-notification-id="endpoint-health:cfg-charlie-000000000000000000000000000000000000000000000000003:WARNING:Token expires soon">
+                                <span class="notification-indicator bg-warning"></span>
+                                <span class="notification-copy">
+                                    <span class="notification-title">Charlie heartbeat needs attention</span>
+                                    <span class="notification-message">Token expires soon</span>
+                                    <span class="notification-time">Endpoint health</span>
+                                </span>
+                            </a>
                             
                             <a class="dropdown-item notification-item" href="/history?status=failed&amp;search=[..]"
                                 data-notification-id="webhook-failure:[..]:failed">
@@ -323,7 +333,7 @@
                 </a>
                 
                 <form action="/logout" method="POST" hx-boost="false" style="display: contents">
-                    <input type="hidden" name="csrf_token" value="IjIxNmQ0N2QxMmIyYTg5ZjFhNmFmZjg2NDdkZjAyMDk3MTcxNjU4ZjIi.[..]">
+                    <input type="hidden" name="csrf_token" value="IjdlMzYyNjY5MzQ1NDEwM2QwNzg5M2U1ZDY5ZDNjYTgwZTE4YmJlYzYi.[..]">
                     <button type="submit" class="nav-link nav-logout">
                         
 <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
@@ -525,9 +535,27 @@
                     onchange="searchHistory()" aria-label="Filter history by endpoint">
                     <option value="">All endpoints</option>
                     
+                    <option value="[..]" >42</option>
+                    
                     <option value="cfg-alpha-0000000000000000000000000000000000000000000000000001" >Alpha uptime</option>
                     
                     <option value="cfg-bravo-0000000000000000000000000000000000000000000000000002" >Bravo backups</option>
+                    
+                    <option value="cfg-charlie-000000000000000000000000000000000000000000000000003" >Charlie heartbeat</option>
+                    
+                    <option value="cfg-ep-charlie-0000000000000000000000000000000000000000000000003" >Charlie quick</option>
+                    
+                    <option value="[..]" >Charlie quick (Copy)</option>
+                    
+                    <option value="cfg-ep-delta-000000000000000000000000000000000000000000000000004" >Delta archived</option>
+                    
+                    <option value="cfg-echo-archived-00000000000000000000000000000000000000000005" >Echo archived</option>
+                    
+                    <option value="cfg-ep-echo-0000000000000000000000000000000000000000000000000005" >Echo rotate</option>
+                    
+                    <option value="[..]" >Foxtrot new</option>
+                    
+                    <option value="[..]" >Hotel imported</option>
                     
                 </select>
             </label>
@@ -737,6 +765,108 @@
     </td>
 </tr>
 
+<tr class="hw-row border-bottom border-light border-opacity-5" data-history-status="processed">
+    <td class="ps-4 py-3"><input type="checkbox" class="log-check" data-id="[..]"
+            aria-label="Select history entry" onchange="updateBulkHistory()"></td>
+
+    
+    <td class="py-3 text-secondary font-monospace">
+        <button type="button" class="hw-rowtoggle" data-toggle-detail="detail-[..]"
+            aria-expanded="false" aria-controls="detail-[..]"
+            aria-label="Show details for this entry">
+            <svg width="9" height="9" viewBox="0 0 10 10" fill="currentColor" aria-hidden="true" focusable="false">
+                <path d="M2.5 0.5 L8 5 L2.5 9.5 Z" />
+            </svg>
+        </button><time class="hw-local-datetime"
+            datetime="[..]"
+            data-utc-label="[..] UTC">[..] UTC</time>
+    </td>
+
+    
+    <td class="py-3 fw-bold">Charlie heartbeat</td>
+
+    <td class="py-3">
+        
+        <span
+            class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25">PROCESSED</span>
+        
+        <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 ms-1">CLOSE</span>
+        
+        
+        
+        
+    </td>
+
+    <td class="py-3 text-secondary font-monospace small">198.51.100.4</td>
+
+    <td class="py-3 font-monospace">
+        
+        
+        <a href="http://127.0.0.1:[..]/v4_6_release/services/system_io/Service/fv_sr100_request.rails?service_recid=2001" target="_blank" rel="noopener noreferrer"
+            class="btn btn-sm btn-primary py-0 px-2 fw-bold hw-t-xs">
+            <svg class="hw-icon me-1" width="12" height="12" aria-hidden="true" focusable="false"><use href="#i-box-arrow-up-right"></use></svg>
+            #2001
+        </a>
+        
+    </td>
+
+    <td class="py-3 text-secondary font-monospace small" data-request-id="req-c000">
+        <span class="user-select-all">req-c000...</span>
+        <button class="btn btn-sm btn-link p-0 ms-1 opacity-50" data-hw-arg="req-c000" onclick="copyToClipboard(this.dataset.hwArg)"
+            data-tooltip="Copy Full ID" aria-label="Copy full request ID">
+            <svg class="hw-icon" width="10" height="10" aria-hidden="true" focusable="false"><use href="#i-clipboard"></use></svg>
+        </button>
+    </td>
+
+    
+    <td class="pe-4 py-3 text-end hw-actioncell">
+        <details class="hw-more">
+            <summary aria-label="Actions for this entry" data-tooltip="Actions">
+                <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"
+                    focusable="false">
+                    <circle cx="3" cy="8" r="1.4" />
+                    <circle cx="8" cy="8" r="1.4" />
+                    <circle cx="13" cy="8" r="1.4" />
+                </svg>
+            </summary>
+            <div class="hw-more-menu">
+                <button class="hw-more-row" data-hw-arg="[..]" onclick="viewPayload(this.dataset.hwArg)"
+                    data-payload='"{\"heartbeat\": {\"status\": 1}}"'
+                    data-headers='null'
+                    data-rule=""><span class="hw-more-text">View payload</span></button>
+                <button class="hw-more-row" data-hw-arg="[..]" onclick="comparePayload(this.dataset.hwArg, event)"
+                    data-payload='"{\"heartbeat\": {\"status\": 1}}"'><span
+                        class="hw-more-text">Compare</span></button>
+                <button class="hw-more-row history-diagnostics" type="button" data-log-id="[..]"><span
+                        class="hw-more-text">Diagnose</span></button>
+                
+                <button class="hw-more-row" data-braucht="history:retry" data-hw-arg="[..]" onclick="replayWebhook(this.dataset.hwArg)"><span
+                        class="hw-more-text">Resend</span></button>
+                <button class="hw-more-row hw-more-danger" data-braucht="history:delete" data-hw-arg="[..]" onclick="deleteHistory(this.dataset.hwArg)"><span
+                        class="hw-more-text">Delete</span></button>
+            </div>
+        </details>
+    </td>
+</tr>
+
+
+<tr class="hw-detail" id="detail-[..]" hidden>
+    <td colspan="8">
+        <dl class="hw-detail-grid">
+            <dt>Matched rule</dt>
+            <dd><span
+                    class="hw-detail-empty">no rule matched</span></dd>
+            <dt>Wiederholungen</dt>
+            <dd><span
+                    class="hw-detail-empty">none</span></dd>
+            <dt>Request ID</dt>
+            <dd><span class="user-select-all">req-c000</span></dd>
+            <dt>Ticket</dt>
+            <dd><a href="http://127.0.0.1:[..]/v4_6_release/services/system_io/Service/fv_sr100_request.rails?service_recid=2001" target="_blank" rel="noopener noreferrer">#2001</a></dd>
+        </dl>
+    </td>
+</tr>
+
                 </tbody>
             </table>
         </div>
@@ -746,7 +876,7 @@
 
 <nav class="mt-4">
     <p class="small text-secondary text-center" aria-live="polite">
-        Showing 1 of 1 webhook events · page 1 of 1
+        Showing 2 of 2 webhook events · page 1 of 1
     </p>
     <ul class="pagination justify-content-center" aria-label="Webhook history pages">
         

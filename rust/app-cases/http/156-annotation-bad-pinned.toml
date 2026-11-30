@@ -1,0 +1,26 @@
+[request]
+method = "PUT"
+path = "/api/activity/events/00000000-0000-4000-8000-000000000101/annotation"
+body = '{"is_pinned": "yes"}'
+
+[request.headers]
+Content-Type = "application/json"
+Cookie = "session=.eJyVkUtPwzAQhP9LzhTlVSfODThy4CGKhBCKNt6FWCR2sDetKOK_4wZCC5y4-RvNjNfrtwhGbmtvR6coqqLOKuiio0nd_pWVd48122cyQSwoE6kQMsuXeRJnGBelzGiJQmKmoIwpKZuGlAi5gVzvo-o-9KLmyhFgUBF821hwOAtkcLDacAVOtXpNh9JvC5PnQ944zbtAqz1b91ohdfRD-CrYI7vXwJ5UOAZc0_TEmS3DFPfErM2Tn_PfPF_IZMBwD8Ps2AuzZfTkqh4MPH3T5H342kxNg1VtVKUzjxrDgjEsM5WQLR6VwEVeICxK2cgFYQKIaSFBNqHP2W73R4C9NtOA3mtr6qmiUUl60b3guF1dX91u1mfi9vxkzUW9irlUp-NLP9y0W3GnL_1B1DM4JqyBoyoppIiLbLmMj_M8lnksPl9Q_2fEXcBAvx_z_QP-ndLW.aw3oTg.VrTxmGMLQDD6hBwzq0TnH8PF6co"
+User-Agent = "hookwise-harness/1"
+X-CSRFToken = "IjdlMzYyNjY5MzQ1NDEwM2QwNzg5M2U1ZDY5ZDNjYTgwZTE4YmJlYzYi.aw3oTg.eSKJgu3drxaNZ1ERUangl9cKenc"
+
+[response]
+status = 400
+optional_headers = []
+
+[response.headers]
+cache-control = "no-store, no-cache, must-revalidate, max-age=0"
+content-security-policy = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws: wss:;"
+content-type = "application/json"
+expires = "0"
+pragma = "no-cache"
+strict-transport-security = "max-age=31536000; includeSubDomains"
+vary = "Cookie"
+x-content-type-options = "nosniff"
+x-frame-options = "SAMEORIGIN"
+x-xss-protection = "1; mode=block"

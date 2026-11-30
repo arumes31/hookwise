@@ -1,0 +1,23 @@
+[request]
+method = "GET"
+path = "/webhooks?partial=true"
+
+[request.headers]
+Cookie = "session=.eJyVj11LwzAYhf9Lrldpmq-md5tTnKDXokhJk7c22CUlSeem-N_tpoXBrrx8Tjgnz_uF1Ji6OvoxaEAV6r1WPVqc0s_LWMfQ1sm_g5tCzhtRcp4XuqGM5KxQjApptBGUA8lV0wIricBTb4Cwjah6QUbFrvEqmCqAMtMLODN469LMnY3Jh8OMEVKy7i3OnMApl7Zq-A1e_6ZrGLzuUFXMPFozGVJiVIFBZoRImlHR6KwUpcnadtLSss21KqfR4PvjkTsLHxBOn8ZovatPGwexvLkzlvOdHPXz2jW3j_vVRt7rfoPHgT-tV2v_sByu3Z6eVWNSIYGpVUIVFpLngjCWX5VMYIwXaIwQ6v8oHgtObc80v38A7SKMBQ.aw3oTg.puw6q9o-ERCCpPUyWy1W2RSlJyQ"
+User-Agent = "hookwise-harness/1"
+
+[response]
+status = 200
+optional_headers = []
+
+[response.headers]
+cache-control = "no-store, no-cache, must-revalidate, max-age=0"
+content-security-policy = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws: wss:;"
+content-type = "text/html; charset=utf-8"
+expires = "0"
+pragma = "no-cache"
+strict-transport-security = "max-age=31536000; includeSubDomains"
+vary = "Cookie"
+x-content-type-options = "nosniff"
+x-frame-options = "SAMEORIGIN"
+x-xss-protection = "1; mode=block"
