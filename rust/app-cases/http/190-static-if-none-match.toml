@@ -1,9 +1,9 @@
 [request]
 method = "GET"
-path = "/static/css/style.css?v=83dc490d576b"
+path = "/static/css/style.css?v=f3a10e0417a6"
 
 [request.headers]
-If-None-Match = '"1796067041.1143684-28739-4268232097"'
+If-None-Match = '"1790930249.4216783-27651-4268232097"'
 User-Agent = "hookwise-harness/1"
 
 [response]

@@ -3,11 +3,7 @@ method = "GET"
 path = "/api/users"
 
 [request.headers]
-<<<<<<< HEAD
-Cookie = "session=eyJjc3JmX3Rva2VuIjoiODVlYmE2MTgwNzc3YmQ1ZTRmY2YxYzE0YjczODRkZjVhOWY5N2NjYiJ9.aw33yQ.O9CSSHdYLIEhnHyDORt6PqIQ2YE"
-=======
-Cookie = "session=eyJjc3JmX3Rva2VuIjoiMjFkZDMzZDdiYjkzZjQ0YTY3MjBkOTU3Mjc4YjhhMmRmYWE4MTYwNCJ9.aw31Gg.n6GqptKRj-aDKpW_brMEL4fFl6Y"
->>>>>>> worktree-agent-a76e12b3b2d5855e4
+Cookie = "session=eyJjc3JmX3Rva2VuIjoiNmM5Njk2Y2ExYjQ5NGI2MGJjMzg3Y2Y5YmZiMGEyYTJjYmIwZmIzYiJ9.aw39lw.klsiBUJAJ08ZxWD6ACw-v0uW3F0"
 User-Agent = "hookwise-harness/1"
 
 [response]

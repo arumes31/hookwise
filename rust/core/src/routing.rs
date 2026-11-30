@@ -110,6 +110,11 @@ fn pcre_pattern(p: &str) -> String {
     out
 }
 
+/// Whether a stored pattern compiles under PCRE2 the way routing compiles it (cutover check, ADR-005).
+pub fn regex_compile_error(pattern: &str) -> Option<String> {
+    pcre2::bytes::RegexBuilder::new().caseless(true).utf(true).ucp(true).build(&pcre_pattern(pattern)).err().map(|e| e.to_string())
+}
+
 /// `routing_regex_matches`: IGNORECASE search with PCRE2's match limit standing in for the
 /// 50 ms timeout (ADR-005); compile errors and limit hits are no match.
 pub fn routing_regex_matches(pattern: &str, value: &str) -> bool {

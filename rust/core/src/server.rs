@@ -66,6 +66,30 @@ pub async fn healthcheck(what: &str) -> i32 {
     }
 }
 
+/// Cutover gate (ADR-005): every stored routing-rule regex must compile under PCRE2. Patterns
+/// that only the Python `regex` module understood (fuzzy matching, `\p{...}` sets it adds, ...)
+/// are listed and the command exits 1.
+pub async fn check_regexes(app: &crate::app::App) -> anyhow::Result<i32> {
+    use sqlx::Row;
+    let rows = sqlx::query("SELECT id, name, routing_rules FROM webhook_config WHERE routing_rules IS NOT NULL AND routing_rules <> '' ORDER BY id").fetch_all(&app.db).await?;
+    let (mut checked, mut bad) = (0, 0);
+    for row in rows {
+        let (id, name, raw): (String, String, String) = (row.get("id"), row.get("name"), row.get("routing_rules"));
+        let Ok(serde_json::Value::Array(rules)) = crate::pyjson::loads(&raw) else { continue };
+        for (i, rule) in rules.iter().enumerate() {
+            let Some(pattern) = rule.get("regex").filter(|v| !v.is_null()) else { continue };
+            let pattern = crate::jsonpath::py_str(pattern);
+            checked += 1;
+            if let Some(err) = crate::routing::regex_compile_error(&pattern) {
+                bad += 1;
+                println!("endpoint {id} ({name}) rule {}: {} does not compile under PCRE2: {err}", i + 1, crate::pyrepr::repr_str(&pattern));
+            }
+        }
+    }
+    println!("checked {checked} routing regexes, {bad} incompatible");
+    Ok(if bad == 0 { 0 } else { 1 })
+}
+
 const USAGE: &str = "Usage: hookwise <command>\n\nCommands:\n  serve                    Run the web app (default)\n  worker                   Run the background worker\n  beat                     Run the scheduler\n  migrate                  Upgrade the database schema to head\n  bootstrap-admin [--reset-password]\n  clear-cw-cache\n  rotate-encryption-key\n";
 
 /// Run one subcommand; returns the process exit code.
@@ -94,6 +118,10 @@ pub async fn run(args: &[String]) -> i32 {
                     eprintln!("{line}");
                 }
                 Ok(outcome.code)
+            }
+            "check-regexes" => {
+                let app = crate::port::app().await;
+                check_regexes(&app).await
             }
             "healthcheck" => Ok(healthcheck(args.get(1).map(String::as_str).unwrap_or("web")).await),
             "-h" | "--help" | "help" => {

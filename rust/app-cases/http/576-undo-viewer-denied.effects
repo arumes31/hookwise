@@ -229,29 +229,16 @@ map-northwind-0001	northwind.example	NORTHWIND	Restored by undo	<ts>	<ts>	map-no
 <uuid>	<uuid>	DLQ alpha	{"status": "dlq", "endpoint_id": "cfg-alpha-0000000000000000000000000000000000000000000000000001", "min_retry": 1, "dlq_only": true, "max_processing": 2.5}	<ts>	<ts>
 ## table ticket_operation
 ## table user
-<<<<<<< HEAD
-<uuid>	admin	scrypt:32768:8:1$hBCvLBw2Xs9BxnXw$e73094e929a068bc96576237c1046a9440045982cdc6c2c6c699b7e0c206148ecf00f9264f7a37f4ae479f0e36632e87718ae70f5594cb60927f43bc9c4349a6	\N	False	admin	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
-<uuid>	operator	scrypt:32768:8:1$j3aKF9vLNSWoVEZu$5b65611983db2c278d31811280e17f89a2528a063a3d4a672b39419ea9a1e0299007e3f63d06195b87b747b0e062a4909424f38d7300cc15fa23690afd2b151a	\N	False	user	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
+<uuid>	admin	scrypt:32768:8:1$ODZNkKSRqIogP1J6$9b546b1fa352e75dab158e702c4f0af4442fd0760501069296288c8c4c7c0bb3eb6b4f9ef5ae66e54818effa8f1f8d3cc48abd76e60d152731ee8ed61711dc3b	\N	False	admin	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
+<uuid>	operator	scrypt:32768:8:1$fET4htky4LU5yMVd$b70afb7a0e9838b3ed55900290b881380f2bd37ccbb642a7e64d4759ff0a68e3e0c334ce0079e59a07ec52d77f989b887aeb73b3634787e02d6a73e6c23d3e25	\N	False	user	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
 <uuid>	u-created	scrypt:32768:8:1$[..]	\N	False	viewer	<ts>	local	\N	\N	\N	True	\N	\N	\N	False	\N
 <uuid>	u-created2	scrypt:32768:8:1$[..]	\N	False	operator	<ts>	local	\N	\N	p@x	True	\N	\N	\N	False	\N
 <uuid>	u-created3	scrypt:32768:8:1$[..]	\N	False	custom	<ts>	local	\N	\N	\N	True	\N	\N	\N	False	\N
-<uuid>	u-disable	scrypt:32768:8:1$OQtnR1QAPucdtfGb$3773ebee4b4bed1fac84a3d0bae94ecbc7467db87fbc5afe92e83f952013de2731998d26482752fb2428f93f0697f87385a4020849214457fdba2eb7ddd595c1	\N	False	viewer	<ts>	local	\N	\N	d@x	False	\N	\N	\N	False	\N
-<uuid>	u-entra	scrypt:32768:8:1$OQtnR1QAPucdtfGb$3773ebee4b4bed1fac84a3d0bae94ecbc7467db87fbc5afe92e83f952013de2731998d26482752fb2428f93f0697f87385a4020849214457fdba2eb7ddd595c1	\N	False	viewer	<ts>	entra	\N	\N	u-entra@example.test	True	\N	\N	\N	False	operator
+<uuid>	u-disable	scrypt:32768:8:1$SIUTfEcL5vlLjBwL$b831280e316424e793ca48b478260894c95d4e899d5a5f4614745ce50902c2d7cc8db02d89153d49131970b82f7ccc94793f98cc277d577788955e19dce28482	\N	False	viewer	<ts>	local	\N	\N	d@x	False	\N	\N	\N	False	\N
+<uuid>	u-entra	scrypt:32768:8:1$SIUTfEcL5vlLjBwL$b831280e316424e793ca48b478260894c95d4e899d5a5f4614745ce50902c2d7cc8db02d89153d49131970b82f7ccc94793f98cc277d577788955e19dce28482	\N	False	viewer	<ts>	entra	\N	\N	u-entra@example.test	True	\N	\N	\N	False	operator
 <uuid>	u-local2	scrypt:32768:8:1$[..]	\N	False	operator	<ts>	local	\N	\N	\N	True	\N	\N	\N	False	\N
-<uuid>	u-nomfa	scrypt:32768:8:1$OQtnR1QAPucdtfGb$3773ebee4b4bed1fac84a3d0bae94ecbc7467db87fbc5afe92e83f952013de2731998d26482752fb2428f93f0697f87385a4020849214457fdba2eb7ddd595c1	\N	False	viewer	<ts>	local	\N	\N	\N	True	\N	\N	\N	False	\N
-<uuid>	viewer	scrypt:32768:8:1$nQQvh0bvf28q2jjQ$96fb5d12a68d15129b78c3d7c5391207d48a9eebddb23036406ca5b80a541ac6240c6bc00e1baf8ce2add999da51bd7bbc52b04bb2e1cc74f5886c37cf7d0dba	\N	False	viewer	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
-=======
-<uuid>	admin	scrypt:32768:8:1$n5fspCaBaDBk4rUJ$9694b30dad993d2806caa20aa401bd472e3b82c272404a791c08e83889229324ddef8f68dc97b4e136292f43a4ebc5c3b0c7e1e7ee03d000744b15d6e4fd44be	\N	False	admin	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
-<uuid>	operator	scrypt:32768:8:1$rBPvXho6sRilmr8M$0fee2d8bb183f5cbbe2992358adce0cbcc7dec0ee48bd6b62917bc22b70f21fa8c0b16ebead0ddff4b6273743c5f31ebae0c379e84aa31e05656552ad0aeb571	\N	False	user	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
-<uuid>	u-created	scrypt:32768:8:1$[..]	\N	False	viewer	<ts>	local	\N	\N	\N	True	\N	\N	\N	False	\N
-<uuid>	u-created2	scrypt:32768:8:1$[..]	\N	False	operator	<ts>	local	\N	\N	p@x	True	\N	\N	\N	False	\N
-<uuid>	u-created3	scrypt:32768:8:1$[..]	\N	False	custom	<ts>	local	\N	\N	\N	True	\N	\N	\N	False	\N
-<uuid>	u-disable	scrypt:32768:8:1$KHaFdcHrFlYwhG8n$2995a56b3dce5397af9f98b0ff3b21d245551a8b2afe59a3fa00f31bae0bee90e44fe2c39739313d84a8d6eba1817ec016701d5b6d8d67693ea5d723043397f4	\N	False	viewer	<ts>	local	\N	\N	d@x	False	\N	\N	\N	False	\N
-<uuid>	u-entra	scrypt:32768:8:1$KHaFdcHrFlYwhG8n$2995a56b3dce5397af9f98b0ff3b21d245551a8b2afe59a3fa00f31bae0bee90e44fe2c39739313d84a8d6eba1817ec016701d5b6d8d67693ea5d723043397f4	\N	False	viewer	<ts>	entra	\N	\N	u-entra@example.test	True	\N	\N	\N	False	operator
-<uuid>	u-local2	scrypt:32768:8:1$[..]	\N	False	operator	<ts>	local	\N	\N	\N	True	\N	\N	\N	False	\N
-<uuid>	u-nomfa	scrypt:32768:8:1$KHaFdcHrFlYwhG8n$2995a56b3dce5397af9f98b0ff3b21d245551a8b2afe59a3fa00f31bae0bee90e44fe2c39739313d84a8d6eba1817ec016701d5b6d8d67693ea5d723043397f4	\N	False	viewer	<ts>	local	\N	\N	\N	True	\N	\N	\N	False	\N
-<uuid>	viewer	scrypt:32768:8:1$AVruJwI6n7eII5y9$452b2d961a65b3f26404c2f7ac007bb30a51899f6f7961ee2ac8ecbbec0be1db5ae2720798924dcdf579c3479b727d0033b9e4974f4218503081869aa5968eb6	\N	False	viewer	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
->>>>>>> worktree-agent-a76e12b3b2d5855e4
+<uuid>	u-nomfa	scrypt:32768:8:1$SIUTfEcL5vlLjBwL$b831280e316424e793ca48b478260894c95d4e899d5a5f4614745ce50902c2d7cc8db02d89153d49131970b82f7ccc94793f98cc277d577788955e19dce28482	\N	False	viewer	<ts>	local	\N	\N	\N	True	\N	\N	\N	False	\N
+<uuid>	viewer	scrypt:32768:8:1$RmPz7A8efnFITbhv$3c733924c526110eda815032732c4aee675b2f18a86451dadf30099de5f5a4844b5213f67a3ee59a2cc5d12aea61a24803b948e56e0ebe7cd129234ebee50cee	\N	False	viewer	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
 ## table user_preference
 <uuid>	<uuid>	["kpis","activity"]	[]	False	60	UTC	200	False	False	<ts>	<ts>
 <uuid>	<uuid>	\N	["errors"]	False	30	\N	200	False	False	<ts>	<ts>
@@ -282,19 +269,19 @@ hookwise:metrics:counter:hookwise_webhooks_total:{"config_id": "cfg \"quoted\" \
 hookwise:metrics:counter:hookwise_webhooks_total:{"config_id": "cfg-charlie-000000000000000000000000000000000000000000000000003", "status": "processed"} string persistent "3"
 hookwise:rate-limit:cfg-alpha-0000000000000000000000000000000000000000000000000001:[..] string expiring "2"
 hookwise:tenantmap:revision string persistent "8"
+hookwise:user-session:<sid> string expiring "{\"id\":\"<sid>\",\"user_id\":\"[..]\",\"username\":\"operator\",\"auth_source\":\"local\",\"created_at\":\"[..]\",\"last_seen_at\":\"[..]\",\"ip_address\":\"127.0.0.1\",\"user_agent\":\"hookwise-harness/1\"}"
+hookwise:user-session:<sid> string expiring "{\"id\":\"<sid>\",\"user_id\":\"[..]\",\"username\":\"operator\",\"auth_source\":\"local\",\"created_at\":\"[..]\",\"last_seen_at\":\"[..]\",\"ip_address\":\"127.0.0.1\",\"user_agent\":\"hookwise-harness/1\"}"
 hookwise:user-session:<sid> string expiring "{\"id\":\"<sid>\",\"user_id\":\"[..]\",\"username\":\"viewer\",\"auth_source\":\"local\",\"created_at\":\"[..]\",\"last_seen_at\":\"[..]\",\"ip_address\":\"127.0.0.1\",\"user_agent\":\"hookwise-harness/1\"}"
 hookwise:user-session:<sid> string expiring "{\"id\":\"<sid>\",\"user_id\":\"[..]\",\"username\":\"admin\",\"auth_source\":\"local\",\"created_at\":\"[..]\",\"last_seen_at\":\"[..]\",\"ip_address\":\"127.0.0.1\",\"user_agent\":\"hookwise-harness/1\"}"
-hookwise:user-session:<sid> string expiring "{\"id\":\"<sid>\",\"user_id\":\"[..]\",\"username\":\"operator\",\"auth_source\":\"local\",\"created_at\":\"[..]\",\"last_seen_at\":\"[..]\",\"ip_address\":\"127.0.0.1\",\"user_agent\":\"hookwise-harness/1\"}"
-hookwise:user-session:<sid> string expiring "{\"id\":\"<sid>\",\"user_id\":\"[..]\",\"username\":\"operator\",\"auth_source\":\"local\",\"created_at\":\"[..]\",\"last_seen_at\":\"[..]\",\"ip_address\":\"127.0.0.1\",\"user_agent\":\"hookwise-harness/1\"}"
 hookwise:user-sessions-revoked-at:[..] string expiring "[..]
 hookwise:user-sessions-revoked-at:[..] string expiring "[..]
 hookwise:user-sessions-revoked-at:[..] string expiring "[..]
 hookwise:user-sessions-revoked-by:[..] string expiring "-"
 hookwise:user-sessions-revoked-by:[..] string expiring "-"
 hookwise:user-sessions-revoked-by:[..] string expiring "-"
-hookwise:user-sessions:[..] set expiring ["<sid>"]
-hookwise:user-sessions:[..] set expiring ["<sid>"]
 hookwise:user-sessions:[..] set expiring ["<sid>", "<sid>"]
+hookwise:user-sessions:[..] set expiring ["<sid>"]
+hookwise:user-sessions:[..] set expiring ["<sid>"]
 hookwise_cipp_app_certificate_exclude_names string persistent "App A\nHornet*"
 hookwise_entra_auto_provision string persistent "true"
 hookwise_entra_operator_app_role string persistent "App.Operator"

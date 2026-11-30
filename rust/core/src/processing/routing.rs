@@ -31,11 +31,7 @@ pub const MAX_MAPPING_EXPRESSION_TOKENS: usize = 256;
 
 /// `routing_regex_matches(pattern, value)`: case-insensitive search with resource bounds.
 pub fn regex_matches(pattern: &str, value: &str) -> bool {
-    if pattern.chars().count() > 1_000 || value.chars().count() > 100_000 {
-        return false;
-    }
-    let Ok(re) = pcre2::bytes::RegexBuilder::new().caseless(true).utf(true).ucp(true).build(pattern) else { return false };
-    re.is_match(value.as_bytes()).unwrap_or(false)
+    crate::routing::routing_regex_matches(pattern, value)
 }
 
 fn json_object(raw: Option<&str>) -> Map<String, Json> {

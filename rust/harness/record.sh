@@ -20,6 +20,8 @@ rust-anything app record . --http --no-traps \
   --effect-response 'GET /service/boards/*/items=200 @rust/harness/fixtures/cw-items.json' \
   --effect-response 'GET /company/companies*=200 @rust/harness/fixtures/cw-companies.json' \
   --normalize timestamps --normalize uuids --normalize 'minute-key=\b20[0-9]{10}\b' \
+  --normalize 'itsdangerous-ts-sig=\.[A-Za-z0-9_-]{6}\.[A-Za-z0-9_-]{27}\b' \
+  --normalize 'llm-response-ms="response_ms": ?[0-9]+' \
   --normalize 'uuid-prefix16=\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{2}\.\.\.' \
   --normalize 'method-list=\b(?:GET|HEAD|OPTIONS|POST|PUT|PATCH|DELETE)(?:, (?:GET|HEAD|OPTIONS|POST|PUT|PATCH|DELETE))+\b' \
   --normalize 'python-runtime-metrics=(?s)\A(# HELP python_gc_objects_collected_total .*?\n)?# HELP process_virtual_memory_bytes' \

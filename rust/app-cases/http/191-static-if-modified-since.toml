@@ -3,7 +3,7 @@ method = "GET"
 path = "/static/css/style.css"
 
 [request.headers]
-If-Modified-Since = "Mon, 30 Nov 2026 19:30:41 GMT"
+If-Modified-Since = "Fri, 02 Oct 2026 08:37:29 GMT"
 User-Agent = "hookwise-harness/1"
 
 [response]
