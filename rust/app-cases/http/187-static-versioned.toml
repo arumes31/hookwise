@@ -1,6 +1,6 @@
 [request]
 method = "GET"
-path = "/static/css/style.css?v=f3a10e0417a6"
+path = "/static/css/style.css?v=83dc490d576b"
 
 [request.headers]
 User-Agent = "hookwise-harness/1"

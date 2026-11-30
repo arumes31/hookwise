@@ -93,7 +93,6 @@ c7e9f1a3b5d7
 <uuid>	\N	user_update	admin	User u-local2 updated	<ts>
 <uuid>	cfg-alpha-0000000000000000000000000000000000000000000000000001	create	\N	fixture audit 0 <b>	<ts>
 <uuid>	cfg-alpha-0000000000000000000000000000000000000000000000000001	delete	admin	fixture audit 2 <b>	<ts>
-<uuid>	cfg-alpha-0000000000000000000000000000000000000000000000000001	history_replay	admin	Queued replay for log <uuid>	<ts>
 <uuid>	cfg-alpha-0000000000000000000000000000000000000000000000000001	history_replay	operator	Queued replay for log <uuid>	<ts>
 <uuid>	cfg-alpha-0000000000000000000000000000000000000000000000000001	history_replay	operator	Queued replay for log <uuid>	<ts>
 <uuid>	cfg-alpha-0000000000000000000000000000000000000000000000000001	history_replay	operator	Queued replay for log <uuid>	<ts>
@@ -114,6 +113,10 @@ c7e9f1a3b5d7
 <uuid>	cfg-ep-echo-0000000000000000000000000000000000000000000000000005	unpin	admin	Endpoint Echo rotate unpinned	<ts>
 ## table cipp_defender_incident_state
 ## table customer_webhook
+<uuid>	ACME PagerDuty	\N	cfg-alpha-0000000000000000000000000000000000000000000000000001	ACME	fernet(https://events.eu.pagerduty.com/v2/enqueue)	$.Results[*].Score	50.0	\N	\N	True	<ts>	3	\N	pagerduty	fernet(abcdefabcdefabcdefabcdefabcdef12)		high	$.Results[*].Status
+<uuid>	ACME on-call	Bereitschaft <Team A>	cfg-alpha-0000000000000000000000000000000000000000000000000001	ACME	fernet(https://alarm.example.com/hook)		0.0	fernet(fwd-bearer-0001)	fernet(fwd-signing-0001)	True	<ts>	1	fernet(["https://backup.example.net/hook?k=1"])	hookwise	\N	$.Results[*].Severity	high	
+<uuid>	ACME paused	\N	cfg-alpha-0000000000000000000000000000000000000000000000000001	ACME	fernet(https://hooks.example.org/in)		0.0	\N	\N	False	<ts>	1	\N	hookwise	\N		high	
+<uuid>	Bravo relay	\N	cfg-bravo-0000000000000000000000000000000000000000000000000002	BRAVO	fernet(https://relay.example.com/bravo)		0.0	\N	\N	True	<ts>	1	\N	hookwise	\N		high	
 <uuid>	Charlie SOC	\N	cfg-ep-charlie-0000000000000000000000000000000000000000000000003	ACME	fernet(https://soc.example.com/hook)	$.score	5.0	\N	\N	True	<ts>	1	\N	hookwise	\N	$.severity	high	
 cwh-bravo-0001	Bravo forward	\N	cfg-bravo-0000000000000000000000000000000000000000000000000002	ACME	fernet(https://hooks.example.com/hookwise)	$.score	5.0	fernet(cwh-bearer-0001)	\N	True	<ts>	1	\N	hookwise	\N		high	
 ## table customer_webhook_delivery
@@ -203,16 +206,16 @@ map-legacy-0001	Fabrikam.Example	FABRIKAM	\N	<ts>	<ts>	\N
 <uuid>	<uuid>	DLQ alpha	{"status": "dlq", "endpoint_id": "cfg-alpha-0000000000000000000000000000000000000000000000000001", "min_retry": 1, "dlq_only": true, "max_processing": 2.5}	<ts>	<ts>
 ## table ticket_operation
 ## table user
-<uuid>	admin	scrypt:32768:8:1$LqTMhXrHhavLDTNZ$27a11f7ef9bc51bf304901a9eb05afd3c5716144b263d44148553f7d8e6db8e94aa80c7d9f9c4250ca608aa8fdf7a13970d1d5de475cee93ffedde6e340e7759	\N	False	admin	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
-<uuid>	operator	scrypt:32768:8:1$MspEi2lUcyN10NO2$aa9201fe9f36ce2bc1ddc1c4e003d27ea26dc4967facf2405924e4830a3c00025d3f33f850f835fc37e69076c4522d9b208cb0593a740d91b8d7b4bdcfcd9ef8	\N	False	user	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
+<uuid>	admin	scrypt:32768:8:1$n5fspCaBaDBk4rUJ$9694b30dad993d2806caa20aa401bd472e3b82c272404a791c08e83889229324ddef8f68dc97b4e136292f43a4ebc5c3b0c7e1e7ee03d000744b15d6e4fd44be	\N	False	admin	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
+<uuid>	operator	scrypt:32768:8:1$rBPvXho6sRilmr8M$0fee2d8bb183f5cbbe2992358adce0cbcc7dec0ee48bd6b62917bc22b70f21fa8c0b16ebead0ddff4b6273743c5f31ebae0c379e84aa31e05656552ad0aeb571	\N	False	user	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
 <uuid>	u-created	scrypt:32768:8:1$[..]	\N	False	viewer	<ts>	local	\N	\N	\N	True	\N	\N	\N	False	\N
 <uuid>	u-created2	scrypt:32768:8:1$[..]	\N	False	operator	<ts>	local	\N	\N	p@x	True	\N	\N	\N	False	\N
 <uuid>	u-created3	scrypt:32768:8:1$[..]	\N	False	custom	<ts>	local	\N	\N	\N	True	\N	\N	\N	False	\N
-<uuid>	u-disable	scrypt:32768:8:1$9CeygW2Lg11VVrrb$275752c4179a3d0209bf9ac4cd9441119fecc54fbb90d6367809dd092751c8f480e06e76310cf0ab87b4923886a8ab8e88d431f8db3f8ed46921fba69b8c4aa2	\N	False	viewer	<ts>	local	\N	\N	d@x	False	\N	\N	\N	False	\N
-<uuid>	u-entra	scrypt:32768:8:1$9CeygW2Lg11VVrrb$275752c4179a3d0209bf9ac4cd9441119fecc54fbb90d6367809dd092751c8f480e06e76310cf0ab87b4923886a8ab8e88d431f8db3f8ed46921fba69b8c4aa2	\N	False	viewer	<ts>	entra	\N	\N	u-entra@example.test	True	\N	\N	\N	False	operator
+<uuid>	u-disable	scrypt:32768:8:1$KHaFdcHrFlYwhG8n$2995a56b3dce5397af9f98b0ff3b21d245551a8b2afe59a3fa00f31bae0bee90e44fe2c39739313d84a8d6eba1817ec016701d5b6d8d67693ea5d723043397f4	\N	False	viewer	<ts>	local	\N	\N	d@x	False	\N	\N	\N	False	\N
+<uuid>	u-entra	scrypt:32768:8:1$KHaFdcHrFlYwhG8n$2995a56b3dce5397af9f98b0ff3b21d245551a8b2afe59a3fa00f31bae0bee90e44fe2c39739313d84a8d6eba1817ec016701d5b6d8d67693ea5d723043397f4	\N	False	viewer	<ts>	entra	\N	\N	u-entra@example.test	True	\N	\N	\N	False	operator
 <uuid>	u-local2	scrypt:32768:8:1$[..]	\N	False	operator	<ts>	local	\N	\N	\N	True	\N	\N	\N	False	\N
-<uuid>	u-nomfa	scrypt:32768:8:1$9CeygW2Lg11VVrrb$275752c4179a3d0209bf9ac4cd9441119fecc54fbb90d6367809dd092751c8f480e06e76310cf0ab87b4923886a8ab8e88d431f8db3f8ed46921fba69b8c4aa2	\N	False	viewer	<ts>	local	\N	\N	\N	True	\N	\N	\N	False	\N
-<uuid>	viewer	scrypt:32768:8:1$nzdbH9zyufBIHvzu$593257ac05288736bcbffffed410f9722a60b2da036f0f474fd4855296dfd97baebf04777eaa182f19e1a3b1dc13a1ec96d9e996b61f1cb78f9041cd7594a920	\N	False	viewer	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
+<uuid>	u-nomfa	scrypt:32768:8:1$KHaFdcHrFlYwhG8n$2995a56b3dce5397af9f98b0ff3b21d245551a8b2afe59a3fa00f31bae0bee90e44fe2c39739313d84a8d6eba1817ec016701d5b6d8d67693ea5d723043397f4	\N	False	viewer	<ts>	local	\N	\N	\N	True	\N	\N	\N	False	\N
+<uuid>	viewer	scrypt:32768:8:1$AVruJwI6n7eII5y9$452b2d961a65b3f26404c2f7ac007bb30a51899f6f7961ee2ac8ecbbec0be1db5ae2720798924dcdf579c3479b727d0033b9e4974f4218503081869aa5968eb6	\N	False	viewer	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
 ## table user_preference
 <uuid>	<uuid>	["kpis","activity"]	[]	False	30	Europe/Vienna	200	False	False	<ts>	<ts>
 ## table webhook_config
@@ -242,18 +245,18 @@ hookwise:rate-limit:cfg-alpha-00000000000000000000000000000000000000000000000000
 hookwise:tenantmap:revision string persistent "1"
 hookwise:tenantmap:undo:harness-undo-token-0001 string persistent "{\"version\":1,\"owner_id\":\"user:[..]\",\"original_mapping_id\":\"map-northwind-0001\",\"tenant_values\":[\"northwind.example\",\"northwind.onmicrosoft.com\"],\"company_id\":\"NORTHWIND\",\"description\":\"Restored by undo\"}"
 hookwise:user-session:<sid> string expiring "{\"id\":\"<sid>\",\"user_id\":\"[..]\",\"username\":\"viewer\",\"auth_source\":\"local\",\"created_at\":\"[..]\",\"last_seen_at\":\"[..]\",\"ip_address\":\"127.0.0.1\",\"user_agent\":\"hookwise-harness/1\"}"
-hookwise:user-session:<sid> string expiring "{\"id\":\"<sid>\",\"user_id\":\"[..]\",\"username\":\"operator\",\"auth_source\":\"local\",\"created_at\":\"[..]\",\"last_seen_at\":\"[..]\",\"ip_address\":\"127.0.0.1\",\"user_agent\":\"hookwise-harness/1\"}"
-hookwise:user-session:<sid> string expiring "{\"id\":\"<sid>\",\"user_id\":\"[..]\",\"username\":\"operator\",\"auth_source\":\"local\",\"created_at\":\"[..]\",\"last_seen_at\":\"[..]\",\"ip_address\":\"127.0.0.1\",\"user_agent\":\"hookwise-harness/1\"}"
 hookwise:user-session:<sid> string expiring "{\"id\":\"<sid>\",\"user_id\":\"[..]\",\"username\":\"admin\",\"auth_source\":\"local\",\"created_at\":\"[..]\",\"last_seen_at\":\"[..]\",\"ip_address\":\"127.0.0.1\",\"user_agent\":\"hookwise-harness/1\"}"
+hookwise:user-session:<sid> string expiring "{\"id\":\"<sid>\",\"user_id\":\"[..]\",\"username\":\"operator\",\"auth_source\":\"local\",\"created_at\":\"[..]\",\"last_seen_at\":\"[..]\",\"ip_address\":\"127.0.0.1\",\"user_agent\":\"hookwise-harness/1\"}"
+hookwise:user-session:<sid> string expiring "{\"id\":\"<sid>\",\"user_id\":\"[..]\",\"username\":\"operator\",\"auth_source\":\"local\",\"created_at\":\"[..]\",\"last_seen_at\":\"[..]\",\"ip_address\":\"127.0.0.1\",\"user_agent\":\"hookwise-harness/1\"}"
 hookwise:user-sessions-revoked-at:[..] string expiring "[..]
 hookwise:user-sessions-revoked-at:[..] string expiring "[..]
 hookwise:user-sessions-revoked-at:[..] string expiring "[..]
 hookwise:user-sessions-revoked-by:[..] string expiring "-"
 hookwise:user-sessions-revoked-by:[..] string expiring "-"
 hookwise:user-sessions-revoked-by:[..] string expiring "-"
+hookwise:user-sessions:[..] set expiring ["<sid>"]
 hookwise:user-sessions:[..] set expiring ["<sid>"]
 hookwise:user-sessions:[..] set expiring ["<sid>", "<sid>"]
-hookwise:user-sessions:[..] set expiring ["<sid>"]
 hookwise_cipp_app_certificate_exclude_names string persistent "App A\nHornet*"
 hookwise_entra_auto_provision string persistent "true"
 hookwise_entra_operator_app_role string persistent "App.Operator"
@@ -266,7 +269,6 @@ hookwise_master_api_key_sha256 string persistent "[..]
 {"args": ["cfg-alpha-0000000000000000000000000000000000000000000000000001", {"heartbeat": {"status": 0}, "monitor": {"name": "web-1"}}, "[..]"], "kwargs": {"headers": {"Connection": "close", "Content-Length": "58", "Content-Type": "application/json", "Host": "127.0.0.1:[..]", "User-Agent": "hookwise-harness/1"}, "log_id": "[..]", "source_ip": "127.0.0.1"}, "task": "hookwise.process_webhook"}
 {"args": ["cfg-alpha-0000000000000000000000000000000000000000000000000001", {"api_key": "s3cr3t", "name": "Zo\u00eb", "nested": {"Password": "x", "ok": [1, 2.5]}, "score": 100.0}, "replay_[..]_hist-req-301_retry"], "kwargs": {"log_id": "[..]"}, "task": "hookwise.process_webhook"}
 {"args": ["cfg-alpha-0000000000000000000000000000000000000000000000000001", {"monitor": {"name": "edited", "token": "t"}, "n": 1.0, "u": "\u00fc"}, "replay_[..]_hist-req-304_edited"], "kwargs": {"log_id": "[..]"}, "task": "hookwise.process_webhook"}
-{"args": ["cfg-alpha-0000000000000000000000000000000000000000000000000001", [{"a": 1}], "replay_[..]_hist-req-302_edited"], "kwargs": {"log_id": "[..]"}, "task": "hookwise.process_webhook"}
 {"args": ["cfg-alpha-0000000000000000000000000000000000000000000000000001", {"heartbeat": {"status": 0}, "monitor": {"name": "db-1"}}, "replay_[..]_hist-req-303_dlq"], "kwargs": {"log_id": "[..]"}, "task": "hookwise.process_webhook"}
 {"args": ["cfg-alpha-0000000000000000000000000000000000000000000000000001", {"monitor": {"name": "web-9"}}, "replay_[..]_hist-req"], "kwargs": {"log_id": "[..]"}, "task": "hookwise.process_webhook"}
 {"args": ["cfg-alpha-0000000000000000000000000000000000000000000000000001", {"api_key": "s3cr3t", "name": "Zo\u00eb", "nested": {"Password": "x", "ok": [1, 2.5]}, "score": 100.0}, "replay_[..]_hist-req"], "kwargs": {"log_id": "[..]"}, "task": "hookwise.process_webhook"}

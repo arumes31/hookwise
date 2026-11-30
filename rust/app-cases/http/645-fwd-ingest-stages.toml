@@ -1,0 +1,25 @@
+[request]
+method = "POST"
+path = "/w/cfg-alpha-0000000000000000000000000000000000000000000000000001"
+body = '{"Tenant": "contoso.example", "Results": [{"IncidentName": "Ransomware", "Severity": "High", "Score": 1.5, "password": "hide"}, {"IncidentName": "Noise", "Severity": "Low"}]}'
+
+[request.headers]
+Authorization = "Bearer alpha-bearer-token-0001"
+Content-Type = "application/json"
+User-Agent = "hookwise-harness/1"
+
+[response]
+status = 202
+optional_headers = []
+
+[response.headers]
+cache-control = "no-store, no-cache, must-revalidate, max-age=0"
+content-security-policy = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws: wss:;"
+content-type = "application/json"
+expires = "0"
+pragma = "no-cache"
+strict-transport-security = "max-age=31536000; includeSubDomains"
+vary = "Cookie"
+x-content-type-options = "nosniff"
+x-frame-options = "SAMEORIGIN"
+x-xss-protection = "1; mode=block"

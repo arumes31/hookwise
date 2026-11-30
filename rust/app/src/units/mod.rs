@@ -100,60 +100,74 @@ pub fn router() -> Router<Original> {
         .route("/audit", any(route_41))
         .route("/auth/entra/callback", any(route_42))
         .route("/auth/entra/login", any(route_43))
-        .route("/endpoint/archive/{config_id}", any(route_44))
-        .route("/endpoint/bulk/archive", any(route_45))
-        .route("/endpoint/bulk/export", any(route_46))
-        .route("/endpoint/bulk/pause", any(route_47))
-        .route("/endpoint/bulk/resume", any(route_48))
-        .route("/endpoint/bulk/update", any(route_49))
-        .route("/endpoint/clone/{config_id}", any(route_50))
-        .route("/endpoint/edit/{config_id}", any(route_51))
-        .route("/endpoint/export/{config_id}", any(route_52))
-        .route("/endpoint/import", any(route_53))
-        .route("/endpoint/new", any(route_54))
-        .route("/endpoint/quick-update/{config_id}", any(route_55))
-        .route("/endpoint/reorder", any(route_56))
-        .route("/endpoint/restore/{config_id}", any(route_57))
-        .route("/endpoint/rotate-token/{config_id}", any(route_58))
-        .route("/endpoint/toggle-pin/{config_id}", any(route_59))
-        .route("/endpoint/toggle/{config_id}", any(route_60))
-        .route("/endpoint/token/{config_id}", any(route_61))
-        .route("/favicon.ico", any(route_62))
-        .route("/health", any(route_63))
-        .route("/health/llm", any(route_64))
-        .route("/health/services", any(route_65))
-        .route("/history", any(route_66))
-        .route("/history/bulk-delete", any(route_67))
-        .route("/history/delete-all", any(route_68))
-        .route("/history/delete/{log_id}", any(route_69))
-        .route("/history/replay/{log_id}", any(route_70))
-        .route("/login", any(route_71))
-        .route("/logout", any(route_72))
-        .route("/metrics", any(route_73))
-        .route("/readyz", any(route_74))
-        .route("/settings", any(route_75))
-        .route("/settings/2fa/disable", any(route_76))
-        .route("/settings/2fa/setup", any(route_77))
-        .route("/settings/account", any(route_78))
-        .route("/settings/account/password", any(route_79))
-        .route("/settings/account/sessions/revoke-others", any(route_80))
+        .route("/customer-webhooks", any(route_44))
+        .route("/customer-webhooks/new", any(route_45))
+        .route("/customer-webhooks/{webhook_id}/deliveries", any(route_46))
+        .route(
+            "/customer-webhooks/{webhook_id}/deliveries/clear",
+            any(route_47),
+        )
+        .route("/customer-webhooks/{webhook_id}/edit", any(route_48))
+        .route(
+            "/customer-webhooks/{webhook_id}/targets/{target_index}/reveal",
+            any(route_49),
+        )
+        .route("/customer-webhooks/{webhook_id}/test", any(route_50))
+        .route("/customer-webhooks/{webhook_id}/toggle", any(route_51))
+        .route("/endpoint/archive/{config_id}", any(route_52))
+        .route("/endpoint/bulk/archive", any(route_53))
+        .route("/endpoint/bulk/export", any(route_54))
+        .route("/endpoint/bulk/pause", any(route_55))
+        .route("/endpoint/bulk/resume", any(route_56))
+        .route("/endpoint/bulk/update", any(route_57))
+        .route("/endpoint/clone/{config_id}", any(route_58))
+        .route("/endpoint/edit/{config_id}", any(route_59))
+        .route("/endpoint/export/{config_id}", any(route_60))
+        .route("/endpoint/import", any(route_61))
+        .route("/endpoint/new", any(route_62))
+        .route("/endpoint/quick-update/{config_id}", any(route_63))
+        .route("/endpoint/reorder", any(route_64))
+        .route("/endpoint/restore/{config_id}", any(route_65))
+        .route("/endpoint/rotate-token/{config_id}", any(route_66))
+        .route("/endpoint/toggle-pin/{config_id}", any(route_67))
+        .route("/endpoint/toggle/{config_id}", any(route_68))
+        .route("/endpoint/token/{config_id}", any(route_69))
+        .route("/favicon.ico", any(route_70))
+        .route("/health", any(route_71))
+        .route("/health/llm", any(route_72))
+        .route("/health/services", any(route_73))
+        .route("/history", any(route_74))
+        .route("/history/bulk-delete", any(route_75))
+        .route("/history/delete-all", any(route_76))
+        .route("/history/delete/{log_id}", any(route_77))
+        .route("/history/replay/{log_id}", any(route_78))
+        .route("/login", any(route_79))
+        .route("/logout", any(route_80))
+        .route("/metrics", any(route_81))
+        .route("/readyz", any(route_82))
+        .route("/settings", any(route_83))
+        .route("/settings/2fa/disable", any(route_84))
+        .route("/settings/2fa/setup", any(route_85))
+        .route("/settings/account", any(route_86))
+        .route("/settings/account/password", any(route_87))
+        .route("/settings/account/sessions/revoke-others", any(route_88))
         .route(
             "/settings/account/sessions/{session_id}/revoke",
-            any(route_81),
+            any(route_89),
         )
-        .route("/settings/identity", any(route_82))
-        .route("/settings/update", any(route_83))
-        .route("/socket.io/", any(route_84))
-        .route("/socket.io/{*rest}", any(route_85))
-        .route("/static/{*filename}", any(route_86))
-        .route("/tenantmap", any(route_87))
-        .route("/tenantmap/add", any(route_88))
-        .route("/tenantmap/delete/undo", any(route_89))
-        .route("/tenantmap/delete/{mapping_id}", any(route_90))
-        .route("/tenantmap/edit/{mapping_id}", any(route_91))
-        .route("/w/{config_id}", any(route_92))
-        .route("/webhooks", any(route_93))
-        .route("/webhooks/{config_id}", any(route_94))
+        .route("/settings/identity", any(route_90))
+        .route("/settings/update", any(route_91))
+        .route("/socket.io/", any(route_92))
+        .route("/socket.io/{*rest}", any(route_93))
+        .route("/static/{*filename}", any(route_94))
+        .route("/tenantmap", any(route_95))
+        .route("/tenantmap/add", any(route_96))
+        .route("/tenantmap/delete/undo", any(route_97))
+        .route("/tenantmap/delete/{mapping_id}", any(route_98))
+        .route("/tenantmap/edit/{mapping_id}", any(route_99))
+        .route("/w/{config_id}", any(route_100))
+        .route("/webhooks", any(route_101))
+        .route("/webhooks/{config_id}", any(route_102))
         .fallback(original::proxy)
 }
 
@@ -547,6 +561,101 @@ async fn route_44(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
+    hookwise_core::handle("/customer-webhooks", HashMap::new(), req).await
+}
+
+async fn route_45(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle("/customer-webhooks/new", HashMap::new(), req).await
+}
+
+async fn route_46(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle(
+        "/customer-webhooks/{webhook_id}/deliveries",
+        path_params(
+            "/customer-webhooks/{webhook_id}/deliveries",
+            req.uri().path(),
+        ),
+        req,
+    )
+    .await
+}
+
+async fn route_47(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle(
+        "/customer-webhooks/{webhook_id}/deliveries/clear",
+        path_params(
+            "/customer-webhooks/{webhook_id}/deliveries/clear",
+            req.uri().path(),
+        ),
+        req,
+    )
+    .await
+}
+
+async fn route_48(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle(
+        "/customer-webhooks/{webhook_id}/edit",
+        path_params("/customer-webhooks/{webhook_id}/edit", req.uri().path()),
+        req,
+    )
+    .await
+}
+
+async fn route_49(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle(
+        "/customer-webhooks/{webhook_id}/targets/{target_index}/reveal",
+        path_params(
+            "/customer-webhooks/{webhook_id}/targets/{target_index}/reveal",
+            req.uri().path(),
+        ),
+        req,
+    )
+    .await
+}
+
+async fn route_50(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle(
+        "/customer-webhooks/{webhook_id}/test",
+        path_params("/customer-webhooks/{webhook_id}/test", req.uri().path()),
+        req,
+    )
+    .await
+}
+
+async fn route_51(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle(
+        "/customer-webhooks/{webhook_id}/toggle",
+        path_params("/customer-webhooks/{webhook_id}/toggle", req.uri().path()),
+        req,
+    )
+    .await
+}
+
+async fn route_52(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
     hookwise_core::handle(
         "/endpoint/archive/{config_id}",
         path_params("/endpoint/archive/{config_id}", req.uri().path()),
@@ -555,42 +664,42 @@ async fn route_44(State(original): State<Original>, req: Request) -> Response {
     .await
 }
 
-async fn route_45(State(original): State<Original>, req: Request) -> Response {
+async fn route_53(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
     hookwise_core::handle("/endpoint/bulk/archive", HashMap::new(), req).await
 }
 
-async fn route_46(State(original): State<Original>, req: Request) -> Response {
+async fn route_54(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
     hookwise_core::handle("/endpoint/bulk/export", HashMap::new(), req).await
 }
 
-async fn route_47(State(original): State<Original>, req: Request) -> Response {
+async fn route_55(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
     hookwise_core::handle("/endpoint/bulk/pause", HashMap::new(), req).await
 }
 
-async fn route_48(State(original): State<Original>, req: Request) -> Response {
+async fn route_56(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
     hookwise_core::handle("/endpoint/bulk/resume", HashMap::new(), req).await
 }
 
-async fn route_49(State(original): State<Original>, req: Request) -> Response {
+async fn route_57(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
     hookwise_core::handle("/endpoint/bulk/update", HashMap::new(), req).await
 }
 
-async fn route_50(State(original): State<Original>, req: Request) -> Response {
+async fn route_58(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
@@ -602,7 +711,7 @@ async fn route_50(State(original): State<Original>, req: Request) -> Response {
     .await
 }
 
-async fn route_51(State(original): State<Original>, req: Request) -> Response {
+async fn route_59(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
@@ -614,7 +723,7 @@ async fn route_51(State(original): State<Original>, req: Request) -> Response {
     .await
 }
 
-async fn route_52(State(original): State<Original>, req: Request) -> Response {
+async fn route_60(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
@@ -626,21 +735,21 @@ async fn route_52(State(original): State<Original>, req: Request) -> Response {
     .await
 }
 
-async fn route_53(State(original): State<Original>, req: Request) -> Response {
+async fn route_61(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
     hookwise_core::handle("/endpoint/import", HashMap::new(), req).await
 }
 
-async fn route_54(State(original): State<Original>, req: Request) -> Response {
+async fn route_62(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
     hookwise_core::handle("/endpoint/new", HashMap::new(), req).await
 }
 
-async fn route_55(State(original): State<Original>, req: Request) -> Response {
+async fn route_63(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
@@ -652,14 +761,14 @@ async fn route_55(State(original): State<Original>, req: Request) -> Response {
     .await
 }
 
-async fn route_56(State(original): State<Original>, req: Request) -> Response {
+async fn route_64(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
     hookwise_core::handle("/endpoint/reorder", HashMap::new(), req).await
 }
 
-async fn route_57(State(original): State<Original>, req: Request) -> Response {
+async fn route_65(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
@@ -671,7 +780,7 @@ async fn route_57(State(original): State<Original>, req: Request) -> Response {
     .await
 }
 
-async fn route_58(State(original): State<Original>, req: Request) -> Response {
+async fn route_66(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
@@ -683,7 +792,7 @@ async fn route_58(State(original): State<Original>, req: Request) -> Response {
     .await
 }
 
-async fn route_59(State(original): State<Original>, req: Request) -> Response {
+async fn route_67(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
@@ -695,7 +804,7 @@ async fn route_59(State(original): State<Original>, req: Request) -> Response {
     .await
 }
 
-async fn route_60(State(original): State<Original>, req: Request) -> Response {
+async fn route_68(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
@@ -707,7 +816,7 @@ async fn route_60(State(original): State<Original>, req: Request) -> Response {
     .await
 }
 
-async fn route_61(State(original): State<Original>, req: Request) -> Response {
+async fn route_69(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
@@ -719,56 +828,56 @@ async fn route_61(State(original): State<Original>, req: Request) -> Response {
     .await
 }
 
-async fn route_62(State(original): State<Original>, req: Request) -> Response {
+async fn route_70(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
     hookwise_core::handle("/favicon.ico", HashMap::new(), req).await
 }
 
-async fn route_63(State(original): State<Original>, req: Request) -> Response {
+async fn route_71(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
     hookwise_core::handle("/health", HashMap::new(), req).await
 }
 
-async fn route_64(State(original): State<Original>, req: Request) -> Response {
+async fn route_72(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
     hookwise_core::handle("/health/llm", HashMap::new(), req).await
 }
 
-async fn route_65(State(original): State<Original>, req: Request) -> Response {
+async fn route_73(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
     hookwise_core::handle("/health/services", HashMap::new(), req).await
 }
 
-async fn route_66(State(original): State<Original>, req: Request) -> Response {
+async fn route_74(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
     hookwise_core::handle("/history", HashMap::new(), req).await
 }
 
-async fn route_67(State(original): State<Original>, req: Request) -> Response {
+async fn route_75(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
     hookwise_core::handle("/history/bulk-delete", HashMap::new(), req).await
 }
 
-async fn route_68(State(original): State<Original>, req: Request) -> Response {
+async fn route_76(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
     hookwise_core::handle("/history/delete-all", HashMap::new(), req).await
 }
 
-async fn route_69(State(original): State<Original>, req: Request) -> Response {
+async fn route_77(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
@@ -780,7 +889,7 @@ async fn route_69(State(original): State<Original>, req: Request) -> Response {
     .await
 }
 
-async fn route_70(State(original): State<Original>, req: Request) -> Response {
+async fn route_78(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
@@ -792,70 +901,70 @@ async fn route_70(State(original): State<Original>, req: Request) -> Response {
     .await
 }
 
-async fn route_71(State(original): State<Original>, req: Request) -> Response {
+async fn route_79(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
     hookwise_core::handle("/login", HashMap::new(), req).await
 }
 
-async fn route_72(State(original): State<Original>, req: Request) -> Response {
+async fn route_80(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
     hookwise_core::handle("/logout", HashMap::new(), req).await
 }
 
-async fn route_73(State(original): State<Original>, req: Request) -> Response {
+async fn route_81(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
     hookwise_core::handle("/metrics", HashMap::new(), req).await
 }
 
-async fn route_74(State(original): State<Original>, req: Request) -> Response {
+async fn route_82(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
     hookwise_core::handle("/readyz", HashMap::new(), req).await
 }
 
-async fn route_75(State(original): State<Original>, req: Request) -> Response {
+async fn route_83(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
     hookwise_core::handle("/settings", HashMap::new(), req).await
 }
 
-async fn route_76(State(original): State<Original>, req: Request) -> Response {
+async fn route_84(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
     hookwise_core::handle("/settings/2fa/disable", HashMap::new(), req).await
 }
 
-async fn route_77(State(original): State<Original>, req: Request) -> Response {
+async fn route_85(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
     hookwise_core::handle("/settings/2fa/setup", HashMap::new(), req).await
 }
 
-async fn route_78(State(original): State<Original>, req: Request) -> Response {
+async fn route_86(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
     hookwise_core::handle("/settings/account", HashMap::new(), req).await
 }
 
-async fn route_79(State(original): State<Original>, req: Request) -> Response {
+async fn route_87(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
     hookwise_core::handle("/settings/account/password", HashMap::new(), req).await
 }
 
-async fn route_80(State(original): State<Original>, req: Request) -> Response {
+async fn route_88(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
@@ -867,7 +976,7 @@ async fn route_80(State(original): State<Original>, req: Request) -> Response {
     .await
 }
 
-async fn route_81(State(original): State<Original>, req: Request) -> Response {
+async fn route_89(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
@@ -882,28 +991,28 @@ async fn route_81(State(original): State<Original>, req: Request) -> Response {
     .await
 }
 
-async fn route_82(State(original): State<Original>, req: Request) -> Response {
+async fn route_90(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
     hookwise_core::handle("/settings/identity", HashMap::new(), req).await
 }
 
-async fn route_83(State(original): State<Original>, req: Request) -> Response {
+async fn route_91(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
     hookwise_core::handle("/settings/update", HashMap::new(), req).await
 }
 
-async fn route_84(State(original): State<Original>, req: Request) -> Response {
+async fn route_92(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
     hookwise_core::handle("/socket.io/", HashMap::new(), req).await
 }
 
-async fn route_85(State(original): State<Original>, req: Request) -> Response {
+async fn route_93(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
@@ -915,7 +1024,7 @@ async fn route_85(State(original): State<Original>, req: Request) -> Response {
     .await
 }
 
-async fn route_86(State(original): State<Original>, req: Request) -> Response {
+async fn route_94(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
@@ -927,28 +1036,28 @@ async fn route_86(State(original): State<Original>, req: Request) -> Response {
     .await
 }
 
-async fn route_87(State(original): State<Original>, req: Request) -> Response {
+async fn route_95(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
     hookwise_core::handle("/tenantmap", HashMap::new(), req).await
 }
 
-async fn route_88(State(original): State<Original>, req: Request) -> Response {
+async fn route_96(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
     hookwise_core::handle("/tenantmap/add", HashMap::new(), req).await
 }
 
-async fn route_89(State(original): State<Original>, req: Request) -> Response {
+async fn route_97(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
     hookwise_core::handle("/tenantmap/delete/undo", HashMap::new(), req).await
 }
 
-async fn route_90(State(original): State<Original>, req: Request) -> Response {
+async fn route_98(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
@@ -960,7 +1069,7 @@ async fn route_90(State(original): State<Original>, req: Request) -> Response {
     .await
 }
 
-async fn route_91(State(original): State<Original>, req: Request) -> Response {
+async fn route_99(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
@@ -972,7 +1081,7 @@ async fn route_91(State(original): State<Original>, req: Request) -> Response {
     .await
 }
 
-async fn route_92(State(original): State<Original>, req: Request) -> Response {
+async fn route_100(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
@@ -984,14 +1093,14 @@ async fn route_92(State(original): State<Original>, req: Request) -> Response {
     .await
 }
 
-async fn route_93(State(original): State<Original>, req: Request) -> Response {
+async fn route_101(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
     hookwise_core::handle("/webhooks", HashMap::new(), req).await
 }
 
-async fn route_94(State(original): State<Original>, req: Request) -> Response {
+async fn route_102(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }

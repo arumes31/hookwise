@@ -1,0 +1,28 @@
+[request]
+method = "POST"
+path = "/customer-webhooks/new"
+body = "severity_filter_present=1&status_filter_present=1&name=Contoso+alarm&company_id=ACME&config_id=cfg-alpha-0000000000000000000000000000000000000000000000000001&target_slot=new&target_url=https%3A%2F%2Fevents.pagerduty.com%2Fv2%2Fenqueue&payload_format=pagerduty&severity_path=%24.Results%5B%2A%5D.Severity&minimum_severity=high&bearer_token=new-bearer&comment=Neu&is_enabled=on&pagerduty_routing_key=0123456789ABCDEFabcdef0123456789&score_path=%24.Results%5B%2A%5D.Score&minimum_score=7.5&status_path=%24.Results%5B%2A%5D.Status"
+
+[request.headers]
+Content-Type = "application/x-www-form-urlencoded"
+Cookie = "session=.eJyVkV9LwzAUxb9Ln600Xf8_KoLiRCYOBJFym9yuwTbZktvpJn53s7puU598y-9wzsnNzYcHPTWl1b3h6BVeqzm03tmgbv_K3Jq6JP2KyolBlgLjac0gyEUaTBhPKpHnGLM4DcOUx1ki6iquXG6JprNe8ex6haTCIAinCrBNpcGIUUAllloqKsDwRq7xVPptIbR0ym9G0i7QSEvabAqBLf4Q9gVHJLNxbJG7o8M1Dk8cWRMMcYtEUi3smD_weCGhAkUdLEfHURgtvUVTdKBgcaDB-7LfTIlLzRuvCEfupXAL5pnbbF7FfiTYxI-ABT5EVe0jwKTKRB1NIHJ9Rre7PwLRSTUMaK3UqhwqDNzM1UW_uruUPm35_er96vbaJrh-yKJ43tfmcVrPuu3TVMxOopbAEIoSyCtYmidBmmRhes5CFkXZ9wPK_0y4CyjojlN-fgF55NHy.aw31Gw.Rfb_O8tg28o2_PMo6CZwOoZvGR8"
+User-Agent = "hookwise-harness/1"
+X-CSRFToken = "IjA4N2ExYzdmMWEwOWQ3MDMxYzZiZDk5ZTUxNTcyMjdjNTg2ZGZiNWIi.aw31Gw.TdCU7BlTlOmo6x6be6FP0qA9x9A"
+
+[response]
+status = 302
+optional_headers = []
+
+[response.headers]
+cache-control = "no-store, no-cache, must-revalidate, max-age=0"
+content-security-policy = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws: wss:;"
+content-type = "text/html; charset=utf-8"
+expires = "0"
+location = "/customer-webhooks"
+pragma = "no-cache"
+set-cookie = "session=.eJyVkt1u2zAMhV8l0HVdWI7_4ssNGzasw9BhBQYMgUFLdCzMllyRTtcUffcpbt1k7dWurPOBhzqk_CDqtgfqkET160GsOHwETUohkbgQH52_A6-N3a2UsxYVO7_aIY1oVIeeL8X2cXshYOKuJjd5haISvVPQiyd6eIsV-bZm9xttgHFZgFRFKyHe6CJeS5U3erPBTGZFkhQqK3PdNlkTfCP64Zgy9NWGK4-gA9UhfONCxgWg1aMzlivwqjN7PEevSxiJz_WdN3w0dIbCoPeVxh7_Ac8NTpL9fdCEKhyD3OM84qIdw2wnZA47pMX_opcLGS1YHmBcKk5gKZkIfTWAhd2Lmmu3z5upcXSqE1UiFzAZHTasyrDaTZNFqZbrKAUZR5A2bYQA66bUbbqGNDT0rj8-EujB2DkhkXG2nlt4-Hxj3023X9-biA_q2-2fD18-UY7772Wa3Uyt_3HVXg-Hn1f6-sxKDJ5R1xD-KVls8rjIy6S4lIlM0_Jpgvp_Eh4NFoZTyse_n8nqGA.[..]; HttpOnly; Path=/; SameSite=Lax"
+strict-transport-security = "max-age=31536000; includeSubDomains"
+vary = "Cookie"
+x-content-type-options = "nosniff"
+x-frame-options = "SAMEORIGIN"
+x-xss-protection = "1; mode=block"

@@ -1,0 +1,27 @@
+[request]
+method = "POST"
+path = "/customer-webhooks/new"
+body = "severity_filter_present=1&status_filter_present=1&name=Contoso+alarm&company_id=ACME&config_id=cfg-alpha-0000000000000000000000000000000000000000000000000001&target_slot=new&target_url=https%3A%2F%2F10.1.2.3%2Fhook&payload_format=hookwise&severity_path=%24.Results%5B%2A%5D.Severity&minimum_severity=high&bearer_token=new-bearer&comment=Neu&is_enabled=on"
+
+[request.headers]
+Content-Type = "application/x-www-form-urlencoded"
+Cookie = "session=.eJyVkEFPg0AQhf8L59bAAruUq8aEnppoY6oxZNgdBKW7ZHdo0xr_uwtKbPTkbd6XeTNv5j2AgZrSmcFKDPKgMxK6YDHR818sna1LMm-oPYwTLkMeQ51GqaiB8UpglmS4YkkFYYZC1ZJVkfS-Hu3eBfmTn6tayi2C8lSBayoDVs0AtepNqykHK5v2gJfodwuho0t9tC2NhqZ1ZOxp7v-RZE9eO5S-9PKA00WzNgST3SFRq1_c7CfUoGkP_V_wtfH5-7oSeyObIGezHlrlnySrtOJZtFomcVwvk6SSy0wCLKMwUVmqWCWi0E-1phv_PDi0UwjnWqPLaULDC85u1neuYCWxndhcd4zOsNXD5uGeb4_9ung97crHW11cWB2BJVQlUJBHYsVDwTMmrlgmfCUW06byPwlHg4b9mNL4A8F_Nfj4BP4TvGc.aw31Gw.tzWFX7hY3mMsHsXwcIkiRZmwu-Q"
+User-Agent = "hookwise-harness/1"
+X-CSRFToken = "IjM0NmMwNjNhZjUxNTdmYTI2YjdlODQ4ZTkyNGJhMDhlN2RmYzJiMWMi.aw31Gw.r58LF86QLwLK9VUwVPvp5bsRB6M"
+
+[response]
+status = 400
+optional_headers = []
+
+[response.headers]
+cache-control = "no-store, no-cache, must-revalidate, max-age=0"
+content-security-policy = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws: wss:;"
+content-type = "text/html; charset=utf-8"
+expires = "0"
+pragma = "no-cache"
+set-cookie = "session=.eJyVkEFPg0AQhf8L59bAAruUq8aEnppoY6oxZNgdBKW7ZHdo0xr_uwtKbPTkbd6XeTNv5j2AgZrSmcFKDPKgMxK6YDHR818sna1LMm-oPYwTLkMeQ51GqaiB8UpglmS4YkkFYYZC1ZJVkfS-Hu3eBfmTn6tayi2C8lSBayoDVs0AtepNqykHK5v2gJfodwuho0t9tC2NhqZ1ZOxp7v-RZE9eO5S-9PKA00WzNgST3SFRq1_c7CfUoGkP_V_wtfH5-7oSeyObIGfRDIZW-S_JKq14Fq2WSRzXyySp5DKTAMsoTFSWKlaJKPRjrenGRw8O7ZTCudbocprQ8IKzm_WdK1hJbCc21x2jM2z1sHm459tjvy5eT7vy8VYXF1ZHYAlVCRTkkVjxUPCMiSuWCV-JxbSp_E_C0aBhP6Y0_kDwbw0-PgGghryY.[..]; HttpOnly; Path=/; SameSite=Lax"
+strict-transport-security = "max-age=31536000; includeSubDomains"
+vary = "Cookie"
+x-content-type-options = "nosniff"
+x-frame-options = "SAMEORIGIN"
+x-xss-protection = "1; mode=block"

@@ -1,0 +1,25 @@
+[request]
+method = "POST"
+path = "/customer-webhooks/00000000-0000-4000-8000-000000000601/targets/0/reveal"
+
+[request.headers]
+Cookie = "session=.eJyVj8lOwzAURf_F6wbZjuMMO6hYMKlCIAYhFHl4aQypHdlOoCD-nbQQqRIrludY9_q-TySG2NbBDV4BqlDnlOjQYm8__moVfFNH9wp2kiXFilDcsEwD5zItMqwlydM0VRgzyQCXKW0UmXI9-E1A1RPSIrTSCa8rD0JPL2B174yNM7cmROe3MwaI0dh1mDmCFTZuRP8jnn-ra-idalFFZx6MnhYyyjE0BSSk1DJhvJRJ0UicZA0RVHCMU82mUu-63ZGjgTfw-09DMM7W-47WxRP5DlfD-LgeVw-3y-56vFvJ5Y3anostNvfD8cspdeHy4uwgGqLwEXQtIqpIXnKc84LmR4yWaU4WaAjg6_9M3AWs2BzM_PoGkiWNQg.aw31Gw.Cx_AJqUjMBGP3PNsnCqSHvhOQtU"
+User-Agent = "hookwise-harness/1"
+X-CSRFToken = "IjkyMGMxMjBmNDVkZTY2YjM4NTBkYjE3MzMzYzAwNGI0ZTA5MzJmYzEi.aw31Gw.tk185MqLq54MGALlg_0iAo9ipmg"
+
+[response]
+status = 403
+optional_headers = []
+
+[response.headers]
+cache-control = "no-store, no-cache, must-revalidate, max-age=0"
+content-security-policy = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws: wss:;"
+content-type = "application/json"
+expires = "0"
+pragma = "no-cache"
+set-cookie = "session=.eJyVj8lOwzAURf_Fa4I81Rl2ULFgEkIgBiEUeXhpDKkd2U6gIP6dtBCpEiuW91j3-rxPJIfU1tEPQQOqUOe17NDBjn78xTqGpk7-FdwES4o1objhCwNCKFYssFEkZ4xpjLnigEtGG02mXg9hHVH1hIyMrfIymCqANNMLONN769KcWxuTD5s5RkjJulWccwInXVrL_gc8_07X0HvdooqSGQzWTIqcCgxNARkpjcq4KFVWNApni4ZIKgXGzPBpNfhue-Vo4Q3C7tcYrXf1bqP16Vi9w-UwPq7Gq4fbZXc93l2p5Y3enMkNtvfD0csJ9fHi_HSvGpMMCUwtE6pIXgqci4Lmh5yWLJ8khwih_o_ituDkek_z6xsERI1z.[..]; HttpOnly; Path=/; SameSite=Lax"
+strict-transport-security = "max-age=31536000; includeSubDomains"
+vary = "Cookie"
+x-content-type-options = "nosniff"
+x-frame-options = "SAMEORIGIN"
+x-xss-protection = "1; mode=block"
