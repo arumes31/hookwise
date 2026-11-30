@@ -14,15 +14,19 @@ pub async fn send_static_file(cx: &mut Ctx) -> Result<Resp> {
     send_from_static(cx, &filename, None).await
 }
 
-/// Flask's static folder as werkzeug sees it: `<root>/hookwise/../static` (not normalised, so the
-/// ETag checksum over the path matches the Python app's).
-fn static_folder(cx: &Ctx) -> String {
+/// Flask's static folder as werkzeug names it: `<root>/hookwise/../static`. Only the ETag checksum
+/// uses this unnormalised spelling; files are read from `static/` itself, which keeps working once
+/// the Python package is gone.
+fn flask_static_folder(cx: &Ctx) -> String {
     format!("{}/hookwise/../static", cx.app.root.to_string_lossy().trim_end_matches('/'))
 }
 
 /// `send_from_directory(static_folder, rel, mimetype=...)`.
 pub async fn send_from_static(cx: &mut Ctx, rel: &str, mimetype: Option<&str>) -> Result<Resp> {
-    let Some(path) = safe_join(&static_folder(cx), rel) else { return Err(Fail::Abort(404)) };
+    let static_root = cx.app.static_assets.root.to_string_lossy().into_owned();
+    let (Some(path), Some(flask_path)) = (safe_join(&static_root, rel), safe_join(&flask_static_folder(cx), rel)) else {
+        return Err(Fail::Abort(404));
+    };
     let meta = match tokio::fs::metadata(&path).await {
         Ok(m) if m.is_file() => m,
         _ => return Err(Fail::Abort(404)),
@@ -44,7 +48,7 @@ pub async fn send_from_static(cx: &mut Ctx, rel: &str, mimetype: Option<&str>) -
     let last_modified = http_date(since.as_secs() as i64);
     r.add_header("Last-Modified", &last_modified);
     r.add_header("Cache-Control", "no-cache");
-    let etag = etag_for(mtime, size, &path);
+    let etag = etag_for(mtime, size, &flask_path);
     r.add_header("ETag", &format!("\"{etag}\""));
     if (cx.method == Method::GET || cx.method == Method::HEAD) && !make_conditional(cx, &mut r, &etag, &last_modified, size) {
         // RequestedRangeNotSatisfiable: Flask answers with werkzeug's default page.

@@ -178,8 +178,9 @@ pub async fn metrics(cx: &mut Ctx) -> Result<Resp> {
     Ok(Resp::new(200, "text/plain; version=1.0.0; charset=utf-8; charset=utf-8", out))
 }
 
-/// The Rust worker sets this key while it runs (replaces `celery.control.inspect`); its value may
-/// be a JSON object with the number of running jobs under "active".
+/// The Rust worker refreshes this key with a short TTL while it runs (replaces
+/// `celery.control.inspect`, so a dead worker reads as absent); its value may be a JSON object
+/// with the number of running jobs under "active".
 pub const WORKER_HEARTBEAT_KEY: &str = "hookwise:worker:heartbeat";
 const LAST_RUN_KEY: &str = "hookwise_timeout_check_last_run";
 const LAST_RUN_STALE_AFTER_SECONDS: i64 = 3 * 300;
