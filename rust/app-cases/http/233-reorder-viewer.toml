@@ -1,0 +1,26 @@
+[request]
+method = "POST"
+path = "/endpoint/reorder"
+body = '{"order": ["cfg-echo-0000000000000000000000000000000000000000000000000000005"]}'
+
+[request.headers]
+Content-Type = "application/json"
+Cookie = "session=.eJyVj8tOwzAQRf_F6wY5iV3HWYIQUkXXvISiiT0hoa0d7EkfIP6dtBCpEqsuz7Xu9ZkvBgO1VfRDMMhKtvYG1mx2Sj__xyaGpiK_QjeGaCDnxkojuBUK6hwzY3JtciikhDoTEi3XWo69HsMmsvKFWYht7SHYMiDY8QWd7X3naOK2i-TDYcKIRJ17ixMTOnC0gf43eP2brrD3pmVlNvHQ2dFQC1VjxtPEchCJaDQkheGQZDnqJitUY9GMo8Gvj0duO9xhOH0aY-ddddpYPrTbp_sPE3UKdJP6wwC3CzF_3Lvd3WJFu27Yk31_buT18qwaCQKhrYBYmSo953OtCnmlcjU6qRkbIobqEsdjwcHmzPP7BxfMj4Y.aw3ZmQ.7UKLN4nd7Wwmbaocvj4p-LYUCKw"
+User-Agent = "hookwise-harness/1"
+X-CSRFToken = "ImVjYTMwY2Q1YzQwZDQ3YWIzZTJjYzM5YzNhODU1YWIyNDVlZDA5OTUi.aw3ZmQ.mQqXMyrff7iw6ywm1gDtd6lG-3Y"
+
+[response]
+status = 403
+optional_headers = []
+
+[response.headers]
+cache-control = "no-store, no-cache, must-revalidate, max-age=0"
+content-security-policy = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws: wss:;"
+content-type = "application/json"
+expires = "0"
+pragma = "no-cache"
+strict-transport-security = "max-age=31536000; includeSubDomains"
+vary = "Cookie"
+x-content-type-options = "nosniff"
+x-frame-options = "SAMEORIGIN"
+x-xss-protection = "1; mode=block"

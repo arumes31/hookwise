@@ -1,0 +1,28 @@
+[request]
+method = "POST"
+path = "/endpoint/edit/cfg-charlie-0000000000000000000000000000000000000000000000000003"
+body = "name=Charlie+edited&customer_id_default=ACME&board=Service+Board&status=New&close_status=Closed&ticket_type=Incident&subtype=&item=&priority=Priority+3&trigger_field=&open_value=down&close_value=&ticket_prefix=Fox%3A&description_template=%7B%7B+msg+%7D%7D&summary_remove_strings=%5BDOWN%5D&json_mapping=%7B%22summary%22%3A+%22%24.title%22%7D&routing_rules=%5B%5D&maintenance_windows=&trusted_ips=10.0.0.0%2F8&hmac_secret=&bearer_auth_enabled=&ai_rca_enabled=true&ai_prompt_template=Why%3F&timeout_alerts_enabled=&timeout_hours=500&notify_failure_threshold=0&notify_window_minutes=2&rate_limit_per_minute=abc&retry_enabled=false&retry_max_attempts=99&retry_base_delay_seconds=10&retry_max_delay_seconds=5&tags=db%2C+ops&global_routing_enabled=true&connectwise_delivery_enabled=false"
+
+[request.headers]
+Content-Type = "application/x-www-form-urlencoded"
+Cookie = "session=.eJyVkW9LwzAQh79LX1tp07_pW9ENhCEDmSBSrsltzbYmJblON_G721W7TX3luzwP97tcLu8edFSXznRWoFd4WyNg610N9vBXC2eXJZkN6l7yTPAqkvEyqEBWgYyWEHLGWRyGImNJmMiEy4RBn2vRNs4rnvu-UlFhEWRvJbi6MmDlKFDL1ihNBVhRqx1eqt8lhI4u-dUqOgZq5cjYfSFxiz_Ed4Mzkt337FD0xx53ODxxZEMwxB0SKb1yY_7E44WEGjQ10I4VZzGWdA5t0YCG1YmG2pfvzZTYGlF7BRu5U7JfcJDFOUuzwE-kYH7MOPerBHNfxlEAFUuBDcu1Znv8I5CN0sOAzimjy6FF8waPolzfuLuZqiFv5_7CPN3qemGmk9nyEB3mpsmm95P1w-Yi6ggsoSyBvCLMeBqkPMuT6zjIszgKv15Q_mfEY0BDcx7z4xOO9dAc.aw3ZmQ.X8vqQiYR5zSDRHUX1fm0fu4bpy4"
+User-Agent = "hookwise-harness/1"
+X-CSRFToken = "Ijk3YzliM2Q0ZjBiYWRiMGQzZmExOTI5MjQxMWM3MjUxNWQ1OWQ1MmEi.aw3ZmQ.HVpHTmM7ppbO6GgHuzhA7ehR14g"
+
+[response]
+status = 302
+optional_headers = []
+
+[response.headers]
+cache-control = "no-store, no-cache, must-revalidate, max-age=0"
+content-security-policy = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws: wss:;"
+content-type = "text/html; charset=utf-8"
+expires = "0"
+location = "/webhooks"
+pragma = "no-cache"
+set-cookie = "session=.eJyVUl1PrDAQ_SvY58VAgYXyavxITIwxMd5EN2RoB6lCS9qid9f43-2yy929-uRT55zMmZ4z7Qepmg5si5aUjx8kcP4gPVoLz0gW5FyJQUvlgidy1oLpJAYopEPxRIJxEOCrwI6ce0Ezdt36hKw-VwsCo2srq0fDkZSk0xw6smM3P2luTVM5_YrKkyznrE5E2kQ1iDoSSQMxo4ymccxzmsWZyJjIKHjdgKbfuvZzvaXSIAjPCh-m1mDETOA-QgmGt_INj6nvLQ6tO8bvxmf1RCut02ZdCuzwP2I_4ACdWXtskfvSwzecIs5YO5jkFp2T6tnO-n94vtChAuV6GOaOAzG3jBZN2YPaPdSEpt7VfjMVDpq3pKQzHqXwC47ytKDLPAozwWmYUsbCOsMiFGkSQU2XQKflGt1t3whEL9Vk0FqpVTWN6P_CPa9ezuzFjWyhGO7CB_3nXLUP-uryptkkmzvd51fXly-3r0dS68D471KB_2JxzpbRkuVFdppGRZ4m8S5B9RuLW4GC_mDz8ws3je0v.[..]; HttpOnly; Path=/; SameSite=Lax"
+strict-transport-security = "max-age=31536000; includeSubDomains"
+vary = "Cookie"
+x-content-type-options = "nosniff"
+x-frame-options = "SAMEORIGIN"
+x-xss-protection = "1; mode=block"

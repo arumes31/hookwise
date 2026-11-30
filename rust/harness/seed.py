@@ -32,6 +32,7 @@ USERS = {  # username: (password, legacy role)
 }
 CONFIG_IDS = ["cfg-alpha-0000000000000000000000000000000000000000000000000001", "cfg-bravo-0000000000000000000000000000000000000000000000000002"]
 HISTORY_CONFIG = "cfg-hist-charlie-000000000000000000000000000000000000000000000003"
+ENDPOINT_IDS = {name: f"cfg-{name}-".ljust(63, "0") + str(n) for n, name in [(3, "ep-charlie"), (4, "ep-delta"), (5, "ep-echo")]}
 
 
 def sh(*cmd: str, **kw) -> None:
@@ -51,7 +52,7 @@ def migrate_and_seed() -> None:
 
     from hookwise import create_app
     from hookwise.extensions import db
-    from hookwise.models import User, WebhookConfig, WebhookLog
+    from hookwise.models import CustomerWebhook, EndpointTag, User, WebhookConfig, WebhookLog
 
     app = create_app()
     now = datetime.now(timezone.utc)
@@ -69,6 +70,20 @@ def migrate_and_seed() -> None:
                                                          "overrides": {"priority": "Priority 1"}, "stop_processing": True}]))
         db.session.add_all([alpha, bravo])
         db.session.flush()
+        # Endpoint-management fixtures (cases/endpoints.py mutates only these).
+        charlie = WebhookConfig(id=ENDPOINT_IDS["ep-charlie"], name="Charlie edit", bearer_token="charlie-bearer-token-0003",
+                                bearer_token_last4="0003", customer_id_default="ACME", board="Service Board", status="New",
+                                priority="Priority 2", hmac_secret="charlie-hmac-secret", display_order=3,
+                                json_mapping=json.dumps({"summary": "$.title"}), maintenance_windows="[]",
+                                ai_prompt_template="Explain <it> & fix", tags=[EndpointTag(name="prod"), EndpointTag(name="db")])
+        delta = WebhookConfig(id=ENDPOINT_IDS["ep-delta"], name="Delta archived", bearer_token="delta-bearer-token-0004",
+                              is_enabled=False, display_order=4, archived_at=now - timedelta(days=1))
+        echo = WebhookConfig(id=ENDPOINT_IDS["ep-echo"], name="Echo rotate", bearer_token="echo-bearer-token-0005", display_order=5)
+        db.session.add_all([charlie, delta, echo])
+        db.session.flush()
+        db.session.add(CustomerWebhook(name="Charlie SOC", config_id=ENDPOINT_IDS["ep-charlie"], company_id="ACME",
+                                       target_url="https://soc.example.com/hook", score_path="$.score", minimum_score=5.0,
+                                       severity_path="$.severity"))
         for i, (status, action) in enumerate([("processed", "create"), ("failed", None), ("dlq", None)]):
             db.session.add(WebhookLog(config_id=CONFIG_IDS[0], request_id=f"req-{i:04d}",
                                       payload=json.dumps({"heartbeat": {"status": i % 2}, "monitor": {"name": f"web-{i}"}, "msg": "Ünïcødé ✓"}),
@@ -142,7 +157,8 @@ def seed_dashboard(db, now: datetime) -> None:
                             config_health_message="Token expires soon", last_ip="198.51.100.4",
                             stale_checked_at=now - timedelta(minutes=30), stale_check_result="create_failed",
                             stale_check_error="ConnectWise unreachable")
-    charlie.tags = [EndpointTag(id="tag-prod-0001", name="prod"), EndpointTag(id="tag-uptime-0002", name="uptime")]
+    prod = EndpointTag.query.filter_by(name="prod").first() or EndpointTag(id="tag-prod-0001", name="prod")
+    charlie.tags = [prod, EndpointTag(id="tag-uptime-0002", name="uptime")]
     delta = WebhookConfig(id="cfg-delta-draft-0000000000000000000000000000000000000000000004", name="Delta draft",
                           bearer_token="delta-bearer-token-0004", is_draft=True, display_order=3)
     echo = WebhookConfig(id="cfg-echo-archived-00000000000000000000000000000000000000000005", name="Echo archived",
