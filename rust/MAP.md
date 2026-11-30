@@ -69,3 +69,17 @@ Wave 6: ship
 ## Out of scope
 
 - Celery message compatibility (ADR-003), Python-era bugs are kept as-is (see quirks in contract-inventory.md).
+
+## Harness gaps (from review, 2026-11-30)
+
+- Server-issued cookies are wildcarded, so flows that need a cookie the server just set are unchecked (login, 2FA
+  pending step, flashes after redirect, tenant-map undo, forwarding-test tokens, entra_flow). Read side: pre-sign
+  mid-flow cookies in seed.py. Write side: decode Set-Cookie with Flask's serializer and compare the dict. Blocks wave 1.
+- Only one env profile is recorded: also GUI_BASIC_AUTH, GUI_TRUSTED_IPS, USE_PROXY, RBAC_ENFORCE=log|off, Entra on,
+  SESSION_COOKIE_SECURE default, FORCE_HTTPS. Check whether the tool supports several recordings per repo.
+- Framework behaviour to pin: 405 + Allow, HEAD, OPTIONS, trailing-slash redirects, converter 404s, 413, malformed
+  JSON, static conditional/Range requests. `--no-traps` is on.
+- db_state.py masks every timestamp as <ts>: classify instead (near now or not, aware or naive).
+- Socket.IO has no verification method yet.
+- Reference durability: seed and cookies are regenerated per recording; needs a pinned clock + committed fixture
+  before Python can be deleted.
