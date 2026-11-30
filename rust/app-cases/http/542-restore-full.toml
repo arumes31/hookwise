@@ -6,15 +6,25 @@ body = """
 Content-Disposition: form-data; name="backup_file"; filename="hookwise-config.hwbackup"\r
 Content-Type: application/octet-stream\r
 \r
+<<<<<<< HEAD
 {"format": "hookwise-config", "version": 2, "configs": [{"id": "cfg-restored-0001", "name": "Restored endpoint", "bearer_auth_enabled": false, "allow_unauthenticated": true, "notify_window_minutes": 30, "retry_base_delay_seconds": "10", "retry_max_delay_seconds": 20, "board": 5, "json_mapping": "{}", "tags": ["backups", "restored"], "hmac_secret": "plain-hmac-secret"}], "global_mappings": [{"tenant_value": "restored.example", "company_id": "RESTORED", "mapping_group_id": "map-restored-0001", "description": "From backup"}, {"tenant_value": "contoso.com", "company_id": "CONTOSO-NEW", "mapping_group_id": "map-contoso-0001", "description": 42}], "preferences": [{"username": "admin", "timezone": "UTC", "dashboard_refresh_interval": 60}, {"username": "viewer", "hidden_kpis": "[\\"errors\\"]"}, {"username": "nobody", "timezone": "UTC"}], "customer_webhooks": [{"id": "cwh-restored-0001", "name": "Restored PD", "comment": "from backup", "config_id": "cfg-restored-0001", "company_id": "ACME", "target_url": "https://events.pagerduty.com/v2/enqueue", "additional_urls": null, "score_path": "$.score", "minimum_score": "2.5", "severity_path": "$.severity", "minimum_severity": "Info", "status_path": " $.status ", "payload_format": "pagerduty", "pagerduty_routing_key": "gAAAAABrDffLRvXSnSgdAjE4OKRMZOcddBmvQ2Ryei_hp7a1pD-ZXyEiK2Kas3E4OiZs802oSESR7il15RSbMLEz1RO8N45EpI61a_HpxSOY-kjyMA9I8UNCb-2YB3CbJNZyOH_2xwkR", "bearer_token": null, "signing_secret": null, "is_enabled": true}, {"id": "cwh-bravo-0001", "name": "Bravo forward moved", "config_id": "cfg-bravo-0000000000000000000000000000000000000000000000000002", "company_id": "ACME", "target_url": "https://hooks.example.com/moved", "additional_urls": "[\\"https://hooks2.example.com/b\\"]", "score_path": "$.score", "minimum_score": 7, "bearer_token": null, "signing_secret": null, "is_enabled": false}]}\r
+=======
+{"format": "hookwise-config", "version": 2, "configs": [{"id": "cfg-restored-0001", "name": "Restored endpoint", "bearer_auth_enabled": false, "allow_unauthenticated": true, "notify_window_minutes": 30, "retry_base_delay_seconds": "10", "retry_max_delay_seconds": 20, "board": 5, "json_mapping": "{}", "tags": ["backups", "restored"], "hmac_secret": "plain-hmac-secret"}], "global_mappings": [{"tenant_value": "restored.example", "company_id": "RESTORED", "mapping_group_id": "map-restored-0001", "description": "From backup"}, {"tenant_value": "contoso.com", "company_id": "CONTOSO-NEW", "mapping_group_id": "map-contoso-0001", "description": 42}], "preferences": [{"username": "admin", "timezone": "UTC", "dashboard_refresh_interval": 60}, {"username": "viewer", "hidden_kpis": "[\\"errors\\"]"}, {"username": "nobody", "timezone": "UTC"}], "customer_webhooks": [{"id": "cwh-restored-0001", "name": "Restored PD", "comment": "from backup", "config_id": "cfg-restored-0001", "company_id": "ACME", "target_url": "https://events.pagerduty.com/v2/enqueue", "additional_urls": null, "score_path": "$.score", "minimum_score": "2.5", "severity_path": "$.severity", "minimum_severity": "Info", "status_path": " $.status ", "payload_format": "pagerduty", "pagerduty_routing_key": "gAAAAABrDfUdkRXlL39wXaxuxO8lcpdWcWeWLpNgqA71V-tIpOS5fTABgjTj_YX1iDMnMLM9EnmDXiQQvOnMyT4ugvC-EovCC_OLrqIl6fGSxtf745I6hK2-hWmVxyH5PWnL7VwC-DIF", "bearer_token": null, "signing_secret": null, "is_enabled": true}, {"id": "cwh-bravo-0001", "name": "Bravo forward moved", "config_id": "cfg-bravo-0000000000000000000000000000000000000000000000000002", "company_id": "ACME", "target_url": "https://hooks.example.com/moved", "additional_urls": "[\\"https://hooks2.example.com/b\\"]", "score_path": "$.score", "minimum_score": 7, "bearer_token": null, "signing_secret": null, "is_enabled": false}]}\r
+>>>>>>> worktree-agent-a76e12b3b2d5855e4
 --hwharnessboundary--\r
 """
 
 [request.headers]
 Content-Type = "multipart/form-data; boundary=hwharnessboundary"
+<<<<<<< HEAD
 Cookie = "session=.eJyVkc1OwzAQhN8lZ4qcOo2b3ECl_EjAAQ5ICEUbe9NYJHawN5SCeHfcQGiBEzd_o5nxev0WQU914W3vJEZ51FgJTXQwqK9_ZeldVZB9RBNEJqspn-KMl5Wq5oLPcMp4yZhikpWKp-kMqzmbQ8h16Fof5fehV2nKHYIKqgJflxacGgU0qrPaUA5O1voZ96XfFkJP-7x2mraBWnuybpMrbPCH8FWwQ3KbwB5lOAZ8xuGJI1uCIe6RSJuVH_PfPF5IaMBQC93o2Amjpffo8hYMrL5p8D58babAzso6yqcj91qFBasUwj6FnFRYZpMkwXJSxjybYCIkB0jjjG37nG22fwSq1WYY0HttTTFUnCweS396cQLxsmd0uzi-ahbXl9nL8qxLkqMnWC0dbm7obn2-3ot6AkeoCqAoj0WWMiFmMT_kiUhELD5fUPxnxG3AQLsb8_0DlsDRzQ.aw33yQ.KhDmNCktRk57czqn5QX4xSBInVA"
 User-Agent = "hookwise-harness/1"
 X-CSRFToken = "IjBjZjIzMmU1M2JmZGY4NzM1ZTIwM2IwMGQwYzBiZDM2NjVlZjgwOGEi.aw33yQ.eKO3z6Bbh9gDTCwT5xEISv0NbII"
+=======
+Cookie = "session=.eJyVkV9LwzAUxb9Ln600Xf8_KoLiRCYOBJFym9yuwTbZktvpJn53s7puU598y-9wzsnNzYcHPTWl1b3h6BVeqzm03tmgbv_K3Jq6JP2KyolBlgLjac0gyEUaTBhPKpHnGLM4DcOUx1ki6iquXG6JprNe8ex6haTCIAinCrBNpcGIUUAllloqKsDwRq7xVPptIbR0ym9G0i7QSEvabAqBLf4Q9gVHJLNxbJG7o8M1Dk8cWRMMcYtEUi3smD_weCGhAkUdLEfHURgtvUVTdKBgcaDB-7LfTIlLzRuvCEfupXAL5pnbbF7FfiTYxI-ABT5EVe0jwKTKRB1NIHJ9Rre7PwLRSTUMaK3UqhwqDNzM1UW_uruUPm35_er96vbaJrh-yKJ43tfmcVrPuu3TVMxOopbAEIoSyCtYmidBmmRhes5CFkXZ9wPK_0y4CyjojlN-fgF55NHy.aw31Gw.Rfb_O8tg28o2_PMo6CZwOoZvGR8"
+User-Agent = "hookwise-harness/1"
+X-CSRFToken = "IjA4N2ExYzdmMWEwOWQ3MDMxYzZiZDk5ZTUxNTcyMjdjNTg2ZGZiNWIi.aw31Gw.TdCU7BlTlOmo6x6be6FP0qA9x9A"
+>>>>>>> worktree-agent-a76e12b3b2d5855e4
 
 [response]
 status = 200
@@ -26,7 +36,11 @@ content-security-policy = "default-src 'self'; script-src 'self' 'unsafe-inline'
 content-type = "application/json"
 expires = "0"
 pragma = "no-cache"
+<<<<<<< HEAD
 set-cookie = "session=.eJyVkc1OwzAQhN8lZ4qcOo2b3ECl_EjAAQ5ICEUbe9NYJHawN5SCeHfcQGiBEzfPp5nxev0WQU914W3vJEZ51FgJTXQw0Ne_WHpXFWQf0QTIZDXlU5zxslLVXPAZThkvGVNMslLxNJ1hNWdzCLkOXeuj_D70Kk25Q1CBKvB1acGpEaBRndWGcnCy1s-4j35bCD3t67XTtA3U2pN1m1xhgz_AV8FOktsE7VGGY5DPODxx1JZgiHsk0mblx_y3Hi8kNGCohW507MBo6T26vAUDq281eB--NlNgZ2Ud5dN4BL1WYcMqhbBQIScVltkkSbCclDHPJpgIyQHSOGPbQmeb7SeBarUZJvReW1MMFSeLx9KfXpxAvOwZ3S6Or5rF9WX2sjzrkuToCVZLh5sbulufr_einsARqgIoymORpUyIWcwPeSISEYvPJxT_GXEbMNDuxnz_AE4J0f4.[..]; HttpOnly; Path=/; SameSite=Lax"
+=======
+set-cookie = "session=.eJyVkV9LwzAUxb9Ln600Xf8_KoLiRCYOBJFym9yuwTbZktvpJn53s7puU598y_lxzsnNzYcHPTWl1b3h6BVeqzm03tlAt38xt6YuSb-icjDIUmA8rRkEuUiDCeNJJfIcYxanYZjyOEtEXcWVyy3RdNYrnl2vkFQYBOGoANtUGowYASqx1FJRAYY3co2n6LeF0NKpfjOSdoFGWtJmUwhs8QfYFxwlmY3TFrk7OrnG4Ymj1gRD3CKRVAs75g96vJBQgaIOlqPjCEZLb9EUHShYHNTgfdlvpsSl5o1XhGwEvRRuwzxzq82r2I8Em_gRsMCHqKp9BJhUmaijCUSu0Oh290kgOqmGCa2VWpVDhYGbubroV3eX0qctv1-9X91e2wTXD1kUz_vaPE7rWbd9morZSdQSGEJRAnkFS_MkSJMsTM9ZyKIo-35B-Z8JdwEF3XHKzy8wtNIj.[..]; HttpOnly; Path=/; SameSite=Lax"
+>>>>>>> worktree-agent-a76e12b3b2d5855e4
 strict-transport-security = "max-age=31536000; includeSubDomains"
 vary = "Cookie"
 x-content-type-options = "nosniff"

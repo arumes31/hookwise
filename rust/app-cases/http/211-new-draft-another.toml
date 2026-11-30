@@ -5,9 +5,15 @@ body = "name=Golf+draft&is_draft=true&create_another=true&allow_unauthenticated=
 
 [request.headers]
 Content-Type = "application/x-www-form-urlencoded"
+<<<<<<< HEAD
 Cookie = "session=.eJyVkFtPwzAMhf9Ln1eU3i_P42ESIMGQJoZQ5SYujWiTKnE3DcR_Jy1UTOyJN59PPvaxPzwYqa2sHg1Hr_Q6zaHzVjN9v8TcmqYi_YbKwayOsoKxJCjyWrCY5UES8oIHcRqGcRjmYcwgElw434Cmt1757OYKSaVBmKgA29YajFgAKjFoqagEw1t5wHP0t4XQ0rk-GkmToZWWtDkt_b-SzMlpi9yVTh5wvmjRmmC2WySS6tUufkIFinoYLsH3xpef6yocNG-9Mlz0KIV7EkeeNpinPjBgftww8OssFX5cQBLlnNdRULipRnfTn0eLZg5hrdSqmids5G28y_tj0fdq3N49mOsi3t3fHPfrJNp06wSb9dN2_9jpenNmtQSGUFRAXhlkRcqyLAmiqyRMApYFq3lT9Z-Ek0FBP6XU7kBwX_U-vwDonbwD.aw33yQ.yknz_7ViiSCNTy3ZF5PlkR8Ka_Y"
 User-Agent = "hookwise-harness/1"
 X-CSRFToken = "IjdiMzc5MDA1MTk4YmQwNDA4MTUyYzljMTQ2MjI0MjI4MjQwYTNkY2Qi.aw33yQ.XnDgBgBZpD01no8s_RBehmej0q0"
+=======
+Cookie = "session=.eJyVkEFPg0AQhf8L59bAAruUq8aEnppoY6oxZNgdBKW7ZHdo0xr_uwtKbPTkbd6XeTNv5j2AgZrSmcFKDPKgMxK6YDHR818sna1LMm-oPYwTLkMeQ51GqaiB8UpglmS4YkkFYYZC1ZJVkfS-Hu3eBfmTn6tayi2C8lSBayoDVs0AtepNqykHK5v2gJfodwuho0t9tC2NhqZ1ZOxp7v-RZE9eO5S-9PKA00WzNgST3SFRq1_c7CfUoGkP_V_wtfH5-7oSeyObIGezHlrlnySrtOJZtFomcVwvk6SSy0wCLKMwUVmqWCWi0E-1phv_PDi0UwjnWqPLaULDC85u1neuYCWxndhcd4zOsNXD5uGeb4_9ung97crHW11cWB2BJVQlUJBHYsVDwTMmrlgmfCUW06byPwlHg4b9mNL4A8F_Nfj4BP4TvGc.aw31Gw.tzWFX7hY3mMsHsXwcIkiRZmwu-Q"
+User-Agent = "hookwise-harness/1"
+X-CSRFToken = "IjM0NmMwNjNhZjUxNTdmYTI2YjdlODQ4ZTkyNGJhMDhlN2RmYzJiMWMi.aw31Gw.r58LF86QLwLK9VUwVPvp5bsRB6M"
+>>>>>>> worktree-agent-a76e12b3b2d5855e4
 
 [response]
 status = 302
@@ -20,7 +26,11 @@ content-type = "text/html; charset=utf-8"
 expires = "0"
 location = "/endpoint/new?confetti=true"
 pragma = "no-cache"
+<<<<<<< HEAD
 set-cookie = "session=.eJyVkltr4zAQhf-KV89Jke-X55QS6C5su1B6CWYsjWtRWwrSOKFb-t8rOzUbtk99ks6HzsyZQW-sbntwHTpWPb6xgPzBBnQOnpGt2KWWe6M0BU_syvRtIC209MQCBweUAbgT-MF277sVg5G62pnRCmQV642Anp3o369YONvWZF5Qe5g3cV5ynoZl0Uie8CJMI1GKMMmiKImiIko4xFJI79ujHaasvq5UVFmEiUo_QmPAygXgZ_AKrOjUAc_R_08IHZ3ro1U0GTrlyNjX5f0_SfbVa4fCX7084DzRog3BbHdIpPSzW_yEGjQNsP8KTh13n9PVuDeiY1W06FFJvySBImuxyNbAga-TlsO6yTO5TkpI40KIJg5LX9Waftrz6NDOIZxTRtdzha36mdwVw7EcBj3e_rqxl2Vy9_v6-LBJ422_SbHd3N8-_OlNsz2zOgJLKGvwfyPMy4zneRrGF2mUhjwPV3On-jsJJ4OGYUpp_IDgt8rePwC6xtSU.[..]; HttpOnly; Path=/; SameSite=Lax"
+=======
+set-cookie = "session=.eJyVUsFu2zAM_RVX52SwFUdyfG23Ij0V2IqhWwOBlujarSMZEp0iLfrvk50aC9bTTuJ74CPfI_TGVN1BaDCw8vcbSyg-bI8hwCOyBftqTe9aS8kDu3ZdnRgPNT2wJMABTQLhRFyw3ftuwWCgRgU3eI2sZJ3T0LET-_qZ1sHXitwz2kiucqFTsYJ6na1lDVxUEou8wA3PK0gLlKbWvMp01PXo96PXONe0VHoEE1kTI1QOvJkJ_DBegtdNe8Bz6t8WwkDn-MW3NAqaNpDzx7n_LyR_jDigjmWEB5wSzdgRTPKARK19DLOe0IKlPfSfidPG3Uc6hb3TDSv5jIfWxCPpal2JItss89WqXuZ5pZeFBlhmaW6KteGVzNI41btuvPMQ0E8mQmidVdOERmwFv7r5HrZcEb-Xt5cdp1e4s8Ptzx_i7qW_2T4d79Wvb3Z7Jg0EntAoiH8jkxuRSlFw-YUXMlZyMW1S_-NwFFjYjy5dDAjxquz9D9A81Pg.[..]; HttpOnly; Path=/; SameSite=Lax"
+>>>>>>> worktree-agent-a76e12b3b2d5855e4
 strict-transport-security = "max-age=31536000; includeSubDomains"
 vary = "Cookie"
 x-content-type-options = "nosniff"

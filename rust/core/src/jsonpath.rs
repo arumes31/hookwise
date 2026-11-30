@@ -1,94 +1,16 @@
-//! `utils.resolve_jsonpath` with jsonpath-ng 1.16 semantics (`jsonpath_ng.parse`), and Python
-//! `str()` of the JSON values it returns.
-//!
-//! Supported grammar, as jsonpath-ng parses it: `$`, `` `this` ``, field names (bare, quoted,
-//! comma lists, numbers as names), `*`, `..`, `.`, `[n, m]`, `[a:b:c]`, `[*]`, `['x', "y"]`,
-//! parentheses, `where`, `wherenot`, `|`, `&`. `` `parent` `` is the one construct left out; it
-//! resolves to None (as any parse error does).
+//! jsonpath-ng 1.16 (base grammar, `jsonpath_ng.parse`): lexer, precedence parser and `find`,
+//! ported from the installed library (lexer.py, parser.py, jsonpath.py). Matches keep a parent
+//! pointer like `DatumInContext`, so callers can use `match.context.value` and object identity.
+
+use std::rc::Rc;
 
 use serde_json::Value as Json;
 
 #[derive(Debug, Clone, PartialEq)]
-enum Tok {
-    Id(String),
-    Num(i64),
-    DoubleDot,
-    Where,
-    WhereNot,
-    Named(String),
-    Lit(char),
-}
-
-fn is_id_start(c: char) -> bool {
-    c.is_ascii_alphabetic() || c == '_' || c == '@' || ('\u{4E00}'..='\u{9FA5}').contains(&c) || ('\u{1F600}'..='\u{1F64F}').contains(&c)
-}
-
-fn is_id_cont(c: char) -> bool {
-    is_id_start(c) || c.is_ascii_digit() || c == '-'
-}
-
-fn lex(s: &str) -> Option<Vec<Tok>> {
-    let cs: Vec<char> = s.chars().collect();
-    let mut i = 0;
-    let mut out = Vec::new();
-    while i < cs.len() {
-        let c = cs[i];
-        if c == ' ' || c == '\t' {
-            i += 1;
-        } else if is_id_start(c) {
-            let st = i;
-            while i < cs.len() && is_id_cont(cs[i]) {
-                i += 1;
-            }
-            let w: String = cs[st..i].iter().collect();
-            out.push(match w.as_str() {
-                "where" => Tok::Where,
-                "wherenot" => Tok::WhereNot,
-                _ => Tok::Id(w),
-            });
-        } else if c.is_ascii_digit() || (c == '-' && cs.get(i + 1).is_some_and(|d| d.is_ascii_digit())) {
-            let st = i;
-            i += 1;
-            while i < cs.len() && cs[i].is_ascii_digit() {
-                i += 1;
-            }
-            let w: String = cs[st..i].iter().collect();
-            out.push(Tok::Num(w.parse().ok()?));
-        } else if c == '\'' || c == '"' || c == '`' {
-            let q = c;
-            i += 1;
-            let mut v = String::new();
-            loop {
-                let ch = *cs.get(i)?;
-                if ch == '\\' {
-                    v.push(*cs.get(i + 1)?);
-                    i += 2;
-                } else if ch == q {
-                    i += 1;
-                    break;
-                } else {
-                    v.push(ch);
-                    i += 1;
-                }
-            }
-            out.push(if q == '`' { Tok::Named(v) } else { Tok::Id(v) });
-        } else if c == '.' && cs.get(i + 1) == Some(&'.') {
-            out.push(Tok::DoubleDot);
-            i += 2;
-        } else if "*.[]()$,:|&~".contains(c) {
-            out.push(Tok::Lit(c));
-            i += 1;
-        } else {
-            return None;
-        }
-    }
-    Some(out)
-}
-
-#[derive(Debug, Clone)]
-enum Path {
+pub enum Path {
     Root,
     This,
+    Parent,
     Fields(Vec<String>),
     Wildcard,
     Index(Vec<i64>),
@@ -98,233 +20,398 @@ enum Path {
     Where(Box<Path>, Box<Path>),
     WhereNot(Box<Path>, Box<Path>),
     Union(Box<Path>, Box<Path>),
-    Intersect,
+    /// `&`: jsonpath-ng raises NotImplementedError on find.
+    Intersect(Box<Path>, Box<Path>),
+}
+
+/// One match: the value and the datum it was found in (`None` for the root).
+#[derive(Debug, Clone)]
+pub struct Datum<'a> {
+    pub value: &'a Json,
+    pub context: Option<Rc<Datum<'a>>>,
+}
+
+impl<'a> Datum<'a> {
+    /// `match.context.value`.
+    pub fn context_value(&self) -> Option<&'a Json> {
+        self.context.as_ref().map(|c| c.value)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+enum Tok {
+    Lit(char),
+    DoubleDot,
+    Number(i64),
+    Id(String),
+    Named(String),
+    Where,
+    WhereNot,
+}
+
+fn is_id_start(c: char) -> bool {
+    c.is_ascii_alphabetic() || c == '_' || c == '@' || ('\u{4E00}'..='\u{9FA5}').contains(&c) || ('\u{1F600}'..='\u{1F64F}').contains(&c)
+}
+
+fn is_id_char(c: char) -> bool {
+    is_id_start(c) || c.is_ascii_digit() || c == '-'
+}
+
+fn lex(s: &str) -> Result<Vec<Tok>, String> {
+    let chars: Vec<char> = s.chars().collect();
+    let mut i = 0;
+    let mut out = Vec::new();
+    while i < chars.len() {
+        let c = chars[i];
+        if c == ' ' || c == '\t' || c == '\n' {
+            i += 1;
+            continue;
+        }
+        if is_id_start(c) {
+            let start = i;
+            while i < chars.len() && is_id_char(chars[i]) {
+                i += 1;
+            }
+            let word: String = chars[start..i].iter().collect();
+            out.push(match word.as_str() {
+                "where" => Tok::Where,
+                "wherenot" => Tok::WhereNot,
+                _ => Tok::Id(word),
+            });
+            continue;
+        }
+        // t_NUMBER: -?\d+ (Python \d is any Unicode decimal; int() accepts them).
+        if c.is_numeric() || (c == '-' && chars.get(i + 1).is_some_and(|d| d.is_numeric())) {
+            let start = i;
+            i += 1;
+            while i < chars.len() && chars[i].is_numeric() {
+                i += 1;
+            }
+            let text: String = chars[start..i].iter().collect();
+            let n = crate::pyint::parse_int(&text).ok_or("number")?;
+            out.push(Tok::Number(i64::try_from(n).map_err(|_| "number")?));
+            continue;
+        }
+        if c == '.' && chars.get(i + 1) == Some(&'.') {
+            out.push(Tok::DoubleDot);
+            i += 2;
+            continue;
+        }
+        if matches!(c, '\'' | '"' | '`') {
+            let mut value = String::new();
+            i += 1;
+            loop {
+                let Some(&d) = chars.get(i) else { return Err("Unexpected EOF in string literal".into()) };
+                if d == '\\' {
+                    let Some(&e) = chars.get(i + 1) else { return Err("bad escape".into()) };
+                    // `\\.` does not match a newline in PLY's regex.
+                    if e == '\n' {
+                        return Err("bad escape".into());
+                    }
+                    value.push(e);
+                    i += 2;
+                } else if d == c {
+                    i += 1;
+                    break;
+                } else {
+                    value.push(d);
+                    i += 1;
+                }
+            }
+            out.push(if c == '`' { Tok::Named(value) } else { Tok::Id(value) });
+            continue;
+        }
+        if "*.[]()$,:|&~".contains(c) {
+            out.push(Tok::Lit(c));
+            i += 1;
+            continue;
+        }
+        return Err(format!("Unexpected character: {c}"));
+    }
+    Ok(out)
 }
 
 struct Parser {
-    t: Vec<Tok>,
-    p: usize,
+    toks: Vec<Tok>,
+    pos: usize,
 }
 
-/// Binding power of the binary operators (PLY precedence list: later = tighter).
-fn bp(t: &Tok) -> Option<u8> {
-    match t {
-        Tok::DoubleDot => Some(2),
-        Tok::Lit('.') => Some(3),
-        Tok::Lit('|') => Some(4),
-        Tok::Lit('&') => Some(5),
-        Tok::Where => Some(6),
-        Tok::WhereNot => Some(7),
-        _ => None,
-    }
+fn prec(t: &Tok) -> Option<u8> {
+    Some(match t {
+        Tok::DoubleDot => 2,
+        Tok::Lit('.') => 3,
+        Tok::Lit('|') => 4,
+        Tok::Lit('&') => 5,
+        Tok::Where => 6,
+        Tok::WhereNot => 7,
+        _ => return None,
+    })
 }
 
 impl Parser {
     fn peek(&self) -> Option<&Tok> {
-        self.t.get(self.p)
+        self.toks.get(self.pos)
     }
     fn next(&mut self) -> Option<Tok> {
-        let t = self.t.get(self.p).cloned();
-        self.p += 1;
+        let t = self.toks.get(self.pos).cloned();
+        self.pos += 1;
         t
     }
-    fn expect(&mut self, c: char) -> Option<()> {
-        (self.next()? == Tok::Lit(c)).then_some(())
+    fn expect(&mut self, c: char) -> Result<(), String> {
+        if self.next() == Some(Tok::Lit(c)) { Ok(()) } else { Err(format!("expected {c}")) }
     }
 
-    fn expr(&mut self, min: u8) -> Option<Path> {
-        let mut left = self.postfix()?;
-        while let Some(op) = self.peek().cloned() {
-            let Some(b) = bp(&op) else { break };
-            if b < min {
+    fn expr(&mut self, min: u8) -> Result<Path, String> {
+        let mut lhs = self.postfix()?;
+        while let Some(p) = self.peek().and_then(prec) {
+            if p < min {
                 break;
             }
-            self.p += 1;
-            let right = self.expr(b + 1)?;
-            let (l, r) = (Box::new(left), Box::new(right));
-            left = match op {
+            let op = self.next().ok_or("eof")?;
+            let rhs = self.expr(p + 1)?;
+            let (l, r) = (Box::new(lhs), Box::new(rhs));
+            lhs = match op {
                 Tok::DoubleDot => Path::Descendants(l, r),
                 Tok::Lit('.') => Path::Child(l, r),
                 Tok::Lit('|') => Path::Union(l, r),
-                Tok::Lit('&') => Path::Intersect,
+                Tok::Lit('&') => Path::Intersect(l, r),
                 Tok::Where => Path::Where(l, r),
                 _ => Path::WhereNot(l, r),
             };
         }
-        Some(left)
+        Ok(lhs)
     }
 
-    fn postfix(&mut self) -> Option<Path> {
+    fn postfix(&mut self) -> Result<Path, String> {
         let mut p = self.primary()?;
+        // An unprecedenced '[' always shifts, so brackets bind tighter than any operator.
         while self.peek() == Some(&Tok::Lit('[')) {
-            self.p += 1;
-            let inner = self.bracket()?;
-            p = Path::Child(Box::new(p), Box::new(inner));
+            let b = self.bracket()?;
+            p = Path::Child(Box::new(p), Box::new(b));
         }
-        Some(p)
+        Ok(p)
     }
 
-    fn fields(&mut self, first: String) -> Option<Vec<String>> {
-        let mut v = vec![first];
-        while self.peek() == Some(&Tok::Lit(',')) {
-            self.p += 1;
-            match self.next()? {
-                Tok::Id(s) => v.push(s),
-                _ => return None,
+    fn fields(&mut self) -> Result<Vec<String>, String> {
+        let mut out = Vec::new();
+        loop {
+            match self.next() {
+                Some(Tok::Id(s)) => out.push(s),
+                _ => return Err("expected field".into()),
+            }
+            if self.peek() == Some(&Tok::Lit(',')) && matches!(self.toks.get(self.pos + 1), Some(Tok::Id(_))) {
+                self.pos += 1;
+            } else {
+                return Ok(out);
             }
         }
-        Some(v)
     }
 
-    /// After '[': fields, indices or a slice, then ']'.
-    fn bracket(&mut self) -> Option<Path> {
-        let r = match self.peek()?.clone() {
-            Tok::Id(s) => {
-                self.p += 1;
-                Path::Fields(self.fields(s)?)
-            }
-            Tok::Lit('*') => {
-                self.p += 1;
+    fn bracket(&mut self) -> Result<Path, String> {
+        self.expect('[')?;
+        let p = match self.peek().cloned() {
+            Some(Tok::Lit('*')) => {
+                self.pos += 1;
                 Path::Wildcard
             }
-            Tok::Num(n) if self.t.get(self.p + 1) != Some(&Tok::Lit(':')) => {
-                self.p += 1;
-                let mut v = vec![n];
-                while self.peek() == Some(&Tok::Lit(',')) {
-                    self.p += 1;
-                    match self.next()? {
-                        Tok::Num(m) => v.push(m),
-                        _ => return None,
-                    }
-                }
-                Path::Index(v)
-            }
-            _ => {
-                let a = self.maybe_int();
-                self.expect(':')?;
-                let b = self.maybe_int();
-                let c = if self.peek() == Some(&Tok::Lit(':')) {
-                    self.p += 1;
-                    self.maybe_int()
+            Some(Tok::Id(_)) => Path::Fields(self.fields()?),
+            Some(Tok::Number(_)) | Some(Tok::Lit(':')) => {
+                let first = if let Some(Tok::Number(n)) = self.peek().cloned() {
+                    self.pos += 1;
+                    Some(n)
                 } else {
                     None
                 };
-                Path::Slice(a, b, c)
+                if self.peek() == Some(&Tok::Lit(':')) {
+                    self.pos += 1;
+                    let end = self.maybe_int();
+                    let step = if self.peek() == Some(&Tok::Lit(':')) {
+                        self.pos += 1;
+                        self.maybe_int()
+                    } else {
+                        None
+                    };
+                    Path::Slice(first, end, step)
+                } else {
+                    let mut idx = vec![first.ok_or("index")?];
+                    while self.peek() == Some(&Tok::Lit(',')) {
+                        self.pos += 1;
+                        match self.next() {
+                            Some(Tok::Number(n)) => idx.push(n),
+                            _ => return Err("index".into()),
+                        }
+                    }
+                    Path::Index(idx)
+                }
             }
+            _ => return Err("bad bracket".into()),
         };
         self.expect(']')?;
-        Some(r)
+        Ok(p)
     }
 
     fn maybe_int(&mut self) -> Option<i64> {
-        if let Some(Tok::Num(n)) = self.peek().cloned() {
-            self.p += 1;
+        if let Some(Tok::Number(n)) = self.peek().cloned() {
+            self.pos += 1;
             Some(n)
         } else {
             None
         }
     }
 
-    fn primary(&mut self) -> Option<Path> {
-        match self.next()? {
-            Tok::Id(s) => Some(Path::Fields(self.fields(s)?)),
-            Tok::Num(n) => Some(Path::Fields(vec![n.to_string()])),
-            Tok::Lit('*') => Some(Path::Wildcard),
-            Tok::Lit('$') => Some(Path::Root),
-            Tok::Named(n) if n == "this" => Some(Path::This),
-            Tok::Lit('[') => self.bracket(),
-            Tok::Lit('(') => {
-                let e = self.expr(0)?;
-                self.expect(')')?;
-                Some(e)
+    fn primary(&mut self) -> Result<Path, String> {
+        match self.peek().cloned() {
+            Some(Tok::Lit('$')) => {
+                self.pos += 1;
+                Ok(Path::Root)
             }
-            _ => None,
+            Some(Tok::Lit('*')) => {
+                self.pos += 1;
+                Ok(Path::Wildcard)
+            }
+            Some(Tok::Number(n)) => {
+                self.pos += 1;
+                Ok(Path::Fields(vec![n.to_string()]))
+            }
+            Some(Tok::Id(_)) => Ok(Path::Fields(self.fields()?)),
+            Some(Tok::Named(n)) => {
+                self.pos += 1;
+                match n.as_str() {
+                    "this" => Ok(Path::This),
+                    "parent" => Ok(Path::Parent),
+                    _ => Err(format!("Unknown named operator `{n}`")),
+                }
+            }
+            Some(Tok::Lit('[')) => self.bracket(),
+            Some(Tok::Lit('(')) => {
+                self.pos += 1;
+                let p = self.expr(0)?;
+                self.expect(')')?;
+                Ok(p)
+            }
+            _ => Err("Parse error".into()),
         }
     }
 }
 
-fn parse(s: &str) -> Option<Path> {
-    let mut p = Parser { t: lex(s)?, p: 0 };
-    let e = p.expr(0)?;
-    (p.p == p.t.len()).then_some(e)
+/// `jsonpath_ng.parse(s)`; Err where it raises.
+pub fn parse(s: &str) -> Result<Path, String> {
+    let toks = lex(s)?;
+    let mut p = Parser { toks, pos: 0 };
+    let path = p.expr(0)?;
+    if p.pos != p.toks.len() {
+        return Err("Parse error".into());
+    }
+    Ok(path)
 }
 
-/// A match: the value and the root it was found under (for `$` inside `where`).
-fn find<'a>(path: &Path, v: &'a Json, root: &'a Json) -> Vec<&'a Json> {
-    match path {
-        Path::Root => vec![root],
-        Path::This => vec![v],
-        Path::Fields(fs) => match v {
-            Json::Object(m) => fs.iter().filter_map(|f| m.get(f)).collect(),
+/// `path.find(data)`; Err where jsonpath-ng raises (`parent` of the root, `&`).
+pub fn find<'a>(path: &Path, data: &'a Json) -> Result<Vec<Rc<Datum<'a>>>, String> {
+    find_in(path, Rc::new(Datum { value: data, context: None }))
+}
+
+fn child<'a>(value: &'a Json, ctx: &Rc<Datum<'a>>) -> Rc<Datum<'a>> {
+    Rc::new(Datum { value, context: Some(ctx.clone()) })
+}
+
+fn find_in<'a>(path: &Path, d: Rc<Datum<'a>>) -> Result<Vec<Rc<Datum<'a>>>, String> {
+    Ok(match path {
+        Path::Root => {
+            let mut cur = d;
+            while let Some(c) = cur.context.clone() {
+                cur = c;
+            }
+            vec![Rc::new(Datum { value: cur.value, context: None })]
+        }
+        Path::This => vec![d],
+        Path::Parent => vec![d.context.clone().ok_or("AssertionError")?],
+        Path::Fields(names) => match d.value {
+            Json::Object(m) => names.iter().filter_map(|n| m.get(n).map(|v| child(v, &d))).collect(),
             _ => vec![],
         },
-        Path::Wildcard => match v {
-            Json::Array(a) => a.iter().collect(),
-            Json::Object(m) => m.values().collect(),
+        Path::Wildcard => match d.value {
+            Json::Array(a) => a.iter().map(|v| child(v, &d)).collect(),
+            Json::Object(m) => m.values().map(|v| child(v, &d)).collect(),
             _ => vec![],
         },
-        Path::Index(ix) => match v {
-            Json::Array(a) if !a.is_empty() => {
-                let n = a.len() as i64;
-                ix.iter().filter(|i| -n <= **i && **i < n).map(|i| &a[if *i < 0 { (n + i) as usize } else { *i as usize }]).collect()
+        Path::Index(idx) => match d.value {
+            Json::Array(a) => {
+                let len = a.len() as i64;
+                idx.iter()
+                    .filter(|i| !a.is_empty() && -len <= **i && **i < len)
+                    .map(|i| child(&a[if *i < 0 { (len + i) as usize } else { *i as usize }], &d))
+                    .collect()
             }
             _ => vec![],
         },
-        Path::Slice(a, b, c) => match v {
-            Json::Array(arr) => {
-                if *c == Some(0) {
-                    return vec![];
-                }
-                py_slice(arr.len() as i64, *a, *b, *c).into_iter().map(|i| &arr[i]).collect()
-            }
+        Path::Slice(start, end, step) => match d.value {
+            Json::Array(a) if *step != Some(0) => slice_indices(a.len(), *start, *end, *step).into_iter().map(|i| child(&a[i], &d)).collect(),
             _ => vec![],
         },
-        Path::Child(l, r) => find(l, v, root).into_iter().flat_map(|m| find(r, m, root)).collect(),
+        Path::Child(l, r) => {
+            let mut out = Vec::new();
+            for sub in find_in(l, d)? {
+                out.extend(find_in(r, sub)?);
+            }
+            out
+        }
         Path::Descendants(l, r) => {
             let mut out = Vec::new();
-            let mut stack: Vec<&Json> = find(l, v, root).into_iter().rev().collect();
-            while let Some(d) = stack.pop() {
-                out.extend(find(r, d, root));
-                match d {
-                    Json::Array(a) => stack.extend(a.iter().rev()),
-                    Json::Object(m) => stack.extend(m.values().rev()),
+            let mut stack: Vec<Rc<Datum<'a>>> = find_in(l, d)?;
+            stack.reverse();
+            while let Some(cur) = stack.pop() {
+                out.extend(find_in(r, cur.clone())?);
+                match cur.value {
+                    Json::Array(a) => stack.extend(a.iter().rev().map(|v| child(v, &cur))),
+                    Json::Object(m) => stack.extend(m.values().rev().map(|v| child(v, &cur))),
                     _ => {}
                 }
             }
             out
         }
-        Path::Where(l, r) => find(l, v, root).into_iter().filter(|m| !find(r, m, root).is_empty()).collect(),
-        Path::WhereNot(l, r) => find(l, v, root).into_iter().filter(|m| find(r, m, root).is_empty()).collect(),
-        Path::Union(l, r) => {
-            let mut out = find(l, v, root);
-            out.extend(find(r, v, root));
+        Path::Where(l, r) => {
+            let mut out = Vec::new();
+            for sub in find_in(l, d)? {
+                if !find_in(r, sub.clone())?.is_empty() {
+                    out.push(sub);
+                }
+            }
             out
         }
-        Path::Intersect => vec![],
-    }
+        Path::WhereNot(l, r) => {
+            let mut out = Vec::new();
+            for sub in find_in(l, d)? {
+                if find_in(r, sub.clone())?.is_empty() {
+                    out.push(sub);
+                }
+            }
+            out
+        }
+        Path::Union(l, r) => {
+            let mut out = find_in(l, d.clone())?;
+            out.extend(find_in(r, d)?);
+            out
+        }
+        Path::Intersect(..) => return Err("NotImplementedError".into()),
+    })
 }
 
-/// Python `range(n)[a:b:c]`.
-fn py_slice(n: i64, a: Option<i64>, b: Option<i64>, c: Option<i64>) -> Vec<usize> {
-    let step = c.unwrap_or(1);
-    let norm = |x: i64, lo: i64, hi: i64| {
-        let x = if x < 0 { x + n } else { x };
-        x.clamp(lo, hi)
-    };
+/// Python `range(0, len)[start:end:step]`.
+fn slice_indices(len: usize, start: Option<i64>, end: Option<i64>, step: Option<i64>) -> Vec<usize> {
+    let len = len as i64;
+    let step = step.unwrap_or(1);
+    let clamp = |v: i64, lo: i64, hi: i64| v.max(lo).min(hi);
+    let norm = |v: i64, lo: i64, hi: i64| if v < 0 { clamp(v + len, lo, hi) } else { clamp(v, lo, hi) };
     let mut out = Vec::new();
     if step > 0 {
-        let start = a.map_or(0, |x| norm(x, 0, n));
-        let stop = b.map_or(n, |x| norm(x, 0, n));
-        let mut i = start;
-        while i < stop {
+        let (mut i, e) = (start.map_or(0, |s| norm(s, 0, len)), end.map_or(len, |e| norm(e, 0, len)));
+        while i < e {
             out.push(i as usize);
             i += step;
         }
     } else {
-        let start = a.map_or(n - 1, |x| norm(x, -1, n - 1));
-        let stop = b.map_or(-1, |x| norm(x, -1, n - 1));
-        let mut i = start;
-        while i > stop {
+        let (mut i, e) = (start.map_or(len - 1, |s| norm(s, -1, len - 1)), end.map_or(-1, |e| norm(e, -1, len - 1)));
+        while i > e {
             out.push(i as usize);
             i += step;
         }
@@ -332,18 +419,18 @@ fn py_slice(n: i64, a: Option<i64>, b: Option<i64>, c: Option<i64>) -> Vec<usize
     out
 }
 
-/// Whether a diagnostics JSONPath stays cheap (`bounded_jsonpath_allowed`).
-pub fn bounded_allowed(path: &str) -> bool {
-    path.chars().count() <= 256 && path.matches("..").count() <= 1
-}
-
-/// `resolve_jsonpath(data, path)`: the first match, None when nothing matches or the path is invalid.
+/// `resolve_jsonpath(data, path)` (utils.py): the first match's value, None on no match or error.
 pub fn resolve<'a>(data: &'a Json, path: &str) -> Option<&'a Json> {
     if path.is_empty() {
         return None;
     }
-    let p = parse(path)?;
-    find(&p, data, data).into_iter().next()
+    let p = parse(path).ok()?;
+    find(&p, data).ok()?.first().map(|m| m.value)
+}
+
+/// Whether a diagnostics JSONPath stays cheap (`bounded_jsonpath_allowed`).
+pub fn bounded_allowed(path: &str) -> bool {
+    path.chars().count() <= 256 && path.matches("..").count() <= 1
 }
 
 /// `resolve_jsonpath(..., bounded=True)`.
@@ -400,37 +487,41 @@ pub fn truthy(v: &Json) -> bool {
     }
 }
 
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
 
-    fn r(d: &Json, p: &str) -> String {
-        resolve(d, p).map_or("<none>".into(), py_str)
+    fn vals(path: &str, data: &Json) -> Vec<Json> {
+        find(&parse(path).unwrap(), data).unwrap().into_iter().map(|m| m.value.clone()).collect()
     }
 
     #[test]
-    fn jsonpath_ng_semantics() {
-        let d: Json = crate::pyjson::loads(r#"{"heartbeat": {"status": 0}, "monitor": {"name": "web-1"}, "a": [{"b": 1}, {"b": 2.50}], "x-y": true, "0": "zero", "n": null}"#).unwrap();
-        assert_eq!(r(&d, "heartbeat.status"), "0");
-        assert_eq!(r(&d, "$.heartbeat.status"), "0");
-        assert_eq!(r(&d, "$.a[1].b"), "2.5");
-        assert_eq!(r(&d, "$.a[-1].b"), "2.5");
-        assert_eq!(r(&d, "$.a[5]"), "<none>");
-        assert_eq!(r(&d, "$..b"), "1");
-        assert_eq!(r(&d, "$.a[*].b"), "1");
-        assert_eq!(r(&d, "$.a[1:]"), "{'b': 2.5}");
-        assert_eq!(r(&d, "$['monitor']['name']"), "web-1");
-        assert_eq!(r(&d, "$.x-y"), "True");
-        assert_eq!(r(&d, "$.0"), "zero");
-        assert_eq!(r(&d, "$.n"), "None");
-        assert_eq!(r(&d, "$.*"), "{'status': 0}");
-        assert_eq!(r(&d, "$.missing"), "<none>");
-        assert_eq!(r(&d, "$.a[?(@.b)]"), "<none>");
-        assert_eq!(r(&d, "$..name"), "web-1");
-        assert_eq!(r(&d, "$.monitor.name.x"), "<none>");
-        assert_eq!(r(&d, "monitor,heartbeat"), "{'name': 'web-1'}");
-        assert_eq!(resolve_str(&d, "$.a"), "[{'b': 1}, {'b': 2.5}]");
-        assert_eq!(py_str(&json!({"k": "it's", "l": [true, null]})), r#"{'k': "it's", 'l': [True, None]}"#);
+    fn finds_like_jsonpath_ng() {
+        let d = json!({"a": {"b": [1, 2, {"c": 3}]}, "heartbeat": {"status": 0}, "x-y": 5, "Results": [{"S": "high"}, {"S": "low"}]});
+        assert_eq!(vals("heartbeat.status", &d), vec![json!(0)]);
+        assert_eq!(vals("$.a.b[0]", &d), vec![json!(1)]);
+        assert_eq!(vals("$.a.b[-1].c", &d), vec![json!(3)]);
+        assert_eq!(vals("$.a.b[*]", &d).len(), 3);
+        assert_eq!(vals("$.a.b[0:2]", &d), vec![json!(1), json!(2)]);
+        assert_eq!(vals("$..c", &d), vec![json!(3)]);
+        assert_eq!(vals("$.Results[*].S", &d), vec![json!("high"), json!("low")]);
+        assert_eq!(vals("$.x-y", &d), vec![json!(5)]);
+        assert_eq!(vals("$['a'].b[1]", &d), vec![json!(2)]);
+        assert_eq!(vals("$.*", &d).len(), 4);
+        assert!(vals("$.a[0]", &d).is_empty());
+        assert!(vals("$.nope", &d).is_empty());
+        assert!(parse("$.a[").is_err());
+        assert!(parse("$.a b").is_err());
+        assert!(find(&parse("$.a & $.b").unwrap(), &d).is_err());
+        assert_eq!(resolve(&d, "monitor.name"), None);
+        // match.context is the containing object; the same object for sibling fields.
+        let m = find(&parse("$.Results[*].S").unwrap(), &d).unwrap();
+        assert!(std::ptr::eq(m[0].context_value().unwrap(), &d["Results"][0]));
+        // Precedence: '|' binds tighter than '.', brackets bind tightest.
+        assert_eq!(parse("a.b|c").unwrap(), Path::Child(Box::new(Path::Fields(vec!["a".into()])), Box::new(Path::Union(Box::new(Path::Fields(vec!["b".into()])), Box::new(Path::Fields(vec!["c".into()]))))));
+        assert_eq!(slice_indices(5, None, None, Some(-2)), vec![4, 2, 0]);
+        assert_eq!(slice_indices(5, Some(-2), None, None), vec![3, 4]);
     }
 }

@@ -5,9 +5,15 @@ body = '{"ids": ["cfg-ep-charlie-00000000000000000000000000000000000000000000000
 
 [request.headers]
 Content-Type = "application/json"
+<<<<<<< HEAD
 Cookie = "session=.eJyVj0FLxDAQhf9LzltJ6m6T9OhFqh4sKCuIlEkytcHdpCTpFhX_u9nVwoInD3N4b3jfvPkkMKWhi34KGklNdl7DjqxO7sdfW8fQd8m_ocumXIOgleICSko5SsEr5CVobmgeMIopXRkUOTdi2EdSPxMDcVAegqkDgskbdGb01qVFDzYmH94XGTEl617johM6cGkP44_x8ovucPR6IHW56Mma3FCZngKyTSF6pYu1EayQUkCxFqI0XEvOFWZo8LvjkweLM4bT0Ritd92JEdr2uul9O4yP25twF1lprxqZyXE7bsJ9e3iYm2l-aqrb-SwaE4SEpoNEasZlRTnfsMuLSnDKqFiRKWLo_tPxGHCwP-v59Q3EfI8D.aw33yQ.ft-6qKPWikDc_WZUfxWlN79EgRM"
 User-Agent = "hookwise-harness/1"
 X-CSRFToken = "Ijk0YTgwNmI3OGEyMDA3ZTk4NzZlNzJhYzdkMGM3ZGFkYjFiYzZkZTgi.aw33yQ.x-lzfOb5-VuaAgaHa0xcGlolomw"
+=======
+Cookie = "session=.eJyVj8lOwzAURf_F6wbZjuMMO6hYMKlCIAYhFHl4aQypHdlOoCD-nbQQqRIrludY9_q-TySG2NbBDV4BqlDnlOjQYm8__moVfFNH9wp2kiXFilDcsEwD5zItMqwlydM0VRgzyQCXKW0UmXI9-E1A1RPSIrTSCa8rD0JPL2B174yNM7cmROe3MwaI0dh1mDmCFTZuRP8jnn-ra-idalFFZx6MnhYyyjE0BSSk1DJhvJRJ0UicZA0RVHCMU82mUu-63ZGjgTfw-09DMM7W-47WxRP5DlfD-LgeVw-3y-56vFvJ5Y3anostNvfD8cspdeHy4uwgGqLwEXQtIqpIXnKc84LmR4yWaU4WaAjg6_9M3AWs2BzM_PoGkiWNQg.aw31Gw.Cx_AJqUjMBGP3PNsnCqSHvhOQtU"
+User-Agent = "hookwise-harness/1"
+X-CSRFToken = "IjkyMGMxMjBmNDVkZTY2YjM4NTBkYjE3MzMzYzAwNGI0ZTA5MzJmYzEi.aw31Gw.tk185MqLq54MGALlg_0iAo9ipmg"
+>>>>>>> worktree-agent-a76e12b3b2d5855e4
 
 [response]
 status = 403

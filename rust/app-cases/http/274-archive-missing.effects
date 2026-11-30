@@ -45,9 +45,69 @@ c7e9f1a3b5d7
 <uuid>	cfg-ep-echo-0000000000000000000000000000000000000000000000000005	unpin	admin	Endpoint Echo rotate unpinned	<ts>
 ## table cipp_defender_incident_state
 ## table customer_webhook
+<uuid>	ACME PagerDuty	\N	cfg-alpha-0000000000000000000000000000000000000000000000000001	ACME	fernet(https://events.eu.pagerduty.com/v2/enqueue)	$.Results[*].Score	50.0	\N	\N	True	<ts>	3	\N	pagerduty	fernet(abcdefabcdefabcdefabcdefabcdef12)		high	$.Results[*].Status
+<uuid>	ACME on-call	Bereitschaft <Team A>	cfg-alpha-0000000000000000000000000000000000000000000000000001	ACME	fernet(https://alarm.example.com/hook)		0.0	fernet(fwd-bearer-0001)	fernet(fwd-signing-0001)	True	<ts>	1	fernet(["https://backup.example.net/hook?k=1"])	hookwise	\N	$.Results[*].Severity	high	
+<uuid>	ACME paused	\N	cfg-alpha-0000000000000000000000000000000000000000000000000001	ACME	fernet(https://hooks.example.org/in)		0.0	\N	\N	False	<ts>	1	\N	hookwise	\N		high	
+<uuid>	Bravo relay	\N	cfg-bravo-0000000000000000000000000000000000000000000000000002	BRAVO	fernet(https://relay.example.com/bravo)		0.0	\N	\N	True	<ts>	1	\N	hookwise	\N		high	
 <uuid>	Charlie SOC	\N	cfg-ep-charlie-0000000000000000000000000000000000000000000000003	ACME	fernet(https://soc.example.com/hook)	$.score	5.0	\N	\N	True	<ts>	1	\N	hookwise	\N	$.severity	high	
 cwh-bravo-0001	Bravo forward	\N	cfg-bravo-0000000000000000000000000000000000000000000000000002	ACME	fernet(https://hooks.example.com/hookwise)	$.score	5.0	fernet(cwh-bearer-0001)	\N	True	<ts>	1	\N	hookwise	\N		high	
 ## table customer_webhook_delivery
+<uuid>	<uuid>	\N	seed-000	{"event": "hookwise.customer_alert", "n": 0}	pending	0	\N	\N	<ts>	<ts>	\N	1	0
+<uuid>	<uuid>	\N	seed-001	{"event": "hookwise.customer_alert", "n": 1}	sending	1	\N	\N	<ts>	<ts>	\N	1	1
+<uuid>	<uuid>	\N	seed-002	{}	delivered	2	200	\N	<ts>	<ts>	<ts>	1	0
+<uuid>	<uuid>	\N	seed-003	{}	failed	3	500	Empfänger antwortete mit HTTP 500.	<ts>	<ts>	<ts>	1	1
+<uuid>	<uuid>	\N	seed-004	{}	cancelled	4	\N	\N	<ts>	<ts>	<ts>	1	0
+<uuid>	<uuid>	\N	seed-005	{"event": "hookwise.customer_alert", "n": 5}	pending	5	\N	\N	<ts>	<ts>	\N	1	1
+<uuid>	<uuid>	\N	seed-006	{"event": "hookwise.customer_alert", "n": 6}	sending	0	\N	\N	<ts>	<ts>	\N	1	0
+<uuid>	<uuid>	\N	seed-007	{}	delivered	1	200	\N	<ts>	<ts>	<ts>	1	1
+<uuid>	<uuid>	\N	seed-008	{}	failed	2	500	Empfänger antwortete mit HTTP 500.	<ts>	<ts>	<ts>	1	0
+<uuid>	<uuid>	\N	seed-009	{}	cancelled	3	\N	\N	<ts>	<ts>	<ts>	1	1
+<uuid>	<uuid>	\N	seed-010	{"event": "hookwise.customer_alert", "n": 10}	pending	4	\N	\N	<ts>	<ts>	\N	1	0
+<uuid>	<uuid>	\N	seed-011	{"event": "hookwise.customer_alert", "n": 11}	sending	5	\N	\N	<ts>	<ts>	\N	1	1
+<uuid>	<uuid>	\N	seed-012	{}	delivered	0	200	\N	<ts>	<ts>	<ts>	1	0
+<uuid>	<uuid>	\N	seed-013	{}	failed	1	500	Empfänger antwortete mit HTTP 500.	<ts>	<ts>	<ts>	1	1
+<uuid>	<uuid>	\N	seed-014	{}	cancelled	2	\N	\N	<ts>	<ts>	<ts>	1	0
+<uuid>	<uuid>	\N	seed-015	{"event": "hookwise.customer_alert", "n": 15}	pending	3	\N	\N	<ts>	<ts>	\N	1	1
+<uuid>	<uuid>	\N	seed-016	{"event": "hookwise.customer_alert", "n": 16}	sending	4	\N	\N	<ts>	<ts>	\N	1	0
+<uuid>	<uuid>	\N	seed-017	{}	delivered	5	200	\N	<ts>	<ts>	<ts>	1	1
+<uuid>	<uuid>	\N	seed-018	{}	failed	0	500	Empfänger antwortete mit HTTP 500.	<ts>	<ts>	<ts>	1	0
+<uuid>	<uuid>	\N	seed-019	{}	cancelled	1	\N	\N	<ts>	<ts>	<ts>	1	1
+<uuid>	<uuid>	\N	seed-020	{"event": "hookwise.customer_alert", "n": 20}	pending	2	\N	\N	<ts>	<ts>	\N	1	0
+<uuid>	<uuid>	\N	seed-021	{"event": "hookwise.customer_alert", "n": 21}	sending	3	\N	\N	<ts>	<ts>	\N	1	1
+<uuid>	<uuid>	\N	seed-022	{}	delivered	4	200	\N	<ts>	<ts>	<ts>	1	0
+<uuid>	<uuid>	\N	seed-023	{}	failed	5	500	Empfänger antwortete mit HTTP 500.	<ts>	<ts>	<ts>	1	1
+<uuid>	<uuid>	\N	seed-024	{}	cancelled	0	\N	\N	<ts>	<ts>	<ts>	1	0
+<uuid>	<uuid>	\N	seed-025	{"event": "hookwise.customer_alert", "n": 25}	pending	1	\N	\N	<ts>	<ts>	\N	1	1
+<uuid>	<uuid>	\N	seed-026	{"event": "hookwise.customer_alert", "n": 26}	sending	2	\N	\N	<ts>	<ts>	\N	1	0
+<uuid>	<uuid>	\N	seed-027	{}	delivered	3	200	\N	<ts>	<ts>	<ts>	1	1
+<uuid>	<uuid>	\N	seed-028	{}	failed	4	500	Empfänger antwortete mit HTTP 500.	<ts>	<ts>	<ts>	1	0
+<uuid>	<uuid>	\N	seed-029	{}	cancelled	5	\N	\N	<ts>	<ts>	<ts>	1	1
+<uuid>	<uuid>	\N	seed-030	{"event": "hookwise.customer_alert", "n": 30}	pending	0	\N	\N	<ts>	<ts>	\N	1	0
+<uuid>	<uuid>	\N	seed-031	{"event": "hookwise.customer_alert", "n": 31}	sending	1	\N	\N	<ts>	<ts>	\N	1	1
+<uuid>	<uuid>	\N	seed-032	{}	delivered	2	200	\N	<ts>	<ts>	<ts>	1	0
+<uuid>	<uuid>	\N	seed-033	{}	failed	3	500	Empfänger antwortete mit HTTP 500.	<ts>	<ts>	<ts>	1	1
+<uuid>	<uuid>	\N	seed-034	{}	cancelled	4	\N	\N	<ts>	<ts>	<ts>	1	0
+<uuid>	<uuid>	\N	seed-035	{"event": "hookwise.customer_alert", "n": 35}	pending	5	\N	\N	<ts>	<ts>	\N	1	1
+<uuid>	<uuid>	\N	seed-036	{"event": "hookwise.customer_alert", "n": 36}	sending	0	\N	\N	<ts>	<ts>	\N	1	0
+<uuid>	<uuid>	\N	seed-037	{}	delivered	1	200	\N	<ts>	<ts>	<ts>	1	1
+<uuid>	<uuid>	\N	seed-038	{}	failed	2	500	Empfänger antwortete mit HTTP 500.	<ts>	<ts>	<ts>	1	0
+<uuid>	<uuid>	\N	seed-039	{}	cancelled	3	\N	\N	<ts>	<ts>	<ts>	1	1
+<uuid>	<uuid>	\N	seed-040	{"event": "hookwise.customer_alert", "n": 40}	pending	4	\N	\N	<ts>	<ts>	\N	1	0
+<uuid>	<uuid>	\N	seed-041	{"event": "hookwise.customer_alert", "n": 41}	sending	5	\N	\N	<ts>	<ts>	\N	1	1
+<uuid>	<uuid>	\N	seed-042	{}	delivered	0	200	\N	<ts>	<ts>	<ts>	1	0
+<uuid>	<uuid>	\N	seed-043	{}	failed	1	500	Empfänger antwortete mit HTTP 500.	<ts>	<ts>	<ts>	1	1
+<uuid>	<uuid>	\N	seed-044	{}	cancelled	2	\N	\N	<ts>	<ts>	<ts>	1	0
+<uuid>	<uuid>	\N	seed-045	{"event": "hookwise.customer_alert", "n": 45}	pending	3	\N	\N	<ts>	<ts>	\N	1	1
+<uuid>	<uuid>	\N	seed-046	{"event": "hookwise.customer_alert", "n": 46}	sending	4	\N	\N	<ts>	<ts>	\N	1	0
+<uuid>	<uuid>	\N	seed-047	{}	delivered	5	200	\N	<ts>	<ts>	<ts>	1	1
+<uuid>	<uuid>	\N	seed-048	{}	failed	0	500	Empfänger antwortete mit HTTP 500.	<ts>	<ts>	<ts>	1	0
+<uuid>	<uuid>	\N	seed-049	{}	cancelled	1	\N	\N	<ts>	<ts>	<ts>	1	1
+<uuid>	<uuid>	\N	seed-050	{"event": "hookwise.customer_alert", "n": 50}	pending	2	\N	\N	<ts>	<ts>	\N	1	0
+<uuid>	<uuid>	\N	seed-051	{"event": "hookwise.customer_alert", "n": 51}	sending	3	\N	\N	<ts>	<ts>	\N	1	1
+<uuid>	<uuid>	\N	seed-052	{}	delivered	4	200	\N	<ts>	<ts>	<ts>	1	0
+<uuid>	<uuid>	\N	seed-053	{}	failed	5	500	Empfänger antwortete mit HTTP 500.	<ts>	<ts>	<ts>	1	1
+<uuid>	<uuid>	\N	seed-054	{}	cancelled	0	\N	\N	<ts>	<ts>	<ts>	1	0
+<uuid>	<uuid>	\N	test:0123456789abcdef0123456789abcdef:0:0	{"event": "hookwise.customer_alert", "test": true}	pending	0	\N	\N	<ts>	<ts>	\N	1	0
 ## table delivery_outbox
 <uuid>	<uuid>	hookwise.process_webhook	{"config_id":"cfg-alpha-0000000000000000000000000000000000000000000000000001","data":{"heartbeat":{"status":0},"monitor":{"name":"web-1"}},"request_id":"<uuid>","source_ip":"127.0.0.1","headers":{"Host":"127.0.0.1:[..]","Connection":"close","Content-Type":"application/json","User-Agent":"hookwise-harness/1","Content-Length":"58"},"log_id":"<uuid>"}	dispatched	1	\N	<ts>	<ts>
 ## table endpoint_tag
@@ -129,6 +189,7 @@ map-legacy-0001	Fabrikam.Example	FABRIKAM	\N	<ts>	<ts>	\N
 <uuid>	<uuid>	Failed alpha	{"status": "failed", "endpoint_id": "cfg-alpha-0000000000000000000000000000000000000000000000000001"}	<ts>	<ts>
 ## table ticket_operation
 ## table user
+<<<<<<< HEAD
 <uuid>	admin	scrypt:32768:8:1$hBCvLBw2Xs9BxnXw$e73094e929a068bc96576237c1046a9440045982cdc6c2c6c699b7e0c206148ecf00f9264f7a37f4ae479f0e36632e87718ae70f5594cb60927f43bc9c4349a6	\N	False	admin	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
 <uuid>	operator	scrypt:32768:8:1$j3aKF9vLNSWoVEZu$5b65611983db2c278d31811280e17f89a2528a063a3d4a672b39419ea9a1e0299007e3f63d06195b87b747b0e062a4909424f38d7300cc15fa23690afd2b151a	\N	False	user	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
 <uuid>	u-delete	scrypt:32768:8:1$OQtnR1QAPucdtfGb$3773ebee4b4bed1fac84a3d0bae94ecbc7467db87fbc5afe92e83f952013de2731998d26482752fb2428f93f0697f87385a4020849214457fdba2eb7ddd595c1	\N	False	viewer	<ts>	local	\N	\N	\N	True	\N	\N	\N	False	\N
@@ -137,6 +198,16 @@ map-legacy-0001	Fabrikam.Example	FABRIKAM	\N	<ts>	<ts>	\N
 <uuid>	u-local	scrypt:32768:8:1$OQtnR1QAPucdtfGb$3773ebee4b4bed1fac84a3d0bae94ecbc7467db87fbc5afe92e83f952013de2731998d26482752fb2428f93f0697f87385a4020849214457fdba2eb7ddd595c1	fernet(JBSWY3DPEHPK3PXP)	True	viewer	<ts>	local	\N	\N	\N	True	\N	\N	\N	False	\N
 <uuid>	u-nomfa	scrypt:32768:8:1$OQtnR1QAPucdtfGb$3773ebee4b4bed1fac84a3d0bae94ecbc7467db87fbc5afe92e83f952013de2731998d26482752fb2428f93f0697f87385a4020849214457fdba2eb7ddd595c1	\N	False	viewer	<ts>	local	\N	\N	\N	True	\N	\N	\N	False	\N
 <uuid>	viewer	scrypt:32768:8:1$nQQvh0bvf28q2jjQ$96fb5d12a68d15129b78c3d7c5391207d48a9eebddb23036406ca5b80a541ac6240c6bc00e1baf8ce2add999da51bd7bbc52b04bb2e1cc74f5886c37cf7d0dba	\N	False	viewer	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
+=======
+<uuid>	admin	scrypt:32768:8:1$n5fspCaBaDBk4rUJ$9694b30dad993d2806caa20aa401bd472e3b82c272404a791c08e83889229324ddef8f68dc97b4e136292f43a4ebc5c3b0c7e1e7ee03d000744b15d6e4fd44be	\N	False	admin	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
+<uuid>	operator	scrypt:32768:8:1$rBPvXho6sRilmr8M$0fee2d8bb183f5cbbe2992358adce0cbcc7dec0ee48bd6b62917bc22b70f21fa8c0b16ebead0ddff4b6273743c5f31ebae0c379e84aa31e05656552ad0aeb571	\N	False	user	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
+<uuid>	u-delete	scrypt:32768:8:1$KHaFdcHrFlYwhG8n$2995a56b3dce5397af9f98b0ff3b21d245551a8b2afe59a3fa00f31bae0bee90e44fe2c39739313d84a8d6eba1817ec016701d5b6d8d67693ea5d723043397f4	\N	False	viewer	<ts>	local	\N	\N	\N	True	\N	\N	\N	False	\N
+<uuid>	u-disable	scrypt:32768:8:1$KHaFdcHrFlYwhG8n$2995a56b3dce5397af9f98b0ff3b21d245551a8b2afe59a3fa00f31bae0bee90e44fe2c39739313d84a8d6eba1817ec016701d5b6d8d67693ea5d723043397f4	\N	False	viewer	<ts>	local	\N	\N	\N	True	\N	\N	\N	False	\N
+<uuid>	u-entra	scrypt:32768:8:1$KHaFdcHrFlYwhG8n$2995a56b3dce5397af9f98b0ff3b21d245551a8b2afe59a3fa00f31bae0bee90e44fe2c39739313d84a8d6eba1817ec016701d5b6d8d67693ea5d723043397f4	\N	False	viewer	<ts>	entra	tenant-0001	oid-0002	u-entra@example.test	True	\N	viewer	\N	False	\N
+<uuid>	u-local	scrypt:32768:8:1$KHaFdcHrFlYwhG8n$2995a56b3dce5397af9f98b0ff3b21d245551a8b2afe59a3fa00f31bae0bee90e44fe2c39739313d84a8d6eba1817ec016701d5b6d8d67693ea5d723043397f4	fernet(JBSWY3DPEHPK3PXP)	True	viewer	<ts>	local	\N	\N	\N	True	\N	\N	\N	False	\N
+<uuid>	u-nomfa	scrypt:32768:8:1$KHaFdcHrFlYwhG8n$2995a56b3dce5397af9f98b0ff3b21d245551a8b2afe59a3fa00f31bae0bee90e44fe2c39739313d84a8d6eba1817ec016701d5b6d8d67693ea5d723043397f4	\N	False	viewer	<ts>	local	\N	\N	\N	True	\N	\N	\N	False	\N
+<uuid>	viewer	scrypt:32768:8:1$AVruJwI6n7eII5y9$452b2d961a65b3f26404c2f7ac007bb30a51899f6f7961ee2ac8ecbbec0be1db5ae2720798924dcdf579c3479b727d0033b9e4974f4218503081869aa5968eb6	\N	False	viewer	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
+>>>>>>> worktree-agent-a76e12b3b2d5855e4
 ## table user_preference
 ## table webhook_config
 <endpoint-id>	42	fernet([..])	\N	\N	\N	\N	\N	\N	\N	heartbeat.status	0	1	\N	\N	\N	\N	\N	\N	<ts>	\N	False	False	\N	\N	False	0	\N	False	True	False	OK	\N	\N	\N	\N	False	24	\N	\N	<last4-ok>	60	True	5	1	300	False	\N	\N	60	\N	False	\N	\N	\N	True	True
@@ -181,11 +252,11 @@ hookwise:metrics:counter:hookwise_webhooks_total:{"config_id": "cfg-charlie-0000
 hookwise:rate-limit:cfg-alpha-0000000000000000000000000000000000000000000000000001:[..] string expiring "2"
 hookwise:tenantmap:undo:harness-undo-token-0001 string persistent "{\"version\":1,\"owner_id\":\"user:[..]\",\"original_mapping_id\":\"map-northwind-0001\",\"tenant_values\":[\"northwind.example\",\"northwind.onmicrosoft.com\"],\"company_id\":\"NORTHWIND\",\"description\":\"Restored by undo\"}"
 hookwise:user-session:<sid> string expiring "{\"id\":\"<sid>\",\"user_id\":\"[..]\",\"username\":\"viewer\",\"auth_source\":\"local\",\"created_at\":\"[..]\",\"last_seen_at\":\"[..]\",\"ip_address\":\"127.0.0.1\",\"user_agent\":\"hookwise-harness/1\"}"
-hookwise:user-session:<sid> string expiring "{\"id\":\"<sid>\",\"user_id\":\"[..]\",\"username\":\"operator\",\"auth_source\":\"local\",\"created_at\":\"[..]\",\"last_seen_at\":\"[..]\",\"ip_address\":\"127.0.0.1\",\"user_agent\":\"hookwise-harness/1\"}"
-hookwise:user-session:<sid> string expiring "{\"id\":\"<sid>\",\"user_id\":\"[..]\",\"username\":\"operator\",\"auth_source\":\"local\",\"created_at\":\"[..]\",\"last_seen_at\":\"[..]\",\"ip_address\":\"127.0.0.1\",\"user_agent\":\"hookwise-harness/1\"}"
 hookwise:user-session:<sid> string expiring "{\"id\":\"<sid>\",\"user_id\":\"[..]\",\"username\":\"admin\",\"auth_source\":\"local\",\"created_at\":\"[..]\",\"last_seen_at\":\"[..]\",\"ip_address\":\"127.0.0.1\",\"user_agent\":\"hookwise-harness/1\"}"
+hookwise:user-session:<sid> string expiring "{\"id\":\"<sid>\",\"user_id\":\"[..]\",\"username\":\"operator\",\"auth_source\":\"local\",\"created_at\":\"[..]\",\"last_seen_at\":\"[..]\",\"ip_address\":\"127.0.0.1\",\"user_agent\":\"hookwise-harness/1\"}"
+hookwise:user-session:<sid> string expiring "{\"id\":\"<sid>\",\"user_id\":\"[..]\",\"username\":\"operator\",\"auth_source\":\"local\",\"created_at\":\"[..]\",\"last_seen_at\":\"[..]\",\"ip_address\":\"127.0.0.1\",\"user_agent\":\"hookwise-harness/1\"}"
+hookwise:user-sessions:[..] set expiring ["<sid>"]
 hookwise:user-sessions:[..] set expiring ["<sid>"]
 hookwise:user-sessions:[..] set expiring ["<sid>", "<sid>"]
-hookwise:user-sessions:[..] set expiring ["<sid>"]
 ## queued jobs
 {"args": ["cfg-alpha-0000000000000000000000000000000000000000000000000001", {"heartbeat": {"status": 0}, "monitor": {"name": "web-1"}}, "[..]"], "kwargs": {"headers": {"Connection": "close", "Content-Length": "58", "Content-Type": "application/json", "Host": "127.0.0.1:[..]", "User-Agent": "hookwise-harness/1"}, "log_id": "[..]", "source_ip": "127.0.0.1"}, "task": "hookwise.process_webhook"}

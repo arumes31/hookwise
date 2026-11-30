@@ -14,7 +14,7 @@ optional_headers = []
 accept-ranges = "bytes"
 cache-control = "no-cache"
 content-disposition = "inline; filename=style.css"
-content-range = "bytes 27635-27650/27651"
+content-range = "bytes 28723-28738/28739"
 content-security-policy = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws: wss:;"
 content-type = "text/css; charset=utf-8"
 etag = "[..]"

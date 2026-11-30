@@ -34,6 +34,7 @@ pub mod pystr;
 pub mod pyurl;
 pub mod qr;
 pub mod rbac;
+pub mod routing;
 pub mod route_table;
 pub mod routes;
 pub mod server;

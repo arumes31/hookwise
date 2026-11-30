@@ -95,6 +95,53 @@ def migrate_and_seed() -> None:
         seed_dashboard(db, now)
         seed_settings_and_tenantmap(db)
         seed_user_targets(db)
+        seed_forwarding(db, now)
+
+
+FWD_IDS = [f"00000000-0000-4000-8000-0000000006{i:02d}" for i in range(1, 5)]
+FWD_TEST_TOKEN = "0123456789abcdef0123456789abcdef"
+
+
+def seed_forwarding(db, now) -> None:
+    """Forwarding connectors and deliveries (cases/forwarding.py); cases run in order on one database, so H1/H3 stay pristine until 650+."""
+    from hookwise.models import CustomerWebhook, CustomerWebhookDelivery
+
+    A, B = CONFIG_IDS
+    db.session.add_all([
+        CustomerWebhook(id=FWD_IDS[0], name="ACME on-call", comment="Bereitschaft <Team A>", config_id=A, company_id="ACME",
+                        target_url="https://alarm.example.com/hook",
+                        additional_urls=json.dumps(["https://backup.example.net/hook?k=1"]),
+                        score_path="", minimum_score=0, severity_path="$.Results[*].Severity", minimum_severity="high",
+                        status_path="", bearer_token="fwd-bearer-0001", signing_secret="fwd-signing-0001",
+                        payload_format="hookwise", is_enabled=True, destination_generation=1, created_at=now - timedelta(days=4)),
+        CustomerWebhook(id=FWD_IDS[1], name="ACME paused", config_id=A, company_id="ACME",
+                        target_url="https://hooks.example.org/in", score_path="", minimum_score=0,
+                        payload_format="hookwise", is_enabled=False, destination_generation=1, created_at=now - timedelta(days=3)),
+        CustomerWebhook(id=FWD_IDS[2], name="ACME PagerDuty", config_id=A, company_id="ACME",
+                        target_url="https://events.eu.pagerduty.com/v2/enqueue", score_path="$.Results[*].Score", minimum_score=50,
+                        severity_path="", minimum_severity="high", status_path="$.Results[*].Status",
+                        payload_format="pagerduty", pagerduty_routing_key="abcdefabcdefabcdefabcdefabcdef12",
+                        is_enabled=True, destination_generation=3, created_at=now - timedelta(days=2)),
+        CustomerWebhook(id=FWD_IDS[3], name="Bravo relay", config_id=B, company_id="BRAVO",
+                        target_url="https://relay.example.com/bravo", score_path="", minimum_score=0,
+                        payload_format="hookwise", is_enabled=True, destination_generation=1, created_at=now - timedelta(days=1)),
+    ])
+    db.session.flush()
+    statuses = ["pending", "sending", "delivered", "failed", "cancelled"]
+    for i in range(55):
+        status = statuses[i % 5]
+        db.session.add(CustomerWebhookDelivery(
+            webhook_id=FWD_IDS[0], event_key=f"seed-{i:03d}", target_index=i % 2, destination_generation=1,
+            payload="{}" if status in ("delivered", "failed", "cancelled") else json.dumps({"event": "hookwise.customer_alert", "n": i}),
+            status=status, attempts=i % 6, response_status={"delivered": 200, "failed": 500}.get(status),
+            error_message="Empfänger antwortete mit HTTP 500." if status == "failed" else None,
+            next_attempt_at=now - timedelta(minutes=i), created_at=now - timedelta(minutes=i, seconds=1),
+            completed_at=now - timedelta(minutes=i) if status in ("delivered", "failed", "cancelled") else None))
+    db.session.add(CustomerWebhookDelivery(
+        webhook_id=FWD_IDS[0], event_key=f"test:{FWD_TEST_TOKEN}:0:0", target_index=0, destination_generation=1,
+        payload=json.dumps({"event": "hookwise.customer_alert", "test": True}), status="pending", attempts=0,
+        next_attempt_at=now, created_at=now - timedelta(seconds=30)))
+    db.session.commit()
 
 
 def seed_history(db, now) -> None:
@@ -271,6 +318,19 @@ def seed_user_targets(db) -> None:
     db.session.commit()
 
 
+def forwarding_cookie(cookie: dict) -> dict:
+    """The admin cookie plus a test-send token for FWD_IDS[0] (the token a GET would have issued)."""
+    sys.path.insert(0, str(ROOT))
+    from hookwise import create_app
+
+    app = create_app()
+    serializer = app.session_interface.get_signing_serializer(app)
+    data = serializer.loads(cookie["cookie"].removeprefix("session="))
+    data["forwarding_test_tokens"] = {FWD_IDS[0]: {"value": FWD_TEST_TOKEN, "generation": 1, "status_path": ""}}
+    data["forwarding_test_batches"] = {FWD_IDS[0]: [FWD_TEST_TOKEN]}
+    return {"cookie": "session=" + serializer.dumps(data), "csrf": cookie["csrf"]}
+
+
 def login_all() -> dict:
     proc = subprocess.Popen(["sh", str(HERE / "run-original.sh")], cwd=ROOT, env={**os.environ, "PORT": str(PORT)})
     base = f"http://127.0.0.1:{PORT}"
@@ -321,6 +381,7 @@ def backdate_sessions() -> None:
 def main() -> None:
     migrate_and_seed()
     cookies = login_all()
+    cookies["admin_fwd"] = forwarding_cookie(cookies["admin"])
     backdate_sessions()
     add_undo_identity(cookies)
     (HERE / "cookies.json").write_text(json.dumps(cookies, indent=1), encoding="utf-8")

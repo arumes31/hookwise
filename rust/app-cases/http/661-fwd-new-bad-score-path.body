@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+
+
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="htmx-config" content='{"historyCacheSize": 0}'>
+    <title>Forwarding connector anlegen · HookWise</title>
+    
+    
+    <link rel="icon" type="image/svg+xml" media="(prefers-color-scheme: dark)" href="/static/img/favicon-hook.svg?v=cd2063dbed3c">
+    <link rel="icon" type="image/svg+xml" media="(prefers-color-scheme: light)" href="/static/img/favicon-hook-light.svg?v=78f5399ed000">
+    <link rel="icon" type="image/png" sizes="32x32" href="/static/img/favicon-hook-cyan-32.png?v=84ae4b578eb1">
+    <link rel="apple-touch-icon" sizes="180x180" href="/static/img/apple-touch-hook-cyan.png?v=8f07ca23699a">
+    <link href="/static/css/bootstrap.min.css?v=7413e349e4d1" rel="stylesheet">
+    <link href="/static/css/prism.css?v=cdb95ffbda15" rel="stylesheet">
+    <link href="/static/css/style.css?v=83dc490d576b" rel="stylesheet">
+    <link href="/static/css/hookwise-console.css?v=5eb33b94e179" rel="stylesheet">
+    <meta name="hookwise-logo-url" content="/static/img/logo.png?v=6bac096cb166">
+    <meta name="hookwise-ticket-url-template" content="http://127.0.0.1:[..]/v4_6_release/services/system_io/Service/fv_sr100_request.rails?service_recid={ticket_id}">
+    <meta name="csrf-token" content="IjA4N2ExYzdmMWEwOWQ3MDMxYzZiZDk5ZTUxNTcyMjdjNTg2ZGZiNWIi.[..]">
+    <meta name="hw-account" content="[..]">
+    
+    <meta name="hw-perms" content="audit:read dashboard:read endpoint:archive endpoint:read endpoint:test endpoint:write history:delete history:read history:retry secret:reveal secret:rotate settings:read settings:write tenantmap:read tenantmap:write user:manage user:read">
+    
+    <script>
+        (function () {
+            try {
+                var t = localStorage.getItem('hw-theme');
+                if (t === 'light' || t === 'dark') {
+                    document.documentElement.setAttribute('data-theme', t);
+                    document.documentElement.setAttribute('data-bs-theme', t);
+                }
+            } catch (e) { /* private mode: keep the default */ }
+        })();
+    </script>
+    <script src="/static/js/http.js?v=93314fc86d7b"></script>
+    <script src="/static/js/bootstrap.bundle.min.js?v=6c57313fe83b" defer></script>
+    <script src="/static/js/socket.io.min.js?v=f78a1725b9f5" defer></script>
+    <script src="/static/js/prism.js?v=e7b88bddc6c7" defer></script>
+    <script src="/static/js/mini-charts.js?v=c39ab07a7b7d" defer></script>
+    <script src="/static/js/htmx.min.js?v=b3bdcf5c7418" defer></script>
+    <script src="/static/js/ux.js?v=215ce93b689f" defer></script>
+    <script src="/static/js/endpoints-dashboard.js?v=2c653f02f7f1" defer></script>
+    <script src="/static/js/activity.js?v=62abc2a15a90" defer></script>
+    <script src="/static/js/history-operations.js?v=e2829cad162a" defer></script>
+</head>
+
+<body class="" hx-boost="true"
+    hx-headers='{"X-CSRFToken": "IjA4N2ExYzdmMWEwOWQ3MDMxYzZiZDk5ZTUxNTcyMjdjNTg2ZGZiNWIi.[..]"}'>
+    
+    
+<svg xmlns="http://www.w3.org/2000/svg" class="hw-sprite" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-arrow-clockwise" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></symbol>
+    <symbol id="i-arrow-counterclockwise" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9c-2.52 0-4.93 1-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
+    <symbol id="i-arrow-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+    <symbol id="i-arrow-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></symbol>
+    <symbol id="i-arrows-angle-expand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" x2="14" y1="3" y2="10"/><line x1="3" x2="10" y1="21" y2="14"/></symbol>
+    <symbol id="i-bezier2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="19" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><path d="M5 17A12 12 0 0 1 17 5"/></symbol>
+    <symbol id="i-box-arrow-up-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+    <symbol id="i-check-circle-fill" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-clipboard" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></symbol>
+    <symbol id="i-clock-history" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+    <symbol id="i-dash-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/></symbol>
+    <symbol id="i-archive" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></symbol>
+    <symbol id="i-desktop" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></symbol>
+    <symbol id="i-exclamation-triangle-fill" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-eye-slash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.7 5.08A10.7 10.7 0 0 1 12 5c6.5 0 10 7 10 7a13.2 13.2 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.5 13.5 0 0 0 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.39-1.61"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><path d="m2 2 20 20"/></symbol>
+    <symbol id="i-gear-fill" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-grid-fill" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></symbol>
+    <symbol id="i-hdd-network" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="16" y="16" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="9" y="2" width="6" height="6" rx="1"/><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"/><path d="M12 12V8"/></symbol>
+    <symbol id="i-info-circle-fill" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15.5 7.5 3 3L22 7l-3-3"/><path d="m21 2-9.6 9.6"/><circle cx="7.5" cy="15.5" r="5.5"/></symbol>
+    <symbol id="i-list-task" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></symbol>
+    <symbol id="i-pause-circle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="10" x2="10" y1="15" y2="9"/><line x1="14" x2="14" y1="15" y2="9"/></symbol>
+    <symbol id="i-pencil-square" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></symbol>
+    <symbol id="i-pin-fill" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></symbol>
+    <symbol id="i-play-circle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/></symbol>
+    <symbol id="i-play-fill" viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="6 3 20 12 6 21 6 3"/></symbol>
+    <symbol id="i-plus-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+    <symbol id="i-shield-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></symbol>
+    <symbol id="i-theme" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.9 4.9 1.4 1.4"/><path d="m17.7 17.7 1.4 1.4"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.3 17.7-1.4 1.4"/><path d="m19.1 4.9-1.4 1.4"/></symbol>
+    <symbol id="i-tools" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></symbol>
+    <symbol id="i-trash-fill" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></symbol>
+    <symbol id="i-trash3-fill" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></symbol>
+    <symbol id="i-x-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+  </defs>
+</svg>
+    <div id="loading-bar" style="width: 0%;"></div>
+    
+    <nav class="navbar navbar-expand-lg navbar-dark sticky-top" aria-label="Primary navigation">
+        <div class="container">
+            <a class="navbar-brand d-flex align-items-center" href="/"
+                aria-label="HookWise dashboard">
+                <div class="hw-logo-container" id="persistent-logo" hx-preserve="true">
+                    
+                    <span class="hw-brand-slot hw-brand-slot--mark">
+
+<svg class="hw-brand" viewBox="0 0 52 56"
+     style="height:30px;width:28px"
+     role="img" aria-label="HookWise" focusable="false">
+  <title>HookWise</title>
+  
+  <g transform="translate(26 28) scale(1.12)"
+     class="hw-brand-mark"
+     stroke-width="4.4">
+    <g class="hw-knoten-akzent" transform="rotate(0)"><g transform="translate(-5.5 -18.5) scale(1.12)"><circle cx="0" cy="0" r="3.4" fill="currentColor" stroke="none"/><path d="M0 0v7c0 4 2.5 6 6 6s6-2.5 6-6v-2.5" fill="none" stroke="currentColor" stroke-linecap="round"/><path d="M12 0l4 7h-8z" fill="currentColor" stroke="none"/></g></g><g transform="rotate(120)"><g transform="translate(-5.5 -18.5) scale(1.12)"><circle cx="0" cy="0" r="3.4" fill="currentColor" stroke="none"/><path d="M0 0v7c0 4 2.5 6 6 6s6-2.5 6-6v-2.5" fill="none" stroke="currentColor" stroke-linecap="round"/><path d="M12 0l4 7h-8z" fill="currentColor" stroke="none"/></g></g><g transform="rotate(240)"><g transform="translate(-5.5 -18.5) scale(1.12)"><circle cx="0" cy="0" r="3.4" fill="currentColor" stroke="none"/><path d="M0 0v7c0 4 2.5 6 6 6s6-2.5 6-6v-2.5" fill="none" stroke="currentColor" stroke-linecap="round"/><path d="M12 0l4 7h-8z" fill="currentColor" stroke="none"/></g></g>
+  </g>
+  
+</svg></span>
+                    <span class="hw-brand-slot hw-brand-slot--full">
+
+<svg class="hw-brand" viewBox="0 0 336 56"
+     style="height:30px;width:180px"
+     role="img" aria-label="HookWise" focusable="false">
+  <title>HookWise</title>
+  
+  <g transform="translate(26 28) scale(1.12)"
+     class="hw-brand-mark"
+     stroke-width="4.4">
+    <g class="hw-knoten-akzent" transform="rotate(0)"><g transform="translate(-5.5 -18.5) scale(1.12)"><circle cx="0" cy="0" r="3.4" fill="currentColor" stroke="none"/><path d="M0 0v7c0 4 2.5 6 6 6s6-2.5 6-6v-2.5" fill="none" stroke="currentColor" stroke-linecap="round"/><path d="M12 0l4 7h-8z" fill="currentColor" stroke="none"/></g></g><g transform="rotate(120)"><g transform="translate(-5.5 -18.5) scale(1.12)"><circle cx="0" cy="0" r="3.4" fill="currentColor" stroke="none"/><path d="M0 0v7c0 4 2.5 6 6 6s6-2.5 6-6v-2.5" fill="none" stroke="currentColor" stroke-linecap="round"/><path d="M12 0l4 7h-8z" fill="currentColor" stroke="none"/></g></g><g transform="rotate(240)"><g transform="translate(-5.5 -18.5) scale(1.12)"><circle cx="0" cy="0" r="3.4" fill="currentColor" stroke="none"/><path d="M0 0v7c0 4 2.5 6 6 6s6-2.5 6-6v-2.5" fill="none" stroke="currentColor" stroke-linecap="round"/><path d="M12 0l4 7h-8z" fill="currentColor" stroke="none"/></g></g>
+  </g>
+  
+  
+  <g transform="translate(70,-2) scale(0.95)" class="hw-brand-word"
+     fill="none" stroke-width="6"
+     stroke-linecap="round" stroke-linejoin="round">
+    <g class="hw-brand-word-primary" stroke="currentColor">
+      <path d="M3 8 V48 M3 28 H27 M27 8 V48" />
+      <circle cx="52" cy="35" r="13" />
+      <circle cx="84" cy="35" r="13" />
+      <path d="M110 8 V48 M110 33 L127 20 M110 33 L129 48" />
+    </g>
+    <g class="hw-brand-word-signal" stroke="currentColor">
+      <path d="M143 8 L150 48 L159 27 L168 48 L175 8" />
+      <path d="M190 22 V48" />
+      <circle cx="190" cy="12" r="3.1" fill="currentColor" stroke="none" />
+      <path d="M219 27 C219 21 204 21 204 28 C204 34 219 35 219 42 C219 49 204 49 204 43" />
+      <path d="M233 36 H258 C258 27 252 22 245 22 C238 22 233 28 233 35
+               C233 43 239 48 246 48 C251 48 254 46 256 43" />
+    </g>
+  </g>
+  
+</svg></span>
+                </div>
+            </a>
+            <span class="navbar-page-title">Forwarding connector anlegen</span>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavbar"
+                aria-controls="mainNavbar" aria-expanded="false" aria-label="Toggle navigation">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="mainNavbar">
+            <div class="navbar-nav ms-auto align-items-lg-center">
+                
+                <div class="nav-item dropdown notification-center">
+                    <button class="nav-link notification-toggle" type="button" id="notificationMenu"
+                        data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false"
+                        aria-label="Open notifications">
+                        
+<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+    <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>
+    
+</svg>
+                        <span class="d-lg-none">Notifications</span>
+                        <span id="notification-count"
+                            class="notification-count badge rounded-pill bg-danger"
+                            aria-live="polite">1</span>
+                    </button>
+                    <div class="dropdown-menu dropdown-menu-end notification-menu" aria-labelledby="notificationMenu">
+                        <div class="notification-header">
+                            <div>
+                                <div class="fw-bold text-light">Notifications</div>
+                                <div class="small text-secondary">Endpoint health and webhook failures</div>
+                            </div>
+                            <button type="button" class="btn btn-sm btn-link text-info" id="mark-notifications-read">
+                                Mark all read
+                            </button>
+                        </div>
+                        <div class="notification-list">
+                            
+                            <a class="dropdown-item notification-item" href="/endpoint/edit/cfg-charlie-000000000000000000000000000000000000000000000000003"
+                                data-notification-id="endpoint-health:cfg-charlie-000000000000000000000000000000000000000000000000003:WARNING:Token expires soon">
+                                <span class="notification-indicator bg-warning"></span>
+                                <span class="notification-copy">
+                                    <span class="notification-title">Charlie heartbeat needs attention</span>
+                                    <span class="notification-message">Token expires soon</span>
+                                    <span class="notification-time">Endpoint health</span>
+                                </span>
+                            </a>
+                            
+                        </div>
+                    </div>
+                </div>
+                <span class="nav-link small lightgrey me-2">Hi, admin</span>
+                <a class="nav-link"
+                    href="/">
+                    
+<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+    <rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/>
+    
+</svg><span>Dashboard</span>
+                </a>
+                <a class="nav-link"
+                    href="/webhooks">
+                    
+<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+    <path d="M18 16.98h-5.99c-1.1 0-1.95.94-2.48 1.9A4 4 0 0 1 2 17c.01-.7.2-1.4.57-2"/><path d="m6 17 3.13-5.78c.53-.97.1-2.18-.5-3.1a4 4 0 1 1 6.89-4.06"/><path d="m12 6 3.13 5.73C15.66 12.7 16.9 13 18 13a4 4 0 0 1 0 8"/>
+    
+</svg><span>Webhooks</span>
+                </a>
+                <a class="nav-link"
+                    href="/tenantmap">
+                    
+<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+    <rect x="16" y="16" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="9" y="2" width="6" height="6" rx="1"/><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"/><path d="M12 12V8"/>
+    
+</svg><span>TenantMap</span>
+                </a>
+                
+                <a class="nav-link active"
+                    href="/customer-webhooks" aria-current="page">
+                    
+<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+    <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>
+    
+</svg><span>Forwarding</span>
+                </a>
+                
+                <a class="nav-link"
+                    href="/history">
+                    
+<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+    <path d="M15 12h-5"/><path d="M15 8h-5"/><path d="M19 17V5a2 2 0 0 0-2-2H4"/><path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"/>
+    
+</svg><span>History</span>
+                </a>
+                
+                <a class="nav-link"
+                    href="/audit">
+                    
+<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+    <path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/>
+    
+</svg><span>Audit</span>
+                </a>
+                
+                
+                <a class="nav-link"
+                    href="/settings/identity">
+                    
+<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+    
+</svg><span>Identity</span>
+                </a>
+                
+                <a class="nav-link nav-account"
+                    href="/settings/account">
+                    
+<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+    <circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>
+    
+</svg><span>Account</span>
+                </a>
+                
+                <a class="nav-link nav-system-settings"
+                    href="/settings">
+                    
+<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+    <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>
+    
+</svg><span>System</span>
+                </a>
+                
+                <form action="/logout" method="POST" hx-boost="false" style="display: contents">
+                    <input type="hidden" name="csrf_token" value="IjA4N2ExYzdmMWEwOWQ3MDMxYzZiZDk5ZTUxNTcyMjdjNTg2ZGZiNWIi.[..]">
+                    <button type="submit" class="nav-link nav-logout">
+                        
+<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/>
+    
+</svg><span>Logout</span>
+                    </button>
+                </form>
+                
+                <a class="nav-link" href="#" data-bs-toggle="offcanvas" data-bs-target="#docsSidebar">
+                    
+<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+    <path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>
+    
+</svg><span>Docs</span>
+                </a>
+                
+                <a class="nav-link nav-link-action"
+                    href="/endpoint/new">
+                    
+<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+    <path d="M5 12h14"/><path d="M12 5v14"/>
+    
+</svg><span>New Endpoint</span>
+                </a>
+                
+            </div>
+            </div>
+        </div>
+    </nav>
+
+    
+    <div class="hw-topbar">
+        <span class="hw-topbar-context">
+            <span class="hw-topbar-channel">Master Control</span>
+            <span class="hw-topbar-title">Forwarding connector anlegen</span>
+        </span>
+        <span class="hw-topbar-user">
+            
+            
+            
+            <span class="health-indicators hw-health" tabindex="0"
+                  aria-label="Systemstatus: Redis, Datenbank, Celery, Stale-Pruefung">
+                <span id="hw-health-summary" class="heartbeat-dot heartbeat-warning" aria-hidden="true"></span>
+                <span class="hw-health-label">System health</span>
+                <span class="hw-health-flyout" role="status">
+                    <span class="hw-health-item"><span id="health-redis" class="heartbeat-dot heartbeat-warning"></span> Redis</span>
+                    <span class="hw-health-item"><span id="health-database" class="heartbeat-dot heartbeat-warning"></span> DB</span>
+                    <span class="hw-health-item"><span id="health-celery" class="heartbeat-dot heartbeat-warning"></span> Celery</span>
+                    <span class="hw-health-item"><span id="health-stale_monitor" class="heartbeat-dot heartbeat-warning"></span> Stale check</span>
+                </span>
+            </span>
+            <button type="button" class="hw-theme-toggle hw-theme-toggle--icon" id="hw-theme-toggle"
+                    aria-pressed="false" aria-label="Zwischen hellem und dunklem Theme wechseln"
+                    title="Helles / dunkles Theme">
+                <svg class="hw-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#i-theme"></use></svg>
+            </button>
+            <span>admin</span>
+            <span class="hw-topbar-avatar" aria-hidden="true">AD</span>
+            
+        </span>
+    </div>
+    
+
+    <!-- Documentation Sidebar -->
+    <div class="offcanvas offcanvas-end bg-dark text-white border-start border-secondary border-opacity-25"
+        tabindex="-1" id="docsSidebar" style="width: 400px;">
+        <div class="offcanvas-header border-bottom border-secondary border-opacity-10">
+            <h5 class="offcanvas-title fw-bold text-primary">Documentation</h5>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas"
+                aria-label="Close documentation"></button>
+        </div>
+        <div class="offcanvas-body">
+            <h6 class="fw-bold text-info mb-3">Getting Started</h6>
+            <p class="small text-secondary">To start routing alerts, create an endpoint and use the generated URL in
+                your monitoring tool (e.g. Uptime Kuma).</p>
+
+            <h6 class="fw-bold text-info mt-4 mb-3">Authentication</h6>
+            <p class="small text-secondary">Every request must include the
+                <code>Authorization: Bearer &lt;token&gt;</code> header.
+            </p>
+
+            <h6 class="fw-bold text-info mt-4 mb-3">Smart Parsing</h6>
+            <p class="small text-secondary">Include <code>#CW&lt;CompanyIdentifier&gt;</code> in your alert title to
+                automatically route to a specific client.</p>
+
+            <h6 class="fw-bold text-info mt-4 mb-3">JSONPath Mappings</h6>
+            <p class="small text-secondary">Use dot notation (e.g. <code>$.monitor.status</code>) to map payload fields
+                to ticket fields.</p>
+
+            <h6 class="fw-bold text-info mt-4 mb-3">Roles &amp; Visibility</h6>
+            <p class="small text-secondary">What you can see and do depends on your role &mdash; actions your role
+                lacks are hidden or locked. Administrators manage roles on the Identity page.</p>
+
+            <hr class="my-4 border-secondary border-opacity-10">
+            <div class="alert alert-info bg-opacity-10 border-info border-opacity-25 py-2">
+                <p class="mb-0 small text-info">Need more help? Check the <a href="https://github.com/arumes31/hookwise"
+                        target="_blank" class="fw-bold">GitHub Repository</a>.</p>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast-container"></div>
+
+    <!-- Modern Confirmation Modal -->
+    <div class="modal fade" id="hw-confirm-modal" tabindex="-1" role="dialog"
+        aria-labelledby="hw-confirm-title" aria-describedby="hw-confirm-message" aria-hidden="true" style="z-index: 9999;">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content glass-card shadow-lg border-0 w-100 p-1" style="max-width: 400px; margin: auto;">
+                <div class="p-4 text-center">
+                    <div class="hw-logo-container mb-3 opacity-50" style="transform: scale(0.6);">
+                        
+
+<svg class="hw-brand" viewBox="0 0 336 56"
+     style="height:22px;width:132px"
+     role="img" aria-label="HookWise" focusable="false">
+  <title>HookWise</title>
+  
+  <g transform="translate(26 28) scale(1.12)"
+     class="hw-brand-mark"
+     stroke-width="4.4">
+    <g class="hw-knoten-akzent" transform="rotate(0)"><g transform="translate(-5.5 -18.5) scale(1.12)"><circle cx="0" cy="0" r="3.4" fill="currentColor" stroke="none"/><path d="M0 0v7c0 4 2.5 6 6 6s6-2.5 6-6v-2.5" fill="none" stroke="currentColor" stroke-linecap="round"/><path d="M12 0l4 7h-8z" fill="currentColor" stroke="none"/></g></g><g transform="rotate(120)"><g transform="translate(-5.5 -18.5) scale(1.12)"><circle cx="0" cy="0" r="3.4" fill="currentColor" stroke="none"/><path d="M0 0v7c0 4 2.5 6 6 6s6-2.5 6-6v-2.5" fill="none" stroke="currentColor" stroke-linecap="round"/><path d="M12 0l4 7h-8z" fill="currentColor" stroke="none"/></g></g><g transform="rotate(240)"><g transform="translate(-5.5 -18.5) scale(1.12)"><circle cx="0" cy="0" r="3.4" fill="currentColor" stroke="none"/><path d="M0 0v7c0 4 2.5 6 6 6s6-2.5 6-6v-2.5" fill="none" stroke="currentColor" stroke-linecap="round"/><path d="M12 0l4 7h-8z" fill="currentColor" stroke="none"/></g></g>
+  </g>
+  
+  
+  <g transform="translate(70,-2) scale(0.95)" class="hw-brand-word"
+     fill="none" stroke-width="6"
+     stroke-linecap="round" stroke-linejoin="round">
+    <g class="hw-brand-word-primary" stroke="currentColor">
+      <path d="M3 8 V48 M3 28 H27 M27 8 V48" />
+      <circle cx="52" cy="35" r="13" />
+      <circle cx="84" cy="35" r="13" />
+      <path d="M110 8 V48 M110 33 L127 20 M110 33 L129 48" />
+    </g>
+    <g class="hw-brand-word-signal" stroke="currentColor">
+      <path d="M143 8 L150 48 L159 27 L168 48 L175 8" />
+      <path d="M190 22 V48" />
+      <circle cx="190" cy="12" r="3.1" fill="currentColor" stroke="none" />
+      <path d="M219 27 C219 21 204 21 204 28 C204 34 219 35 219 42 C219 49 204 49 204 43" />
+      <path d="M233 36 H258 C258 27 252 22 245 22 C238 22 233 28 233 35
+               C233 43 239 48 246 48 C251 48 254 46 256 43" />
+    </g>
+  </g>
+  
+</svg>
+                    </div>
+                    <h5 id="hw-confirm-title" class="fw-bold text-light mb-3 h5">Confirm Action</h5>
+                    <p id="hw-confirm-message" class="text-secondary small mb-4">Are you sure you want to proceed?</p>
+                    <div class="d-flex gap-2">
+                        <button type="button" class="btn btn-dark border-secondary text-secondary fw-bold flex-grow-1"
+                            data-bs-dismiss="modal" id="hw-confirm-cancel">Cancel</button>
+                        <button type="button" class="btn btn-primary fw-bold flex-grow-1"
+                            id="hw-confirm-ok">Confirm</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <main class="container pb-5 app-content" id="main-content">
+        
+        
+        
+
+        
+
+
+
+
+
+
+<div class="mb-4"><h1 class="fw-bold">Forwarding connector anlegen</h1>
+<p class="text-secondary">Der Kunde übernimmt die weitere Alarmierung nach Empfang des Webhooks.</p></div>
+<div class="alert alert-danger" role="alert">Der Score-Pfad muss mit einem Feldnamen enden.</div>
+<form method="post" class="glass-card p-4" hx-boost="false">
+  <input type="hidden" name="csrf_token" value="IjA4N2ExYzdmMWEwOWQ3MDMxYzZiZDk5ZTUxNTcyMjdjNTg2ZGZiNWIi.[..]">
+  <input type="hidden" name="severity_filter_present" value="1">
+  <input type="hidden" name="status_filter_present" value="1">
+  <div class="row g-4">
+    <div class="col-md-6"><label for="name" class="form-label">Name</label>
+      <input id="name" name="name" class="form-control" maxlength="100" required value="Contoso alarm"></div>
+    <div class="col-md-6"><label for="company_id" class="form-label">Kunde / CW Company ID</label>
+      <input id="company_id" name="company_id" class="form-control" list="companies" maxlength="50" required
+         value="ACME" aria-describedby="company-help">
+      <datalist id="companies"><option value="ACME">Multi alias</option><option value="CONTOSO2">CONTOSO2</option><option value="NORTHWIND">Restored by undo</option><option value="OP">OP</option><option value="RESTORED">From backup</option><option value="SINGLE">SINGLE</option></datalist>
+      <div id="company-help" class="form-text">Muss der Kundenzuordnung des Endpoints bzw. der TenantMap entsprechen.</div></div>
+    <div class="col-md-6"><label for="config_id" class="form-label">Quell-Endpoint</label>
+      <select id="config_id" name="config_id" class="form-select" required >
+        <option value="">Bitte auswählen</option>
+        <option value="[..]" >42</option>
+        <option value="cfg-alpha-0000000000000000000000000000000000000000000000000001" selected>Alpha uptime</option>
+        <option value="cfg-bravo-0000000000000000000000000000000000000000000000000002" >Bravo backups</option>
+        <option value="cfg-charlie-000000000000000000000000000000000000000000000000003" >Charlie heartbeat</option>
+        <option value="cfg-hist-charlie-00000000000000000000000000000000000000000000003" >Charlie paused</option>
+        <option value="[..]" >Charlie quick (Copy)</option>
+        <option value="cfg-delta-draft-0000000000000000000000000000000000000000000004" >Delta draft</option>
+        <option value="[..]" >Foxtrot new</option>
+        <option value="[..]" >Golf draft</option>
+        <option value="[..]" >Hotel imported</option>
+        <option value="cfg-legacy-0001" >Legacy endpoint</option>
+        <option value="cfg-restored-0001" >Restored endpoint</option>
+      </select>
+      <div class="form-text">Wähle z. B. den Endpoint, der Defender-Alerts empfängt.</div></div>
+    <div class="col-md-6"><div class="form-label" id="targets-label">Ziel-URLs (HTTPS)</div>
+      <div id="forwarding-targets" role="group" aria-labelledby="targets-label" aria-describedby="targets-help">
+        
+        <div class="mb-2" data-target-row>
+          <div class="input-group">
+          <input name="target_slot" type="hidden" value="new">
+          
+          <input name="target_url" type="url" class="form-control" maxlength="2048" autocomplete="off"
+            aria-label="Ziel-URL 1" required
+            placeholder="https://alarm.kunde.at/webhook">
+          
+          <button type="button" class="btn btn-outline-secondary" data-remove-target aria-label="Ziel-URL entfernen">−</button>
+          </div>
+          <div class="small text-danger mt-1" data-target-error role="status" aria-live="polite" hidden></div>
+        </div>
+      </div>
+      <button type="button" id="add-forwarding-target" class="btn btn-sm btn-outline-primary" aria-label="Ziel-URL hinzufügen">+ Ziel-URL</button>
+      <div id="targets-help" class="form-text">Bis zu 10 öffentliche HTTPS-Ziele auf Port 443. Alle Ziele werden parallel beschickt und verschlüsselt gespeichert. Zugangsdaten gelten für alle Ziele.
+        </div></div>
+    <div class="col-md-6"><label for="payload_format" class="form-label">Payload-Format</label>
+      <select id="payload_format" name="payload_format" class="form-select" aria-describedby="payload-format-help">
+        <option value="hookwise" selected>Hookwise (generisches JSON)</option>
+        <option value="pagerduty" >PagerDuty Events API v2</option>
+      </select>
+      <div id="payload-format-help" class="form-text">Für PagerDuty muss das Events-API-Format mit Integration Key im JSON-Body verwendet werden.
+        Die generische Hookwise-Payload mit Bearer-Token ist dafür nicht geeignet.
+        Änderungen am Format oder Integration Key brechen ausstehende Zustellungen ab.</div>
+      <div class="form-text" id="pagerduty-target-help" hidden>
+        Ziel: <code>https://events.eu.pagerduty.com/v2/enqueue</code> (EU) oder <code>https://events.pagerduty.com/v2/enqueue</code> (US).
+        Die Alarmdetails werden als PagerDuty-Trigger mit Schweregrad und stabiler Deduplizierungs-ID übertragen.</div>
+    </div>
+    <div class="col-md-6" id="pagerduty-key-field" hidden>
+      <label for="pagerduty_routing_key" class="form-label">PagerDuty Integration Key (Routing Key)</label>
+      <input id="pagerduty_routing_key" name="pagerduty_routing_key" type="password" class="form-control" minlength="32" maxlength="32" pattern="[A-Za-z0-9]{32}" autocomplete="new-password"
+        data-has-key="false"
+        disabled
+        placeholder="Integration Key aus der PagerDuty-Service-Integration">
+      
+      <div class="form-text">Verschlüsselt gespeichert. Der Key wird im Feld <code>routing_key</code> des Events-API-Requests gesendet.
+        Bei einem neuen Ziel muss er erneut eingegeben werden. Zum Entfernen bei weiter aktiver PagerDuty-Anbindung einen neuen Key eingeben.</div>
+    </div>
+    <div class="col-12"><div class="form-check form-switch">
+      <input id="severity_enabled" type="checkbox" class="form-check-input" checked aria-controls="severity-path-field severity-minimum-field" aria-describedby="severity-filter-help">
+      <label for="severity_enabled" class="form-check-label">Nach Schweregrad filtern (Severity)</label></div>
+      <div id="severity-filter-help" class="form-text">Für Bereitschaft nur <strong>High</strong> wählen; Medium optional separat.
+        Informational (z. B. die EICAR-Testmeldung) wird bei High nicht gesendet.
+        Ohne Schweregradfilter sind alle Schweregrade zugelassen.</div></div>
+    <div class="col-md-6" id="severity-path-field" ><label for="severity_path" class="form-label">Severity-Feld im Alarm (JSONPath)</label>
+      <input id="severity_path" name="severity_path" class="form-control font-monospace" maxlength="200" required
+        value="$.Results[*].Severity" aria-describedby="severity-path-help">
+      <div id="severity-path-help" class="form-text">CIPP Defender: <code>$.Results[*].Severity</code>. Für andere Payloads z. B. <code>$.severity</code>.
+        Fehlende oder unbekannte Schweregrade lösen bei aktivem Filter nichts aus.</div></div>
+    <div class="col-md-6" id="severity-minimum-field" ><label for="minimum_severity" class="form-label">Mindestschweregrad (einschließlich)</label>
+      <select id="minimum_severity" name="minimum_severity" class="form-select" required aria-describedby="severity-minimum-help">
+        
+        <option value="informational" >Informational</option>
+        <option value="low" >Low</option>
+        <option value="medium" >Medium</option>
+        <option value="high" selected>High</option>
+        <option value="critical" >Critical – nur für andere Quellen; Defender hat maximal High</option>
+      </select>
+      <div id="severity-minimum-help" class="form-text">Reihenfolge: Informational &lt; Low &lt; Medium &lt; High &lt; Critical.
+        Defender verwendet maximal High; Critical ist für andere Quellen vorgesehen.</div></div>
+    <div class="col-12"><div class="form-check form-switch">
+      <input id="status_enabled" type="checkbox" class="form-check-input"  aria-controls="status-path-field" aria-describedby="status-filter-help">
+      <label for="status_enabled" class="form-check-label">Nur offene Vorfälle (noch nicht erledigt)</label></div>
+      <div id="status-filter-help" class="form-text">Lässt nur <strong>Active</strong>, <strong>InProgress</strong> und <strong>AwaitingAction</strong> zu.
+        Resolved und Redirected werden blockiert. Fehlender oder unbekannter Status löst bei aktivem Filter nichts aus.
+        Für Bereitschaft zusammen mit Mindestschweregrad <strong>High</strong> verwenden.</div></div>
+    <div class="col-md-6" id="status-path-field" hidden><label for="status_path" class="form-label">Status-Feld im Vorfall (JSONPath)</label>
+      <input id="status_path" name="status_path" class="form-control font-monospace" maxlength="200" disabled
+        value="" aria-describedby="status-path-help">
+      <div id="status-path-help" class="form-text">Erwartet z. B. <code>$.Results[*].Status</code>. Die aktuelle Standard-CIPP-Meldung enthält dieses Feld nicht;
+        CIPP muss den Incident-Status explizit mitsenden (z. B. <code>Status = $Incident.status</code> in der Ergebnisprojektion).
+        Ohne diese Quellanpassung blockiert der Filter die Meldungen. Über „Letzte Meldung laden“ und „Prüfen (ohne Versand)“ kontrollieren.</div></div>
+    <div class="col-12"><div class="form-check form-switch">
+      <input id="score_enabled" type="checkbox" class="form-check-input" checked aria-controls="score-path-field score-minimum-field">
+      <label for="score_enabled" class="form-check-label">Score-Filter verwenden (optional)</label></div>
+      <div class="form-text">Optional zusätzlich nach einem numerischen Score filtern. Defender-Meldungen mit Severity benötigen keinen Score-Filter.</div></div>
+    <div class="col-md-6" id="score-path-field" ><label for="score_path" class="form-label">Score-Feld im Alarm (JSONPath)</label>
+      <input id="score_path" name="score_path" class="form-control font-monospace" maxlength="200" required
+        value="$.Results[*]" aria-describedby="score-help">
+      <div id="score-help" class="form-text">Beispiele: <code>$.score</code>, <code>$.riskScore</code>, <code>$.Results[*].Score</code>.
+        Fehlende oder nicht numerische Scores lösen nichts aus.</div></div>
+    <div class="col-md-6" id="score-minimum-field" ><label for="minimum_score" class="form-label">Mindestscore (einschließlich)</label>
+      <input id="minimum_score" name="minimum_score" type="number" class="form-control" min="0" step="any" required
+        value="5"></div>
+    
+    <div class="col-md-6" data-hookwise-auth ><label for="bearer_token" class="form-label">Bearer-Token des Kunden (optional)</label>
+      <input id="bearer_token" name="bearer_token" type="password" class="form-control" maxlength="2048" autocomplete="new-password"
+        
+        placeholder="">
+      
+      <div class="form-text">Zur Anmeldung am Kundensystem. Den Token stellt der Kunde bereit.</div>
+    </div>
+    <div class="col-md-6" data-hookwise-auth ><label for="signing_secret" class="form-label">HMAC-Signaturschlüssel (optional)</label>
+      <input id="signing_secret" name="signing_secret" type="password" class="form-control" maxlength="2048" autocomplete="new-password"
+        
+        placeholder="">
+      
+      <div class="form-text">Zur Prüfung von Absender und unverändertem Inhalt. Der Empfänger muss die HMAC-Signatur prüfen können.</div>
+    </div>
+    <div class="col-12"><label for="comment" class="form-label">Kommentar / interne Notizen (optional)</label>
+      <textarea id="comment" name="comment" class="form-control" rows="3" maxlength="2000" aria-describedby="comment-help"
+        placeholder="Z. B. Ansprechpartner, zuständige Alarmierungskette oder Hinweise zur Übergabe">Neu</textarea>
+      <div id="comment-help" class="form-text">Bis zu 2000 Zeichen. Nur intern sichtbar; wird nicht mit dem Webhook übertragen. Hier keine Zugangsdaten hinterlegen.</div>
+    </div>
+    <div class="col-12"><div class="form-check">
+      <input id="is_enabled" name="is_enabled" type="checkbox" class="form-check-input"
+        checked>
+      <label for="is_enabled" class="form-check-label">Webhook aktiv</label></div></div>
+  </div>
+  <p class="text-secondary small mt-4">Die Übertragung ist über HTTPS/TLS verschlüsselt; das Serverzertifikat wird geprüft.
+    HMAC ergänzt eine Signatur zur Echtheitsprüfung. Eine zusätzliche Verschlüsselung des JSON-Inhalts ist nicht eingerichtet.</p>
+  <p class="text-secondary small mt-4">Mit Filtern wird jedes passende Alarmobjekt gesendet. Alle aktivierten Bedingungen müssen im selben Alarmobjekt erfüllt sein
+    (z. B. <code>$.Results[*].Severity</code>, <code>$.Results[*].Status</code> und optional <code>$.Results[*].Score</code>). Ohne Filter wird der vollständige bereinigte Alarm weitergeleitet.
+    Identische Alarmdaten werden je Ziel einmal vorgemerkt. Bei temporären Fehlern folgen je Ziel bis zu fünf Zustellversuche.
+    Der Empfänger sollte die Zustell-ID zur Deduplizierung verwenden.</p>
+  <div class="d-flex gap-2 mt-4"><button class="btn btn-primary" type="submit">Speichern</button>
+    
+    <a class="btn btn-outline-secondary" href="/customer-webhooks">Abbrechen</a></div>
+</form>
+
+    </main>
+
+    <!-- Feedback Removed -->
+
+    <button id="back-to-top" class="btn btn-primary position-fixed bottom-0 end-0 m-4 rounded-circle shadow-lg d-none"
+        style="z-index: 1050; width: 45px; height: 45px;" onclick="window.scrollTo({top: 0, behavior: 'smooth'})">
+        <svg class="hw-icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="#i-arrow-up"></use></svg>
+    </button>
+
+    
+    <footer class="footer mt-auto py-3 bg-dark bg-opacity-50 border-top border-secondary border-opacity-10">
+        <div class="container d-flex justify-content-between align-items-center">
+            <span class="text-secondary small">&copy; 2026 HookWise</span>
+                    </div>
+    </footer>
+    
+
+    <script>
+    // Sammelpunkt = schlechtester Einzelzustand. ux.js pflegt die Klassen der
+    // drei Dienste; der Observer spiegelt jede Aenderung sofort.
+    (function () {
+        const summary = document.getElementById('hw-health-summary');
+        if (!summary) return;
+        const dots = ['health-redis', 'health-database', 'health-celery', 'health-stale_monitor']
+            .map(id => document.getElementById(id)).filter(Boolean);
+        const rang = ['heartbeat-error', 'heartbeat-down', 'heartbeat-warning', 'heartbeat-up'];
+        const angleichen = () => {
+            const klassen = dots.map(d => rang.find(k => d.classList.contains(k)) || 'heartbeat-warning');
+            const schlechtester = rang.find(k => klassen.includes(k)) || 'heartbeat-warning';
+            summary.className = 'heartbeat-dot ' + schlechtester;
+        };
+        const beobachter = new MutationObserver(angleichen);
+        dots.forEach(d => beobachter.observe(d, { attributes: true, attributeFilter: ['class'] }));
+        angleichen();
+    })();
+</script>
+    
+<script src="/static/js/customer-webhook-form.js?v=09449ba598ce"></script>
+
+    <script>
+        // Theme toggle. Sets data-theme for the console layer and data-bs-theme
+        // so Bootstrap 5.3's own dark-mode assets (select chevron, .btn-close,
+        // navbar toggler) flip with it rather than staying in the wrong theme.
+        (function () {
+            var btn = document.getElementById('hw-theme-toggle');
+            if (!btn) return;
+            var root = document.documentElement;
+            function current() {
+                return root.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+            }
+            function apply(mode) {
+                root.setAttribute('data-theme', mode);
+                root.setAttribute('data-bs-theme', mode);
+                btn.setAttribute('aria-pressed', String(mode === 'light'));
+                try { localStorage.setItem('hw-theme', mode); } catch (e) { /* private mode */ }
+            }
+            btn.setAttribute('aria-pressed', String(current() === 'light'));
+            btn.addEventListener('click', function () {
+                apply(current() === 'light' ? 'dark' : 'light');
+            });
+        })();
+    </script>
+</body>
+
+</html>
