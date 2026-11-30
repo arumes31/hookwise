@@ -56,20 +56,22 @@ fn decode(text: &str) -> String {
 
 pub fn router() -> Router<Original> {
     Router::new()
-        .route("/api/cw/boards", any(route_0))
-        .route("/api/cw/companies", any(route_1))
-        .route("/api/cw/items/{board_id}", any(route_2))
-        .route("/api/cw/priorities", any(route_3))
-        .route("/api/cw/statuses/{board_id}", any(route_4))
-        .route("/api/cw/subtypes/{board_id}", any(route_5))
-        .route("/api/cw/types/{board_id}", any(route_6))
-        .route("/api/debug/process", any(route_7))
-        .route("/endpoint/dry-run-llm/status/{task_id}", any(route_8))
-        .route("/endpoint/dry-run-llm/{config_id}", any(route_9))
-        .route("/endpoint/dry-run/{config_id}", any(route_10))
-        .route("/endpoint/test/{config_id}", any(route_11))
-        .route("/socket.io/", any(route_12))
-        .route("/socket.io/{*rest}", any(route_13))
+        .route("/health", any(route_0))
+        .route("/login", any(route_1))
+        .route("/logout", any(route_2))
+        .route("/readyz", any(route_3))
+        .route("/settings/2fa/disable", any(route_4))
+        .route("/settings/2fa/setup", any(route_5))
+        .route("/settings/account", any(route_6))
+        .route("/settings/account/password", any(route_7))
+        .route("/settings/account/sessions/revoke-others", any(route_8))
+        .route(
+            "/settings/account/sessions/{session_id}/revoke",
+            any(route_9),
+        )
+        .route("/socket.io/", any(route_10))
+        .route("/socket.io/{*rest}", any(route_11))
+        .route("/w/{config_id}", any(route_12))
         .fallback(original::proxy)
 }
 
@@ -77,76 +79,56 @@ async fn route_0(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
-    hookwise_core::handle("/api/cw/boards", HashMap::new(), req).await
+    hookwise_core::handle("/health", HashMap::new(), req).await
 }
 
 async fn route_1(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
-    hookwise_core::handle("/api/cw/companies", HashMap::new(), req).await
+    hookwise_core::handle("/login", HashMap::new(), req).await
 }
 
 async fn route_2(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
-    hookwise_core::handle(
-        "/api/cw/items/{board_id}",
-        path_params("/api/cw/items/{board_id}", req.uri().path()),
-        req,
-    )
-    .await
+    hookwise_core::handle("/logout", HashMap::new(), req).await
 }
 
 async fn route_3(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
-    hookwise_core::handle("/api/cw/priorities", HashMap::new(), req).await
+    hookwise_core::handle("/readyz", HashMap::new(), req).await
 }
 
 async fn route_4(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
-    hookwise_core::handle(
-        "/api/cw/statuses/{board_id}",
-        path_params("/api/cw/statuses/{board_id}", req.uri().path()),
-        req,
-    )
-    .await
+    hookwise_core::handle("/settings/2fa/disable", HashMap::new(), req).await
 }
 
 async fn route_5(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
-    hookwise_core::handle(
-        "/api/cw/subtypes/{board_id}",
-        path_params("/api/cw/subtypes/{board_id}", req.uri().path()),
-        req,
-    )
-    .await
+    hookwise_core::handle("/settings/2fa/setup", HashMap::new(), req).await
 }
 
 async fn route_6(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
-    hookwise_core::handle(
-        "/api/cw/types/{board_id}",
-        path_params("/api/cw/types/{board_id}", req.uri().path()),
-        req,
-    )
-    .await
+    hookwise_core::handle("/settings/account", HashMap::new(), req).await
 }
 
 async fn route_7(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
-    hookwise_core::handle("/api/debug/process", HashMap::new(), req).await
+    hookwise_core::handle("/settings/account/password", HashMap::new(), req).await
 }
 
 async fn route_8(State(original): State<Original>, req: Request) -> Response {
@@ -154,8 +136,8 @@ async fn route_8(State(original): State<Original>, req: Request) -> Response {
         return original::proxy(State(original), req).await;
     }
     hookwise_core::handle(
-        "/endpoint/dry-run-llm/status/{task_id}",
-        path_params("/endpoint/dry-run-llm/status/{task_id}", req.uri().path()),
+        "/settings/account/sessions/revoke-others",
+        HashMap::new(),
         req,
     )
     .await
@@ -166,8 +148,11 @@ async fn route_9(State(original): State<Original>, req: Request) -> Response {
         return original::proxy(State(original), req).await;
     }
     hookwise_core::handle(
-        "/endpoint/dry-run-llm/{config_id}",
-        path_params("/endpoint/dry-run-llm/{config_id}", req.uri().path()),
+        "/settings/account/sessions/{session_id}/revoke",
+        path_params(
+            "/settings/account/sessions/{session_id}/revoke",
+            req.uri().path(),
+        ),
         req,
     )
     .await
@@ -177,12 +162,7 @@ async fn route_10(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
-    hookwise_core::handle(
-        "/endpoint/dry-run/{config_id}",
-        path_params("/endpoint/dry-run/{config_id}", req.uri().path()),
-        req,
-    )
-    .await
+    hookwise_core::handle("/socket.io/", HashMap::new(), req).await
 }
 
 async fn route_11(State(original): State<Original>, req: Request) -> Response {
@@ -190,8 +170,8 @@ async fn route_11(State(original): State<Original>, req: Request) -> Response {
         return original::proxy(State(original), req).await;
     }
     hookwise_core::handle(
-        "/endpoint/test/{config_id}",
-        path_params("/endpoint/test/{config_id}", req.uri().path()),
+        "/socket.io/{*rest}",
+        path_params("/socket.io/{*rest}", req.uri().path()),
         req,
     )
     .await
@@ -201,16 +181,9 @@ async fn route_12(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
-    hookwise_core::handle("/socket.io/", HashMap::new(), req).await
-}
-
-async fn route_13(State(original): State<Original>, req: Request) -> Response {
-    if sent_to_original("HOOKWISE_CORE") {
-        return original::proxy(State(original), req).await;
-    }
     hookwise_core::handle(
-        "/socket.io/{*rest}",
-        path_params("/socket.io/{*rest}", req.uri().path()),
+        "/w/{config_id}",
+        path_params("/w/{config_id}", req.uri().path()),
         req,
     )
     .await
