@@ -68,9 +68,9 @@ c7e9f1a3b5d7
 ## table saved_history_search
 ## table ticket_operation
 ## table user
-<uuid>	admin	scrypt:32768:8:1$8zdXkebq49AQ7dO5$2198900d4d3c966144e846a48f7a1690a733bc7b33898afaab49d71dfff6fe4d0a1d40ffcae69594e0a494373e54bdff3d21728480c06f311d60a51c1760b3b1	\N	False	admin	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
-<uuid>	operator	scrypt:32768:8:1$QXbDJlsz8Ij8ghUa$41a3d66c15feec52bc2b5dda971ed82c4ae244e7df6beded85cc7894b5d8dcc76cd6eae5cb4abad870314f1ed2311dea1f3ee448949d012c2e7436ec5cf60a54	\N	False	user	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
-<uuid>	viewer	scrypt:32768:8:1$p2TBRKwdUKKO57kA$f5a56d3d17b2dba75785cfaaa0daa22f6c2b757470c640f4acd7ff4f604f738228ee1c7ce5acb16fdf3750dc411ce2e05c28ad5444674a7ad9dbbc8a624e2fd3	\N	False	viewer	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
+<uuid>	admin	scrypt:32768:8:1$Xtho3oGt9CTHUOgo$987188114ca3aaa873d4c6ce52ae8a97b7c18f4c710c67302d3723861d0be2cc13e8cc34528fc2cd980e9b642a818bbf855e159f2d6c2c0e2de4e26d654b43ea	\N	False	admin	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
+<uuid>	operator	scrypt:32768:8:1$EgFHiTq309JMRHSO$13c7c88a0090639db6a54953cf642be5b4153303f0b4c2c4cdab7e162be8323bc2a702066fd9d05e5e453373f659de5ec709260e658edc0050e003fea35e907d	\N	False	user	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
+<uuid>	viewer	scrypt:32768:8:1$QuSJQ6rIEtRTw6CE$e0f0f846ea0c8dd06b458380fe35a3db2d4b02bd3484758a5ed6c118d767f5ccd5b61bf6343e59aa13bf7dc9cd723db36565ca236ecde5cf36255ec659d4cbe6	\N	False	viewer	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
 ## table user_preference
 ## table webhook_config
 cfg-alpha-0000000000000000000000000000000000000000000000000001	Alpha uptime	fernet(alpha-bearer-token-0001)	ACME	Service Board	New	\N	\N	\N	Priority 3	heartbeat.status	0	1	\N	\N	\N	\N	\N	\N	<ts>	\N	True	False	\N	\N	False	1	\N	False	True	False	OK	\N	\N	\N	\N	False	24	\N	\N	\N	60	True	5	1	300	False	\N	\N	60	\N	False	\N	\N	\N	True	True

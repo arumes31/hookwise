@@ -164,7 +164,7 @@ fn canonical_ip(value: &Json) -> Option<String> {
 
 /// `ipaddress.ip_address` for the textual forms Python accepts.
 fn parse_ip(s: &str) -> Option<IpAddr> {
-    if s.is_empty() || s.chars().any(|c| !c.is_ascii()) {
+    if s.is_empty() || !s.is_ascii() {
         return None;
     }
     s.parse().ok()

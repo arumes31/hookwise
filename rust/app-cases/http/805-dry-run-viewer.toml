@@ -5,9 +5,9 @@ body = '{"heartbeat": {"status": 0}, "monitor": {"name": "web-1 #CW-ACME2"}, "ms
 
 [request.headers]
 Content-Type = "application/json"
-Cookie = "session=.eJyVj11LwzAYhf9LrldpkjZNeq04GDoQvBIp-XhrQ7ekJqmjE_-7XbUw8MrL5wnn5LyfSI6pa6IfgwZUo4PX8oA2iz3_1TqGtkm-BzdLo4ABwbmiShBosYJWilwITgXnwGghDJS0pXNugHCMqH5BRsZOeRlMHUCa-QWcGbx1aeXOxuTDtGKElKx7iysncNKloxx-xOtvdQOD1x2qycqjNfNCUXJJGSUZLniRFUypjAvQGWPATEUJzw2bS4M_XI78sHCCsHwao_WuWTpumT_hENhe9MLe7XYxf3ovHh63g7D7SdPn81b3xVSS-6y_isYkQwLTyIRqXAmWs6rE1Q0lpSgx36AxQmj-s_EScPJ4tfPrG-b6i20.aw3QvQ.xPsOH-TkMZNPSP5GOMXN3HA8czk"
+Cookie = "session=.eJyVj1FPgzAUhf9Ln4eBlpbCu3POxBj3sAdjyIVepBNa1haXafzvsinJkj35-H3NOT33i8AY2tLb0dVICtLZGjqyONvPa11715TBvqOZZAWNyLM8FlzltKICWdJQZJA0iksWJ5yCUrlIp9yArvekeCEKfFtZcKpwCGp6QaMGq02YudU-WHec0WMI2rz5mQMaMKGH4Ve8_lWXONi6JQWdedRqWlgzKjiTEDVc0SgVKKMK8zziNFYUZSpVXU-lznanIz80HtCdP_VeW1OeO-TT4x0uj6tngMN641O_ilu2XS83O3sbNZtdd79_6Pbbnuv4IuoDuICqhECKJMtFnKVJzG8YSzMm-YKMHl35n42ngIH-Yuf3Dyn6jOo.aw3qeQ.i0jjkkf8RE3V4b57xDrorKuAMDI"
 User-Agent = "hookwise-harness/1"
-X-CSRFToken = "ImRiZTZlMjEwYjNiOTJlZjFiZWZhOTA5OTgzOTg4ZTYzNDlkZTUzZjMi.aw3QvQ.-4jfaXrYtF_PzscZmomj6j5MDsQ"
+X-CSRFToken = "ImJhZjY5NzkwNjVkOTJiMjZlMzFmMmUzYTFmZDU4MzAxNTJhZGQ5NjQi.aw3qeQ.dMIPHNSfElKZSsgMyAZ2-O49GRc"
 
 [response]
 status = 403

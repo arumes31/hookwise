@@ -690,10 +690,9 @@ async fn process_webhook_inner(app: &App, config_id: &str, data: &Json, request_
 
     let log_id_for_handle = log.map(|l| s.id(l));
     let handled = handle_webhook_logic(app, config_id, data, request_id, source_ip, retries, headers, log_id_for_handle.as_deref()).await;
-    // Objects of this session were expired by its last commit: the next access reloads them.
-    if let Some(l) = log {
-        s.refresh(l).await?;
-    }
+    // Expired objects reload on their next access. The log was read for `log_entry.id` before
+    // handle_webhook_logic ran, so it keeps that snapshot (its error_chain does not see the
+    // entry handle_webhook_logic appended), as in Python.
     if let Some(a) = attempt {
         s.refresh(a).await?;
     }
@@ -989,7 +988,7 @@ async fn handle_body(app: &App, client: &cw::Client, s: &mut Session, c: H, l: H
         String::new()
     };
 
-    let mut company: Option<Json> = mapped_customer.filter(|v| truthy(v)).or_else(|| cw_company_tag(&monitor_name).map(Json::String));
+    let mut company: Option<Json> = mapped_customer.filter(truthy).or_else(|| cw_company_tag(&monitor_name).map(Json::String));
     if company.is_none() && global_routing {
         let mut tenant: Option<String> = None;
         for f in ["Tenant", "tenant", "tenantId", "TenantId"] {
@@ -1006,7 +1005,7 @@ async fn handle_body(app: &App, client: &cw::Client, s: &mut Session, c: H, l: H
             let rows: Vec<(Option<String>, Option<String>)> = sqlx::query_as("SELECT tenant_value, company_id FROM global_mapping").fetch_all(&s.db).await?;
             match global_mapping_for_tenant(&t, &rows) {
                 Some((_, cid)) => {
-                    company = cid.map(Json::String).filter(|v| truthy(v));
+                    company = cid.map(Json::String).filter(truthy);
                     let prev = s.str(l, "matched_rule").unwrap_or_default();
                     s.set(l, "matched_rule", orm::s(&format!("{prev} [Global: {t}]")));
                 }
@@ -1139,7 +1138,7 @@ async fn handle_body(app: &App, client: &cw::Client, s: &mut Session, c: H, l: H
                 Err(e) => return Err(e.into()),
             }
         }
-        let Some(nt) = new_ticket.filter(|t| truthy(t)) else {
+        let Some(nt) = new_ticket.filter(truthy) else {
             release(s, op).await?;
             let mut e = TaskErr::new("TicketCreationRejected", "ConnectWise rejected ticket creation without a ticket response");
             e.retryable = Some(true);
@@ -1333,7 +1332,7 @@ async fn process_defender(
                     Err(e) => return Err(e.into()),
                 }
             }
-            let Some(nt) = new_ticket.filter(|t| truthy(t)) else {
+            let Some(nt) = new_ticket.filter(truthy) else {
                 release(s, op).await?;
                 let mut e = TaskErr::new("TicketCreationRejected", format!("ConnectWise rejected ticket creation for Defender incident {}", inc.display_id));
                 e.retryable = Some(true);

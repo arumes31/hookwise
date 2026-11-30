@@ -9,19 +9,20 @@
       "path": "../core",
       "commands": [],
       "routes": [
-        "/health",
-        "/login",
-        "/logout",
-        "/readyz",
-        "/settings/2fa/disable",
-        "/settings/2fa/setup",
-        "/settings/account",
-        "/settings/account/password",
-        "/settings/account/sessions/revoke-others",
-        "/settings/account/sessions/{session_id}/revoke",
+        "/api/cw/boards",
+        "/api/cw/companies",
+        "/api/cw/items/{board_id}",
+        "/api/cw/priorities",
+        "/api/cw/statuses/{board_id}",
+        "/api/cw/subtypes/{board_id}",
+        "/api/cw/types/{board_id}",
+        "/api/debug/process",
+        "/endpoint/dry-run-llm/status/{task_id}",
+        "/endpoint/dry-run-llm/{config_id}",
+        "/endpoint/dry-run/{config_id}",
+        "/endpoint/test/{config_id}",
         "/socket.io/",
-        "/socket.io/{*rest}",
-        "/w/{config_id}"
+        "/socket.io/{*rest}"
       ],
       "switch": "RUST_ANYTHING_UNIT_HOOKWISE_CORE"
     }

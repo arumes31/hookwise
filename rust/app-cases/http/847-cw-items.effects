@@ -4,9 +4,13 @@ db
 ## table alembic_version
 c7e9f1a3b5d7
 ## table audit_log
+<uuid>	\N	2fa_disable_denied	operator	Failed confirmation disabling 2FA for operator	<ts>
 <uuid>	\N	login	admin	User admin logged in	<ts>
 <uuid>	\N	login	operator	User operator logged in	<ts>
+<uuid>	\N	login	operator	User operator logged in	<ts>
 <uuid>	\N	login	viewer	User viewer logged in	<ts>
+<uuid>	\N	login_failed	System	Failed login attempt for username 'ghost'	<ts>
+<uuid>	\N	login_failed	System	Failed login attempt for username 'operator'	<ts>
 <uuid>	\N	perm_denied	viewer	viewer lacks endpoint:test for /endpoint/dry-run/cfg-alpha-0000000000000000000000000000000000000000000000000001	<ts>
 <uuid>	\N	perm_denied	viewer	viewer lacks endpoint:test for /endpoint/test/cfg-alpha-0000000000000000000000000000000000000000000000000001	<ts>
 <uuid>	\N	perm_denied	viewer	viewer lacks user:read for /api/users	<ts>
@@ -71,9 +75,9 @@ c7e9f1a3b5d7
 ## table saved_history_search
 ## table ticket_operation
 ## table user
-<uuid>	admin	scrypt:32768:8:1$ie4PdPMscQaWzkQO$6b2ed8a60eaf10e4e377fa8b7f5f42fad501e70b5070db9eb71c2822b1abafcce1202e7fc79bcdd5fa608a1e79f95ad49610e18a927d91e1634a1a880fb01bb9	\N	False	admin	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
-<uuid>	operator	scrypt:32768:8:1$tRfTD25kjrN3wvQg$b61067efeb6d20471d169fc46bbd6d0fa893ba5f3902ae06be726247f5ad971a38001298e89aa19f2d05fde51787b1ab8fbbb3a3ab89f2e1cd6dbccebe4b6d07	\N	False	user	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
-<uuid>	viewer	scrypt:32768:8:1$eKSzzUy7cGdsywPt$e8c11847894aa231db09052e7263ac3e2b3a241fa0ef63b1be6944ffb69e6884b73f46d73903c83195030ea3c2a6472038d772721780584727a076f87357df99	\N	False	viewer	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
+<uuid>	admin	scrypt:32768:8:1$Xtho3oGt9CTHUOgo$987188114ca3aaa873d4c6ce52ae8a97b7c18f4c710c67302d3723861d0be2cc13e8cc34528fc2cd980e9b642a818bbf855e159f2d6c2c0e2de4e26d654b43ea	\N	False	admin	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
+<uuid>	operator	scrypt:32768:8:1$EgFHiTq309JMRHSO$13c7c88a0090639db6a54953cf642be5b4153303f0b4c2c4cdab7e162be8323bc2a702066fd9d05e5e453373f659de5ec709260e658edc0050e003fea35e907d	\N	False	user	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
+<uuid>	viewer	scrypt:32768:8:1$QuSJQ6rIEtRTw6CE$e0f0f846ea0c8dd06b458380fe35a3db2d4b02bd3484758a5ed6c118d767f5ccd5b61bf6343e59aa13bf7dc9cd723db36565ca236ecde5cf36255ec659d4cbe6	\N	False	viewer	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
 ## table user_preference
 ## table webhook_config
 cfg-alpha-0000000000000000000000000000000000000000000000000001	Alpha uptime	fernet(alpha-bearer-token-0001)	ACME	Service Board	New	\N	\N	\N	Priority 3	heartbeat.status	0	1	\N	\N	\N	\N	\N	\N	<ts>	\N	True	False	\N	\N	False	1	\N	False	True	False	OK	\N	\N	\N	\N	False	24	\N	\N	\N	60	True	5	1	300	False	\N	\N	60	\N	False	\N	\N	\N	True	True
@@ -91,12 +95,16 @@ cfg-bravo-0000000000000000000000000000000000000000000000000002	Bravo backups	fer
 hookwise:metrics:counter:hookwise_webhooks_received_total:{"config_name": "Alpha uptime", "status": "queued"} string persistent "1"
 hookwise:metrics:counter:hookwise_webhooks_received_total:{"config_name": "Alpha uptime", "status": "unauthorized"} string persistent "1"
 hookwise:rate-limit:cfg-alpha-0000000000000000000000000000000000000000000000000001:[..] string expiring "2"
-hookwise:user-session:D6ow1rr6O9k9iEKKs0Rq4MNHp9iOyc3UzHck4y52G-k string expiring "{\"id\":\"D6ow1rr6O9k9iEKKs0Rq4MNHp9iOyc3UzHck4y52G-k\",\"user_id\":\"[..]\",\"username\":\"viewer\",\"auth_source\":\"local\",\"created_at\":\"[..]\",\"last_seen_at\":\"[..]\",\"ip_address\":\"127.0.0.1\",\"user_agent\":\"hookwise-harness/1\"}"
-hookwise:user-session:_weFO0FmmEjBwjaxzok5BrwTr_SyjCNXxWoylv3ofCY string expiring "{\"id\":\"_weFO0FmmEjBwjaxzok5BrwTr_SyjCNXxWoylv3ofCY\",\"user_id\":\"[..]\",\"username\":\"operator\",\"auth_source\":\"local\",\"created_at\":\"[..]\",\"last_seen_at\":\"[..]\",\"ip_address\":\"127.0.0.1\",\"user_agent\":\"hookwise-harness/1\"}"
-hookwise:user-session:ubjYkVZcakCMn3Lu454w3QFrama7zRkeBm_0-HVsbfM string expiring "{\"id\":\"ubjYkVZcakCMn3Lu454w3QFrama7zRkeBm_0-HVsbfM\",\"user_id\":\"[..]\",\"username\":\"admin\",\"auth_source\":\"local\",\"created_at\":\"[..]\",\"last_seen_at\":\"[..]\",\"ip_address\":\"127.0.0.1\",\"user_agent\":\"hookwise-harness/1\"}"
-hookwise:user-sessions:[..] set expiring ["_weFO0FmmEjBwjaxzok5BrwTr_SyjCNXxWoylv3ofCY"]
-hookwise:user-sessions:[..] set expiring ["D6ow1rr6O9k9iEKKs0Rq4MNHp9iOyc3UzHck4y52G-k"]
-hookwise:user-sessions:[..] set expiring ["ubjYkVZcakCMn3Lu454w3QFrama7zRkeBm_0-HVsbfM"]
+hookwise:user-session:<sid> string expiring "{\"id\":\"<sid>\",\"user_id\":\"[..]\",\"username\":\"operator\",\"auth_source\":\"local\",\"created_at\":\"[..]\",\"last_seen_at\":\"[..]\",\"ip_address\":\"127.0.0.1\",\"user_agent\":\"hookwise-harness/1\"}"
+hookwise:user-session:<sid> string expiring "{\"id\":\"<sid>\",\"user_id\":\"[..]\",\"username\":\"operator\",\"auth_source\":\"local\",\"created_at\":\"[..]\",\"last_seen_at\":\"[..]\",\"ip_address\":\"127.0.0.1\",\"user_agent\":\"hookwise-harness/1\"}"
+hookwise:user-session:<sid> string expiring "{\"id\":\"<sid>\",\"user_id\":\"[..]\",\"username\":\"admin\",\"auth_source\":\"local\",\"created_at\":\"[..]\",\"last_seen_at\":\"[..]\",\"ip_address\":\"127.0.0.1\",\"user_agent\":\"hookwise-harness/1\"}"
+hookwise:user-session:<sid> string expiring "{\"id\":\"<sid>\",\"user_id\":\"[..]\",\"username\":\"viewer\",\"auth_source\":\"local\",\"created_at\":\"[..]\",\"last_seen_at\":\"[..]\",\"ip_address\":\"127.0.0.1\",\"user_agent\":\"hookwise-harness/1\"}"
+hookwise:user-sessions:[..] set expiring ["<sid>", "<sid>"]
+hookwise:user-sessions:[..] set expiring ["<sid>"]
+hookwise:user-sessions:[..] set expiring ["<sid>"]
+hookwise_cw_boards string expiring "[{\"id\": 1, \"name\": \"Service Board\", \"_info\": {\"x\": \"y\"}}, {\"id\": 2, \"name\": \"Ops \\u00fc\"}]"
+hookwise_cw_items_2 string expiring "[{\"id\": 31, \"name\": \"Item A\"}, {\"id\": 32, \"name\": \"Item B\", \"inactiveFlag\": false}]"
+hookwise_cw_statuses_1 string expiring "[{\"id\": 11, \"name\": \"New\"}, {\"id\": 12, \"name\": \"Closed\", \"closedStatus\": true}]"
 ## queued jobs
 {"args": ["cfg-alpha-0000000000000000000000000000000000000000000000000001", {"heartbeat": {"status": 0}, "monitor": {"name": "web-1"}}, "[..]"], "kwargs": {"headers": {"Connection": "close", "Content-Length": "58", "Content-Type": "application/json", "Host": "127.0.0.1:[..]", "User-Agent": "hookwise-harness/1"}, "log_id": "[..]", "source_ip": "127.0.0.1"}, "task": "hookwise.process_webhook"}
 {"args": ["cfg-alpha-0000000000000000000000000000000000000000000000000001", {"heartbeat": {"status": 0}, "monitor": {"name": "web-1 #CW-ACME2"}, "msg": "down"}, null], "kwargs": {}, "task": "hookwise.run_llm_rca"}
