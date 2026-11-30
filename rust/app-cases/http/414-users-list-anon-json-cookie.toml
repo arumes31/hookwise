@@ -3,7 +3,7 @@ method = "GET"
 path = "/api/users"
 
 [request.headers]
-Cookie = "session=eyJjc3JmX3Rva2VuIjoiMzU3MzVlNjkxZjdlYzRjYzA4MDcyYjg0ZGRiNjA1MGMyZjgwZGYxMSJ9.aw3oTg.9qKtm42Za4kVvQE5s797NQ1y0KA"
+Cookie = "session=eyJjc3JmX3Rva2VuIjoiMzExMTZhZjE3MTM1NzJjMjA3YTYwNjAxOGUzMmM5Y2JiNDMzMjExNSJ9.aw3sZw.Ujhz-hIOE3Ru2o05WwG4K-ZNTKE"
 User-Agent = "hookwise-harness/1"
 
 [response]
