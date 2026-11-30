@@ -11,7 +11,7 @@ use crate::db;
 use crate::pystr::{casefold, splitlines, strip};
 use crate::routes::url;
 use crate::web::{Ctx, Fail, Resp, Result, render_page, werkzeug_error};
-use crate::{jobs, pyint, pyurl, templates};
+use crate::{jobs, pyint, pyurl};
 
 const MAX_LOG_RETENTION_DAYS: i128 = 3650;
 const MASTER_API_KEY_HASH: &str = "hookwise_master_api_key_sha256";
@@ -173,13 +173,7 @@ pub async fn admin_maintenance(cx: &mut Ctx) -> Result<Resp> {
     render_page(cx, 200, "admin_maintenance.html", vec![("maintenance_mode", Value::from(enabled)), ("last_change", last_change)]).await
 }
 
-/// Python `str(value)` of a JSON value.
-fn py_str(v: &Json) -> String {
-    match v {
-        Json::String(s) => s.clone(),
-        other => templates::py_str(&Value::from_serialize(other)),
-    }
-}
+use crate::backups::py_str;
 
 pub async fn maintenance_mode(cx: &mut Ctx) -> Result<Resp> {
     crate::auth_required!(cx);

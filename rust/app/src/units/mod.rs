@@ -56,22 +56,38 @@ fn decode(text: &str) -> String {
 
 pub fn router() -> Router<Original> {
     Router::new()
-        .route("/health", any(route_0))
-        .route("/login", any(route_1))
-        .route("/logout", any(route_2))
-        .route("/readyz", any(route_3))
-        .route("/settings/2fa/disable", any(route_4))
-        .route("/settings/2fa/setup", any(route_5))
-        .route("/settings/account", any(route_6))
-        .route("/settings/account/password", any(route_7))
-        .route("/settings/account/sessions/revoke-others", any(route_8))
+        .route("/admin/backup", any(route_0))
+        .route("/admin/clear-cache", any(route_1))
+        .route("/admin/generate-api-key", any(route_2))
+        .route("/admin/llm-test", any(route_3))
+        .route("/admin/llm-test/status/{task_id}", any(route_4))
+        .route("/admin/maintenance", any(route_5))
+        .route("/admin/restore", any(route_6))
+        .route("/api/activity/trigger-timeout-check", any(route_7))
+        .route("/api/feedback", any(route_8))
+        .route("/health", any(route_9))
+        .route("/login", any(route_10))
+        .route("/logout", any(route_11))
+        .route("/readyz", any(route_12))
+        .route("/settings", any(route_13))
+        .route("/settings/2fa/disable", any(route_14))
+        .route("/settings/2fa/setup", any(route_15))
+        .route("/settings/account", any(route_16))
+        .route("/settings/account/password", any(route_17))
+        .route("/settings/account/sessions/revoke-others", any(route_18))
         .route(
             "/settings/account/sessions/{session_id}/revoke",
-            any(route_9),
+            any(route_19),
         )
-        .route("/socket.io/", any(route_10))
-        .route("/socket.io/{*rest}", any(route_11))
-        .route("/w/{config_id}", any(route_12))
+        .route("/settings/update", any(route_20))
+        .route("/socket.io/", any(route_21))
+        .route("/socket.io/{*rest}", any(route_22))
+        .route("/tenantmap", any(route_23))
+        .route("/tenantmap/add", any(route_24))
+        .route("/tenantmap/delete/undo", any(route_25))
+        .route("/tenantmap/delete/{mapping_id}", any(route_26))
+        .route("/tenantmap/edit/{mapping_id}", any(route_27))
+        .route("/w/{config_id}", any(route_28))
         .fallback(original::proxy)
 }
 
@@ -79,59 +95,134 @@ async fn route_0(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
-    hookwise_core::handle("/health", HashMap::new(), req).await
+    hookwise_core::handle("/admin/backup", HashMap::new(), req).await
 }
 
 async fn route_1(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
-    hookwise_core::handle("/login", HashMap::new(), req).await
+    hookwise_core::handle("/admin/clear-cache", HashMap::new(), req).await
 }
 
 async fn route_2(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
-    hookwise_core::handle("/logout", HashMap::new(), req).await
+    hookwise_core::handle("/admin/generate-api-key", HashMap::new(), req).await
 }
 
 async fn route_3(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
-    hookwise_core::handle("/readyz", HashMap::new(), req).await
+    hookwise_core::handle("/admin/llm-test", HashMap::new(), req).await
 }
 
 async fn route_4(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
-    hookwise_core::handle("/settings/2fa/disable", HashMap::new(), req).await
+    hookwise_core::handle(
+        "/admin/llm-test/status/{task_id}",
+        path_params("/admin/llm-test/status/{task_id}", req.uri().path()),
+        req,
+    )
+    .await
 }
 
 async fn route_5(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
-    hookwise_core::handle("/settings/2fa/setup", HashMap::new(), req).await
+    hookwise_core::handle("/admin/maintenance", HashMap::new(), req).await
 }
 
 async fn route_6(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
-    hookwise_core::handle("/settings/account", HashMap::new(), req).await
+    hookwise_core::handle("/admin/restore", HashMap::new(), req).await
 }
 
 async fn route_7(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
-    hookwise_core::handle("/settings/account/password", HashMap::new(), req).await
+    hookwise_core::handle("/api/activity/trigger-timeout-check", HashMap::new(), req).await
 }
 
 async fn route_8(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle("/api/feedback", HashMap::new(), req).await
+}
+
+async fn route_9(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle("/health", HashMap::new(), req).await
+}
+
+async fn route_10(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle("/login", HashMap::new(), req).await
+}
+
+async fn route_11(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle("/logout", HashMap::new(), req).await
+}
+
+async fn route_12(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle("/readyz", HashMap::new(), req).await
+}
+
+async fn route_13(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle("/settings", HashMap::new(), req).await
+}
+
+async fn route_14(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle("/settings/2fa/disable", HashMap::new(), req).await
+}
+
+async fn route_15(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle("/settings/2fa/setup", HashMap::new(), req).await
+}
+
+async fn route_16(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle("/settings/account", HashMap::new(), req).await
+}
+
+async fn route_17(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle("/settings/account/password", HashMap::new(), req).await
+}
+
+async fn route_18(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
@@ -143,7 +234,7 @@ async fn route_8(State(original): State<Original>, req: Request) -> Response {
     .await
 }
 
-async fn route_9(State(original): State<Original>, req: Request) -> Response {
+async fn route_19(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
@@ -158,14 +249,21 @@ async fn route_9(State(original): State<Original>, req: Request) -> Response {
     .await
 }
 
-async fn route_10(State(original): State<Original>, req: Request) -> Response {
+async fn route_20(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle("/settings/update", HashMap::new(), req).await
+}
+
+async fn route_21(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
     hookwise_core::handle("/socket.io/", HashMap::new(), req).await
 }
 
-async fn route_11(State(original): State<Original>, req: Request) -> Response {
+async fn route_22(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
@@ -177,7 +275,52 @@ async fn route_11(State(original): State<Original>, req: Request) -> Response {
     .await
 }
 
-async fn route_12(State(original): State<Original>, req: Request) -> Response {
+async fn route_23(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle("/tenantmap", HashMap::new(), req).await
+}
+
+async fn route_24(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle("/tenantmap/add", HashMap::new(), req).await
+}
+
+async fn route_25(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle("/tenantmap/delete/undo", HashMap::new(), req).await
+}
+
+async fn route_26(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle(
+        "/tenantmap/delete/{mapping_id}",
+        path_params("/tenantmap/delete/{mapping_id}", req.uri().path()),
+        req,
+    )
+    .await
+}
+
+async fn route_27(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle(
+        "/tenantmap/edit/{mapping_id}",
+        path_params("/tenantmap/edit/{mapping_id}", req.uri().path()),
+        req,
+    )
+    .await
+}
+
+async fn route_28(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }

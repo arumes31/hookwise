@@ -31,7 +31,6 @@ const SEVERITY_LEVELS: [&str; 5] = ["informational", "low", "medium", "high", "c
 enum Col {
     Text,
     Int,
-    Float,
     Bool,
 }
 
@@ -144,11 +143,24 @@ fn plen(s: &str) -> usize {
     s.chars().count()
 }
 
+/// A JSON value as a template value (numbers as int/float: arbitrary_precision serialises them as maps).
+fn to_value(v: &Json) -> minijinja::Value {
+    use minijinja::Value;
+    match v {
+        Json::Null => Value::from(()),
+        Json::Bool(b) => Value::from(*b),
+        Json::Number(n) => n.as_i64().map(Value::from).or_else(|| n.as_u64().map(Value::from)).unwrap_or_else(|| Value::from(n.as_f64().unwrap_or(f64::NAN))),
+        Json::String(s) => Value::from(s.clone()),
+        Json::Array(a) => Value::from(a.iter().map(to_value).collect::<Vec<_>>()),
+        Json::Object(o) => Value::from_iter(o.iter().map(|(k, v)| (k.clone(), to_value(v)))),
+    }
+}
+
 /// Python `str()` of a JSON value.
-fn py_str(v: &Json) -> String {
+pub fn py_str(v: &Json) -> String {
     match v {
         Json::String(s) => s.clone(),
-        other => templates::py_str(&minijinja::Value::from_serialize(other)),
+        other => templates::py_str(&to_value(other)),
     }
 }
 
@@ -370,7 +382,6 @@ fn coerce(col: Col, field: &str, v: &Json) -> R<Bound> {
     Ok(match (col, v) {
         (Col::Text, Json::Null) => Bound::Text(None),
         (Col::Int, Json::Null) => Bound::Int(None),
-        (Col::Float, Json::Null) => Bound::Float(None),
         (Col::Bool, Json::Null) => Bound::Bool(None),
         (Col::Text, Json::String(s)) => Bound::Text(Some(s.clone())),
         (Col::Text, Json::Bool(b)) => Bound::Text(Some(b.to_string())),
@@ -384,8 +395,6 @@ fn coerce(col: Col, field: &str, v: &Json) -> R<Bound> {
             Bound::Int(Some(i))
         }
         (Col::Int, Json::String(s)) => Bound::Int(Some(s.trim().parse::<i32>().map_err(|_| bad())?.into())),
-        (Col::Float, Json::Number(n)) => Bound::Float(Some(n.as_f64().ok_or_else(bad)?)),
-        (Col::Float, Json::String(s)) => Bound::Float(Some(s.trim().parse::<f64>().map_err(|_| bad())?)),
         (Col::Bool, Json::Bool(b)) => Bound::Bool(Some(*b)),
         (Col::Bool, Json::String(s)) => Bound::Bool(Some(match s.trim().to_ascii_lowercase().as_str() {
             "t" | "true" | "y" | "yes" | "on" | "1" => true,
@@ -1175,7 +1184,8 @@ mod tests {
         assert_eq!(err(b"\"x\""), "Backup authentication or JSON validation failed");
         assert_eq!(err(b"{bad"), "Backup authentication or JSON validation failed");
         let bare = f.encrypt(b"[{\"id\": \"a\", \"name\": \"n\"}]");
-        assert_eq!(err(bare.as_bytes()), "ok");
+        // Bare JSON inside a token is not converted from the legacy list form.
+        assert_eq!(err(bare.as_bytes()), "Backup root must be an object");
     }
 
     #[test]

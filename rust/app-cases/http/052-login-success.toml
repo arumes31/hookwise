@@ -5,9 +5,9 @@ body = "username=operator&password=harness-operator-pass"
 
 [request.headers]
 Content-Type = "application/x-www-form-urlencoded"
-Cookie = "session=eyJjc3JmX3Rva2VuIjoiNTZmOGFjMTMwNDM0YWM4MTM0ZWJkMWUwOWNkYjYzZTRlMDIyMTI2ZSJ9.aw3RjA.sOPgORV_0gXP-DPVsOO9ktcVJHw"
+Cookie = "session=eyJjc3JmX3Rva2VuIjoiNDY5NmM4MDAxMzY5NzEzNjI4ZTBiMjRlMTQwMjQ5MjQxNjM5ZDA0YSJ9.aw3aSA.oawND1BR82LA0CjUYTTZHH2fXyw"
 User-Agent = "hookwise-harness/1"
-X-CSRFToken = "IjU2ZjhhYzEzMDQzNGFjODEzNGViZDFlMDljZGI2M2U0ZTAyMjEyNmUi.aw3RjA.JxfF2hO8SH7Ek4osntrPi7lAPE4"
+X-CSRFToken = "IjQ2OTZjODAwMTM2OTcxMzYyOGUwYjI0ZTE0MDI0OTI0MTYzOWQwNGEi.aw3aSA.0uRLif06b5y1LRZ2HInju6D-USI"
 
 [response]
 status = 302

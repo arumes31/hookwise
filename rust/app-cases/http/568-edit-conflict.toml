@@ -1,0 +1,28 @@
+[request]
+method = "POST"
+path = "/tenantmap/edit/map-legacy-0001"
+body = "tenant_values=fabrikam.example%0Acontoso.net&company_id=FAB"
+
+[request.headers]
+Content-Type = "application/x-www-form-urlencoded"
+Cookie = "session=.eJyVkctOwzAQRf8la4Lyfm1bhFSQisqmKkLR2J40Fo1d2ZNWBfHvuKFpC6zY-R7dO57Hhwc9tbXVveHoVd5Gc9h4NwN9_4u5NU1N-g2Vg3HMOE94WqQsb-IUOQtYAWlWloyFUdzEBUQsz0uX26LprFe9uLpCUmUQhKMCbMs0GDECVGKrpaIKDG_lDq_RbwuhpWu9N5KOgVZa0uZQCdzgD3AqcJFkDk5b5O7p5A6HEUetCYa4RSKp1nbMn_X4IaECRR1sR8cFjJbeoqk6ULA-q8H7etpMjVvNW6-KRt1L4RYchokIkKd-VhbgJwnkPvCo8MskDPNSRGnagKtn9OZ4IxCdVEOD1kqt6qHEHJf7rNzNn_ogaFYIk9Wzn8XTxcOS7hazx1mD95MGGian-6uoJTCEogbyKvdTFribZsFtEqRZnH8PUP-nw2NAQXfp8vML7lrPdw.aw3aSA.I6c38c8Vdwk0Pyr-RoX7ICJVS90"
+User-Agent = "hookwise-harness/1"
+X-CSRFToken = "IjMzYmNjNGM1ODViN2YzNWVjYjBiOGE1Njk5YmIxMjNmMzhhMmI3Nzki.aw3aSA.mpgW0aea6Ycg45e7QJkLHzNitvc"
+
+[response]
+status = 302
+optional_headers = []
+
+[response.headers]
+cache-control = "no-store, no-cache, must-revalidate, max-age=0"
+content-security-policy = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws: wss:;"
+content-type = "text/html; charset=utf-8"
+expires = "0"
+location = "/tenantmap"
+pragma = "no-cache"
+set-cookie = "session=.eJyVUstu2zAQ_BWB58jQ-3VNigJpgRRpD0EKQ1iSq4ioRArkyoYb5N9LyVHttqeeyBnMLGd3-crabgDXo2PN91cWkD_YiM7BC7Ib9g01aAoOMMwYwGAR5CkYYZpQNoEwmowzO420Y_u3_Q2DmfrWmdkKZA0bjICBndmf_9LC2a4l8wO1J9OUC5GJvMp52aU5Ch7xCvKirjmPk7RLK0h4WdbeN6Edl7S-rlTULJk8K30T3ICVG4FaTkZpasCKXh3wmvpbQujoGh-tosXQK0fGnhqJA_5BvBe4QLInjx0Kf_XwgGuLGzYEq90hkdIvbvP_xtuDtM7bD3hTXIhNMju0zQj6vKAVrdr9-2RanIzoWZNseFbSDziOMxmhyMOiriDMMihDEEkV1lkcl7VM8rwDX8-aYdkRyFHpNaBzyuh2LfGAT8eiPjx8maOoe0a4ff4aFund46cn-vB4__m-w4-3HXRc3R2vrI7AEsoW_NfyLxWR32kR7bIoL9Ly3ED7PwkXg4bxkvLtF7Vu6bs.[..]; HttpOnly; Path=/; SameSite=Lax"
+strict-transport-security = "max-age=31536000; includeSubDomains"
+vary = "Cookie"
+x-content-type-options = "nosniff"
+x-frame-options = "SAMEORIGIN"
+x-xss-protection = "1; mode=block"

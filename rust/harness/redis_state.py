@@ -74,7 +74,7 @@ def dump(as_json: bool) -> None:
         ttl = r.ttl(key)
         # A TenantMap undo snapshot (random name) lives 15 s: whether a later case still sees it
         # depends on timing, so only persistent (fixture) snapshots are compared.
-        if key.startswith(b"hookwise:tenantmap:undo:") and ttl >= 0:
+        if key.startswith(b"hookwise:tenantmap:undo:") and ttl != -1:
             continue
         kind, value = read_key(r, key)
         state[key.decode()] = {"type": kind, "value": value, "ttl": ttl}

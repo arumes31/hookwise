@@ -36,7 +36,7 @@ pub async fn dispatch(endpoint: &str, cx: &mut Ctx) -> Option<Result<Resp>> {
 enum MapErr {
     Validation(String),
     UndoUnavailable,
-    Db(sqlx::Error),
+    Db(#[allow(dead_code)] sqlx::Error), // read through Debug in the error logs
 }
 
 impl From<sqlx::Error> for MapErr {
@@ -320,10 +320,10 @@ fn undo_owner_id(cx: &mut Ctx) -> String {
     match cx.session.get("user_id").cloned() {
         Some(Json::Null) | None => {}
         Some(Json::String(s)) => return format!("user:{s}"),
-        Some(other) => return format!("user:{}", crate::templates::py_str(&Value::from_serialize(&other))),
+        Some(other) => return format!("user:{}", crate::backups::py_str(&other)),
     }
     if let Some(u) = cx.session.get("username").filter(|v| rbac::truthy(v)).cloned() {
-        return format!("username:{}", u.as_str().map_or_else(|| crate::templates::py_str(&Value::from_serialize(&u)), str::to_string));
+        return format!("username:{}", crate::backups::py_str(&u));
     }
     match crate::middleware::basic_credentials(cx) {
         Some((user, _)) if !user.is_empty() => format!("basic:{user}"),
