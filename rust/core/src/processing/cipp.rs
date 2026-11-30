@@ -227,7 +227,7 @@ fn is_bullet(l: &str) -> bool {
     if matches!(cs.first(), Some('-' | '*')) {
         return ws(cs.get(1));
     }
-    let digits = cs.iter().take_while(|c| c.is_numeric() && c.to_digit(10).is_some() || c.is_ascii_digit()).count();
+    let digits = cs.iter().take_while(|c| c.is_ascii_digit()).count();
     digits > 0 && matches!(cs.get(digits), Some('.' | ')')) && ws(cs.get(digits + 1))
 }
 

@@ -98,7 +98,7 @@ enum Path {
     Where(Box<Path>, Box<Path>),
     WhereNot(Box<Path>, Box<Path>),
     Union(Box<Path>, Box<Path>),
-    Intersect(Box<Path>, Box<Path>),
+    Intersect,
 }
 
 struct Parser {
@@ -146,7 +146,7 @@ impl Parser {
                 Tok::DoubleDot => Path::Descendants(l, r),
                 Tok::Lit('.') => Path::Child(l, r),
                 Tok::Lit('|') => Path::Union(l, r),
-                Tok::Lit('&') => Path::Intersect(l, r),
+                Tok::Lit('&') => Path::Intersect,
                 Tok::Where => Path::Where(l, r),
                 _ => Path::WhereNot(l, r),
             };
@@ -300,7 +300,7 @@ fn find<'a>(path: &Path, v: &'a Json, root: &'a Json) -> Vec<&'a Json> {
             out.extend(find(r, v, root));
             out
         }
-        Path::Intersect(..) => vec![],
+        Path::Intersect => vec![],
     }
 }
 

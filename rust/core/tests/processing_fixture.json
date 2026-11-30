@@ -1,0 +1,439 @@
+{
+ "data": {
+  "heartbeat": {
+   "status": 0
+  },
+  "monitor": {
+   "name": "web-1 #CW-ACME",
+   "tags": [
+    "a",
+    "b"
+   ]
+  },
+  "a": [
+   {
+    "b": 1
+   },
+   {
+    "b": 2.5,
+    "c": null
+   },
+   {
+    "b": true
+   }
+  ],
+  "x-y": "dash",
+  "0": "zero",
+  "n": null,
+  "f": 1e+16,
+  "big": 12345678901234567890,
+  "u": "Ünïcødé ✓ 'q'",
+  "nested": {
+   "deep": {
+    "deeper": [
+     1,
+     [
+      2,
+      {
+       "k": "v"
+      }
+     ]
+    ]
+   }
+  }
+ },
+ "jsonpath": [
+  [
+   "heartbeat.status",
+   "0"
+  ],
+  [
+   "$.heartbeat.status",
+   "0"
+  ],
+  [
+   "$.a[1].b",
+   "2.5"
+  ],
+  [
+   "$.a[-1].b",
+   "True"
+  ],
+  [
+   "$.a[5]",
+   null
+  ],
+  [
+   "$..b",
+   "1"
+  ],
+  [
+   "$..k",
+   "v"
+  ],
+  [
+   "$.a[*].b",
+   "1"
+  ],
+  [
+   "$.a[1:]",
+   "{'b': 2.5, 'c': None}"
+  ],
+  [
+   "$.a[:2]",
+   "{'b': 1}"
+  ],
+  [
+   "$.a[::2]",
+   "{'b': 1}"
+  ],
+  [
+   "$.a[-2:]",
+   "{'b': 2.5, 'c': None}"
+  ],
+  [
+   "$['monitor']['name']",
+   "web-1 #CW-ACME"
+  ],
+  [
+   "$[\"x-y\"]",
+   "dash"
+  ],
+  [
+   "$.x-y",
+   "dash"
+  ],
+  [
+   "$.0",
+   "zero"
+  ],
+  [
+   "$.n",
+   null
+  ],
+  [
+   "$.*",
+   "{'status': 0}"
+  ],
+  [
+   "$.missing",
+   null
+  ],
+  [
+   "$.a[?(@.b)]",
+   null
+  ],
+  [
+   "$.monitor.name.x",
+   null
+  ],
+  [
+   "monitor,heartbeat",
+   "{'name': 'web-1 #CW-ACME', 'tags': ['a', 'b']}"
+  ],
+  [
+   "$.a",
+   "[{'b': 1}, {'b': 2.5, 'c': None}, {'b': True}]"
+  ],
+  [
+   "$.f",
+   "1e+16"
+  ],
+  [
+   "$.big",
+   "12345678901234567890"
+  ],
+  [
+   "$.u",
+   "Ünïcødé ✓ 'q'"
+  ],
+  [
+   "$",
+   "{'heartbeat': {'status': 0}, 'monitor': {'name': 'web-1 #CW-ACME', 'tags': ['a', 'b']}, 'a': [{'b': 1}, {'b': 2.5, 'c': None}, {'b': True}], 'x-y': 'dash', '0': 'zero', 'n': None, 'f': 1e+16, 'big': 12345678901234567890, 'u': \"Ünïcødé ✓ 'q'\", 'nested': {'deep': {'deeper': [1, [2, {'k': 'v'}]]}}}"
+  ],
+  [
+   "$.nested..deeper[1][1]",
+   "{'k': 'v'}"
+  ],
+  [
+   "$.monitor.tags[0,1]",
+   "a"
+  ],
+  [
+   "$.a[*]",
+   "{'b': 1}"
+  ],
+  [
+   "a[0].b",
+   "1"
+  ],
+  [
+   "$.a.b",
+   null
+  ],
+  [
+   "`this`.heartbeat",
+   "{'status': 0}"
+  ],
+  [
+   "$..[0]",
+   "a"
+  ],
+  [
+   "$.heartbeat.status where $",
+   "0"
+  ],
+  [
+   "$.[0]",
+   null
+  ],
+  [
+   "$..",
+   null
+  ],
+  [
+   "",
+   null
+  ],
+  [
+   "$.monitor.(name)",
+   "web-1 #CW-ACME"
+  ],
+  [
+   "$.monitor.name|$.x-y",
+   "dash"
+  ],
+  [
+   "$.monitor.'name'",
+   "web-1 #CW-ACME"
+  ]
+ ],
+ "mapping": [
+  [
+   "{\"summary\": \"Host $.monitor.name down $.missing\", \"description\": \"lit only\", \"item\": \"$.n\", \"priority\": \"$.a\", \"board\": \"$.u\"}",
+   {
+    "summary": "Host web-1 #CW-ACME down",
+    "priority": "[{'b': 1}, {'b': 2.5, 'c': None}, {'b': True}]",
+    "board": "Ünïcødé ✓ 'q'"
+   }
+  ],
+  [
+   "{\"summary\": \"$.missing x\", \"customer_id\": \"$.heartbeat.status\", \"severity\": \"  $.u  \"}",
+   {
+    "customer_id": "0",
+    "severity": "Ünïcødé ✓ 'q'"
+   }
+  ],
+  [
+   "not json",
+   {}
+  ],
+  [
+   "[1]",
+   {}
+  ]
+ ],
+ "rules": [
+  [
+   "[{\"path\": \"$.monitor.name\", \"regex\": \"WEB-\\\\d\", \"overrides\": {\"priority\": 1}}, {\"path\": \"$.u\", \"regex\": \"(?<=\\u00ef)c\", \"stop_processing\": 1}, {\"path\": \"$.u\", \"regex\": \"x\"}]",
+   [
+    {
+     "priority": 1
+    },
+    [
+     {
+      "path": "$.monitor.name",
+      "regex": "WEB-\\d",
+      "overrides": {
+       "priority": 1
+      }
+     },
+     {
+      "path": "$.u",
+      "regex": "(?<=ï)c",
+      "overrides": {}
+     }
+    ]
+   ]
+  ],
+  [
+   "[{\"path\": \"$.n\", \"regex\": \"^None$\", \"overrides\": \"bad\"}, {\"path\": \"$.a\", \"regex\": \"\\\\[\\\\{'b': 1\\\\}\"}, {\"path\": 1, \"regex\": \"x\"}]",
+   [
+    {},
+    [
+     {
+      "path": "$.n",
+      "regex": "^None$",
+      "overrides": {}
+     },
+     {
+      "path": "$.a",
+      "regex": "\\[\\{'b': 1\\}",
+      "overrides": {}
+     }
+    ]
+   ]
+  ]
+ ],
+ "regex": [
+  [
+   "^db-(?=prod)",
+   "DB-prod",
+   true
+  ],
+  [
+   "(",
+   "x",
+   false
+  ],
+  [
+   "\\bü",
+   "Ü",
+   true
+  ],
+  [
+   "a{2,}",
+   "caab",
+   true
+  ],
+  [
+   "^a$",
+   "a\n",
+   true
+  ],
+  [
+   "\\d+",
+   "٣",
+   true
+  ]
+ ],
+ "cipp": [
+  [
+   {
+    "TaskInfo": {
+     "Command": "Get-CIPPAlertDefenderIncidents"
+    },
+    "Results": [
+     {
+      "Title": "Bad",
+      "RecommendedActions": "Do x\\n2. y",
+      "IncidentId": 7,
+      "customField_x": "z",
+      "Empty": "",
+      "MitreTechniques": [
+       "T1",
+       "T2"
+      ],
+      "Nested": {
+       "a": [
+        1,
+        null
+       ]
+      }
+     }
+    ]
+   },
+   "INCIDENT 1\n\nALERT DETAILS\n\nTitle: Bad\nMITRE Techniques: T1, T2\n\nRECOMMENDED ACTIONS\n\n- Do x\n2. y\n\nREFERENCES\n\nIncident ID: 7\n\nDETAILS\n\nCustom Field X: z\nNested:\n{\n  \"a\": [\n    1,\n    null\n  ]\n}"
+  ],
+  [
+   {
+    "TaskInfo": {
+     "Command": "Get-CIPPAlertAppSecretExpiry"
+    },
+    "Results": [
+     {
+      "DisplayName": "App",
+      "Expires": "2026-12-01",
+      "Extra": [
+       {
+        "x": 1
+       }
+      ]
+     },
+     "plain"
+    ]
+   },
+   "APPLICATION 1\n\nAPPLICATION DETAILS\n\nApplication Name: App\nExpiration Date: 2026-12-01\n\nDETAILS\n\nExtra:\n[\n  {\n    \"x\": 1\n  }\n]\n\nAPPLICATION 2\n\nplain"
+  ],
+  [
+   {
+    "Results": []
+   },
+   "No alert results were returned."
+  ],
+  [
+   {
+    "Results": "single text"
+   },
+   "RESULT 1\n\nsingle text"
+  ]
+ ],
+ "hints": [
+  [
+   {
+    "host": {
+     "IP": "10.0.0.5:443",
+     "macAddress": "AA-BB-CC-DD-EE-01"
+    },
+    "hostname": "SRV-01",
+    "serial": [
+     " abc ",
+     5
+    ]
+   },
+   {},
+   "Alert 10.0.0.6 http://192.168.1.1:8080/x",
+   "Serial Number: abc123\n- MAC address = 0011.2233.4455\nother: x",
+   {
+    "configuration_ids": [],
+    "device_identifiers": [],
+    "serial_numbers": [
+     "abc",
+     "5",
+     "abc123"
+    ],
+    "mac_addresses": [
+     "aabbccddee01",
+     "001122334455"
+    ],
+    "tag_numbers": [],
+    "ip_addresses": [
+     "10.0.0.5",
+     "10.0.0.6",
+     "192.168.1.1"
+    ],
+    "names": [
+     "srv-01"
+    ]
+   }
+  ],
+  [
+   {
+    "target": "[2001:db8::1]:443",
+    "deviceId": "dev 1",
+    "ip": "127.0.0.1"
+   },
+   {
+    "configuration_id": "42",
+    "configuration_name": "localhost"
+   },
+   "",
+   "",
+   {
+    "configuration_ids": [
+     42
+    ],
+    "device_identifiers": [
+     "dev 1"
+    ],
+    "serial_numbers": [],
+    "mac_addresses": [],
+    "tag_numbers": [],
+    "ip_addresses": [
+     "2001:db8::1"
+    ],
+    "names": []
+   }
+  ]
+ ]
+}

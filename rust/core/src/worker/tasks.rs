@@ -1041,7 +1041,6 @@ async fn handle_body(app: &App, client: &cw::Client, s: &mut Session, c: H, l: H
         let cached: Option<String> = r.get(&cache_key).await?;
         if let Some(cv) = cached.filter(|v| !v.is_empty()) {
             let tid = crate::pyint::parse_int(&cv).ok_or_else(|| TaskErr::new("ValueError", format!("invalid literal for int() with base 10: {}", crate::pyrepr::repr_str(&cv))))? as i64;
-            ticket_id = Some(tid);
             let viable_key = format!("{cache_key}:viable");
             let mut usable = false;
             let mut ticket_data: Option<Json> = None;
@@ -1087,7 +1086,6 @@ async fn handle_body(app: &App, client: &cw::Client, s: &mut Session, c: H, l: H
             }
             r.del::<_, ()>(&cache_key).await?;
             r.del::<_, ()>(&viable_key).await?;
-            ticket_id = None;
         }
         let existing = match &company {
             Some(co) => client.find_open_ticket(&summary, ep.close_status.as_deref(), Some(co)).await?,

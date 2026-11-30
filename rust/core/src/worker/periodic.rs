@@ -474,7 +474,7 @@ async fn check_one(app: &App, client: &cw::Client, s: &mut Session, c: H, run_id
             }
         }
     }
-    if result == "not_due" || result == "repeat_not_due" {
+    if result.as_str() == "not_due" || result.as_str() == "repeat_not_due" {
         set_stale_state(s, c, result, None, now);
         s.commit().await?;
     }

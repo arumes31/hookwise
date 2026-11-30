@@ -7,7 +7,6 @@ use std::net::IpAddr;
 use serde_json::Value as Json;
 
 use super::{casefold, py_isspace, py_strip};
-use crate::jsonpath::py_str;
 
 const MAX_TEXT_LENGTH: usize = 100_000;
 const MAX_TEXT_TOKENS: usize = 2_000;
@@ -105,7 +104,7 @@ fn rstrip_punct(s: &str) -> &str {
 }
 
 fn is_decimal(s: &str) -> bool {
-    !s.is_empty() && s.chars().all(|c| c.to_digit(10).is_some() || c.is_numeric() && crate::pyint::parse_int(&c.to_string()).is_some())
+    !s.is_empty() && s.chars().all(|c| crate::pyint::parse_int(&c.to_string()).is_some())
 }
 
 /// `_canonical_ip(value)`.
@@ -185,7 +184,7 @@ fn bracketed(s: &str) -> Option<(String, Option<String>)> {
     }
     let port = after.strip_prefix(':')?;
     let n = port.chars().count();
-    if !(1..=5).contains(&n) || !port.chars().all(|c| c.is_numeric() && c.to_digit(10).is_some() || c.is_ascii_digit()) {
+    if !(1..=5).contains(&n) || !is_decimal(port) {
         return None;
     }
     Some((host.to_string(), Some(port.to_string())))
