@@ -1,0 +1,33 @@
+[request]
+method = "POST"
+path = "/admin/restore"
+body = """
+--hwharnessboundary\r
+Content-Disposition: form-data; name="backup_file"; filename="hookwise-config.hwbackup"\r
+Content-Type: application/octet-stream\r
+\r
+{"format": "hookwise-config", "version": 2, "configs": []}\r
+--hwharnessboundary--\r
+"""
+
+[request.headers]
+Content-Type = "multipart/form-data; boundary=hwharnessboundary"
+Cookie = "session=.eJyVkFFPgzAUhf9Ln4eBUjrKozNT97A9mKiJMeTSXgYTWmzLiDP-d2FKssQnn26-05xzz-0ngd5XuTO9lUgy0hgJDVmc1dNfWTpb5t68oR5FUTLJIom8CCkTPJbxMuFpyEoVCh7JBCVlcUHL0dehbR3JXogCVxUGrMosghpfUKvO1NrPXNXOG_sxo0Pva713M3vUoH0L3Y_w-hudY2dkRTI6c1-rqSEtFA-jZcDSSAaMFxBASqNASkSgKqUxF2OoNc105LHGAe15qXO10fk5Y3hvhdkdH6r1zS0MT0l4d9genuljc-pXm-3uOlht9ocmYOX6_sLqPFiPKgdPsmgpeMjF-CdX46CJYAvSO7T5fzpOBg3tRc-vb9JKjHk.aw3aSQ.o3xf9Gho3RfMPr9n6aUoEH-N6Y0"
+User-Agent = "hookwise-harness/1"
+X-CSRFToken = "IjlmNGM0MWNlNmIwMjQ5NjNjMzc1NjgwNGZkMDk2MWM1ZWMyNDNiMmYi.aw3aSQ.Vj87AQBFb7pANBsq1nnhmhN1bO8"
+
+[response]
+status = 403
+optional_headers = []
+
+[response.headers]
+cache-control = "no-store, no-cache, must-revalidate, max-age=0"
+content-security-policy = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws: wss:;"
+content-type = "application/json"
+expires = "0"
+pragma = "no-cache"
+strict-transport-security = "max-age=31536000; includeSubDomains"
+vary = "Cookie"
+x-content-type-options = "nosniff"
+x-frame-options = "SAMEORIGIN"
+x-xss-protection = "1; mode=block"

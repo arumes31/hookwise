@@ -1,0 +1,28 @@
+[request]
+method = "POST"
+path = "/tenantmap/add"
+body = "tenant_values=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&company_id=X"
+
+[request.headers]
+Content-Type = "application/x-www-form-urlencoded"
+Cookie = "session=.eJyVkctOwzAQRf8la4Lyfm1bhFSQisqmKkLR2J40Fo1d2ZNWBfHvuKFpC6zY-R7dO57Hhwc9tbXVveHoVd5Gc9h4NwN9_4u5NU1N-g2Vg3HMOE94WqQsb-IUOQtYAWlWloyFUdzEBUQsz0uX26LprFe9uLpCUmUQhKMCbMs0GDECVGKrpaIKDG_lDq_RbwuhpWu9N5KOgVZa0uZQCdzgD3AqcJFkDk5b5O7p5A6HEUetCYa4RSKp1nbMn_X4IaECRR1sR8cFjJbeoqk6ULA-q8H7etpMjVvNW6-KRt1L4RYchokIkKd-VhbgJwnkPvCo8MskDPNSRGnagKtn9OZ4IxCdVEOD1kqt6qHEHJf7rNzNn_ogaFYIk9Wzn8XTxcOS7hazx1mD95MGGian-6uoJTCEogbyKvdTFribZsFtEqRZnH8PUP-nw2NAQXfp8vML7lrPdw.aw3aSA.I6c38c8Vdwk0Pyr-RoX7ICJVS90"
+User-Agent = "hookwise-harness/1"
+X-CSRFToken = "IjMzYmNjNGM1ODViN2YzNWVjYjBiOGE1Njk5YmIxMjNmMzhhMmI3Nzki.aw3aSA.mpgW0aea6Ycg45e7QJkLHzNitvc"
+
+[response]
+status = 302
+optional_headers = []
+
+[response.headers]
+cache-control = "no-store, no-cache, must-revalidate, max-age=0"
+content-security-policy = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws: wss:;"
+content-type = "text/html; charset=utf-8"
+expires = "0"
+location = "/tenantmap"
+pragma = "no-cache"
+set-cookie = "session=.eJyVkttO3DAQhl8l8jVBOZ9uAVWilajoDQKtorE9JlYTe2VPdkUR7443S9ilveqV_f2afzwHv7JejeAH9Kx7emURhYNN6D08I7tgNyCGiNCAoWgH44zRNHuKhDUE2kRA0WQDZ2UZiQEcCELnL9nmbXPBYKah93Z2AlnHRitgZEf1z7-y8E71ZH-jCWKecyEKUTYlr1VeouAJb6Cs2pbzNMtV3kDG67oNvi266VB6yCs1dQ5BBlWGjrgFJ1cBjdxabagDJwa9w3Pp7xBCT-e8d5oOhkF7su6lkzjiF-EjwQnJvQT2KMI14A6XFle2BIvdI5E2z371f_L64HHuE2zXiJOwhsweXTeBOW5roSV28zGZHrdWDKzLVp61DANO00ImKMq4ahuIiwLqGETWxG2RpnUrwzoVhHzOjocdgZy0WQr0XlvTLynu8GFftbu7n3OSqEeEq8dfcZVf339_oJv72x-3Cr9dKVBcX-_PrJ7AEcoewj8LL1VJ2GmVXBZJWeX1sYH-fyo8GAxMpyrf3gEebu3I.[..]; HttpOnly; Path=/; SameSite=Lax"
+strict-transport-security = "max-age=31536000; includeSubDomains"
+vary = "Cookie"
+x-content-type-options = "nosniff"
+x-frame-options = "SAMEORIGIN"
+x-xss-protection = "1; mode=block"

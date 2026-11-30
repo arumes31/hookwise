@@ -2,6 +2,7 @@
 
 pub mod app;
 pub mod auth;
+pub mod backups;
 pub mod cli;
 pub mod connectwise_urls;
 pub mod context;
@@ -26,6 +27,7 @@ pub mod proxyfix;
 pub mod pyint;
 pub mod pyjson;
 pub mod pyrepr;
+pub mod pystr;
 pub mod pyurl;
 pub mod qr;
 pub mod rbac;
