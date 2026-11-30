@@ -26,6 +26,8 @@ hmac = "0.12"
 minijinja = { version = "2", features = ["loader", "json", "urlencode", "preserve_order", "builtins"] }
 minijinja-contrib = { version = "2", features = ["pycompat"] }
 rand = "0.9"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
+rsa = { version = "0.9", features = ["sha2", "getrandom"] }
 redis = { version = "0.32", features = ["tokio-comp", "connection-manager"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order", "arbitrary_precision"] }
@@ -37,3 +39,15 @@ tracing = "0.1"
 uuid = { version = "1", features = ["v4"] }
 
 [workspace]
+
+# Password hashing (scrypt N=32768) takes seconds unoptimised; keep debug builds near production speed.
+[profile.dev.package.scrypt]
+opt-level = 3
+[profile.dev.package.salsa20]
+opt-level = 3
+[profile.dev.package.pbkdf2]
+opt-level = 3
+[profile.dev.package.sha2]
+opt-level = 3
+[profile.dev.package.hmac]
+opt-level = 3

@@ -1,0 +1,24 @@
+[request]
+method = "GET"
+path = "/auth/entra/login"
+
+[request.headers]
+Cookie = "session=eyJjc3JmX3Rva2VuIjoiODM5ZTY3OTJiYjA1Y2FjYjUzMzJjOTA1OGRhYTA0ODgwZDU2NWQzOCJ9.aw3Zxg.sb7gS9dlzwuq0KveCBUyZc2WpjI"
+User-Agent = "hookwise-harness/1"
+
+[response]
+status = 302
+optional_headers = []
+
+[response.headers]
+cache-control = "no-store, no-cache, must-revalidate, max-age=0"
+content-security-policy = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws: wss:;"
+content-type = "text/html; charset=utf-8"
+expires = "0"
+location = "/login"
+pragma = "no-cache"
+strict-transport-security = "max-age=31536000; includeSubDomains"
+vary = "Cookie"
+x-content-type-options = "nosniff"
+x-frame-options = "SAMEORIGIN"
+x-xss-protection = "1; mode=block"

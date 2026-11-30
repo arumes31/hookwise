@@ -75,6 +75,43 @@ def migrate_and_seed() -> None:
                                       status=status, action=action, ticket_id=1000 + i if action else None,
                                       source_ip="203.0.113.7", received_at=now - timedelta(hours=i + 1)))
         db.session.commit()
+        seed_user_targets(db)
+
+
+def seed_user_targets(db) -> None:
+    """Accounts and roles the user-management cases (400-499) change or delete, with fixed ids."""
+    from werkzeug.security import generate_password_hash
+
+    from hookwise.models import RbacRole, RbacRolePermission, RbacUserRole, User
+
+    def uid(n: int) -> str:
+        return f"40000000-0000-4000-8000-{n:012d}"
+
+    pw = generate_password_hash("harness-target-pass")
+    db.session.add_all([
+        User(id=uid(1), username="u-local", password_hash=pw, role="viewer", otp_secret="JBSWY3DPEHPK3PXP", is_2fa_enabled=True),
+        User(id=uid(2), username="u-entra", password_hash=pw, role="viewer", auth_source="entra", upn="u-entra@example.test",
+             entra_tid="tenant-0001", entra_oid="oid-0002", entra_role="viewer"),
+        User(id=uid(3), username="u-disable", password_hash=pw, role="viewer"),
+        User(id=uid(4), username="u-delete", password_hash=pw, role="viewer"),
+        User(id=uid(5), username="u-nomfa", password_hash=pw, role="viewer"),
+        RbacRole(id=uid(101), key="r-edit", name="Editable", description="Changed by 478", is_builtin=False),
+        RbacRole(id=uid(102), key="r-held", name="Held", is_builtin=False),
+        RbacRole(id=uid(103), key="r-mgr", name="Manager", is_builtin=False),
+    ])
+    db.session.flush()
+    admin = User.query.filter_by(username="admin").one()
+    builtin_admin = RbacRole.query.filter_by(key="admin").one()
+    db.session.add_all([
+        # An explicit assignment, so the sign-in backfill does not skip admin's built-in role.
+        RbacUserRole(user_id=admin.id, role_id=builtin_admin.id, granted_by="seed"),
+        RbacRolePermission(role_id=uid(101), permission="dashboard:read"),
+        RbacRolePermission(role_id=uid(102), permission="dashboard:read"),
+        RbacRolePermission(role_id=uid(103), permission="user:manage"),
+        RbacUserRole(user_id=uid(1), role_id=uid(102), granted_by="seed"),
+        RbacUserRole(user_id=admin.id, role_id=uid(103), granted_by="seed"),
+    ])
+    db.session.commit()
 
 
 def login_all() -> dict:

@@ -9,6 +9,19 @@
       "path": "../core",
       "commands": [],
       "routes": [
+        "/api/entra/settings",
+        "/api/permissions",
+        "/api/roles",
+        "/api/roles/{role_id}",
+        "/api/users",
+        "/api/users/{user_id}",
+        "/api/users/{user_id}/authorization-override",
+        "/api/users/{user_id}/entra-binding",
+        "/api/users/{user_id}/mfa",
+        "/api/users/{user_id}/password",
+        "/api/users/{user_id}/roles",
+        "/auth/entra/callback",
+        "/auth/entra/login",
         "/health",
         "/login",
         "/logout",
@@ -19,6 +32,7 @@
         "/settings/account/password",
         "/settings/account/sessions/revoke-others",
         "/settings/account/sessions/{session_id}/revoke",
+        "/settings/identity",
         "/w/{config_id}"
       ],
       "switch": "RUST_ANYTHING_UNIT_HOOKWISE_CORE"
