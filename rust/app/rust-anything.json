@@ -19,6 +19,8 @@
         "/settings/account/password",
         "/settings/account/sessions/revoke-others",
         "/settings/account/sessions/{session_id}/revoke",
+        "/socket.io/",
+        "/socket.io/{*rest}",
         "/w/{config_id}"
       ],
       "switch": "RUST_ANYTHING_UNIT_HOOKWISE_CORE"

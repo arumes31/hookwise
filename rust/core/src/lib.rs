@@ -29,6 +29,7 @@ pub mod qr;
 pub mod rbac;
 pub mod route_table;
 pub mod routes;
+pub mod socketio;
 pub mod templates;
 pub mod user_sessions;
 pub mod views;

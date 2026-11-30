@@ -25,5 +25,9 @@ pub async fn app() -> Arc<App> {
 
 /// Answer one HTTP request the way the Flask app did.
 pub async fn handle(req: Request) -> Response {
+    // Flask-SocketIO's engine.io middleware answered /socket.io/ before Flask routing.
+    if req.uri().path().starts_with("/socket.io") {
+        return crate::socketio::handle(app().await, req).await;
+    }
     crate::web::handle(app().await, req).await
 }
