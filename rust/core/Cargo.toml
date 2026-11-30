@@ -14,7 +14,7 @@ axum = { version = "0.8", features = ["macros"] }
 base64 = "0.22"
 chrono = { version = "0.4", features = ["serde"] }
 flate2 = { version = "1", default-features = false, features = ["zlib"] }
-fernet = { version = "0.2", default-features = false, features = ["rustcrypto"] }
+fernet = { version = "0.2", default-features = false, features = ["rustcrypto", "fernet_danger_timestamps"] }
 scrypt = { version = "0.11", default-features = false }
 pbkdf2 = { version = "0.12", features = ["hmac"] }
 bytes = "1"

@@ -2,6 +2,7 @@
 
 pub mod app;
 pub mod auth;
+pub mod cli;
 pub mod connectwise_urls;
 pub mod context;
 pub mod crypto;
