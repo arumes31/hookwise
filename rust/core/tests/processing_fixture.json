@@ -277,6 +277,11 @@
  ],
  "regex": [
   [
+   "(a+)+$",
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa!",
+   false
+  ],
+  [
    "^db-(?=prod)",
    "DB-prod",
    true
