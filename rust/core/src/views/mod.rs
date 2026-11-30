@@ -1,6 +1,7 @@
 //! Views by module, one file each (see rust/core/PORTING.md for who owns which endpoints).
 
 pub mod dashboard;
+pub mod endpoints_processing;
 pub mod endpoints;
 pub mod forwarding;
 pub mod history;
@@ -17,6 +18,9 @@ pub async fn dispatch(endpoint: &str, cx: &mut Ctx) -> Option<Result<Resp>> {
         return Some(r);
     }
     if let Some(r) = endpoints::dispatch(endpoint, cx).await {
+        return Some(r);
+    }
+    if let Some(r) = endpoints_processing::dispatch(endpoint, cx).await {
         return Some(r);
     }
     if let Some(r) = history::dispatch(endpoint, cx).await {

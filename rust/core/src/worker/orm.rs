@@ -124,6 +124,20 @@ impl Session {
         Ok(Some(self.objs.len() - 1))
     }
 
+    /// Reload an expired object (its next attribute access in SQLAlchemy).
+    pub async fn refresh(&mut self, h: H) -> sqlx::Result<()> {
+        let o = &self.objs[h];
+        if o.deleted || o.new || !o.dirty.is_empty() {
+            return Ok(());
+        }
+        let sql = format!("SELECT * FROM \"{}\" WHERE id = $1", o.table);
+        match db::one(&self.db, sqlx::query(&sql).bind(id_of(&o.vals))).await? {
+            Some(rec) => self.objs[h].vals = rec.0,
+            None => self.objs[h].deleted = true,
+        }
+        Ok(())
+    }
+
     pub async fn get_by_id(&mut self, table: &'static str, id: &str) -> sqlx::Result<Option<H>> {
         if let Some(h) = self.objs.iter().position(|o| o.table == table && !o.deleted && id_of(&o.vals) == id) {
             return Ok(Some(h));

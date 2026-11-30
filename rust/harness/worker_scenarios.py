@@ -1,0 +1,96 @@
+"""Worker-check scenarios: a fixture overlay on the seeded database and one task call each.
+
+`python3 worker_scenarios.py list` prints the scenario names; `setup <name>` applies the overlay;
+`call <name>` prints the task call as JSON: {"task", "args", "kwargs", "retries"}.
+"""
+
+import json
+import sys
+from datetime import datetime, timedelta, timezone
+
+import psycopg2
+import redis as redis_lib
+
+A = "cfg-alpha-0000000000000000000000000000000000000000000000000001"
+B = "cfg-bravo-0000000000000000000000000000000000000000000000000002"
+LOG = "11111111-2222-3333-4444-"  # + 12 digits per scenario
+
+
+def log_id(n: int) -> str:
+    return f"{LOG}{n:012d}"
+
+
+def payload(name: str, status: int, **extra: object) -> dict:
+    return {"heartbeat": {"status": status}, "monitor": {"name": name}, "msg": f"{name} changed", **extra}
+
+
+def pw(n: int, config: str, data: dict, retries: int = 0) -> dict:
+    return {
+        "task": "hookwise.process_webhook",
+        "args": [config, data, f"req-w{n}"],
+        "kwargs": {"source_ip": "203.0.113.9", "log_id": log_id(n)},
+        "retries": retries,
+        "log": (n, config, data),
+    }
+
+
+SCENARIOS = {
+    "pw-create": pw(1, A, payload("web-9", 0, x={"token": "s3cr3t"})),
+    "pw-update": pw(2, A, payload("web-upd", 0)),
+    "pw-close": pw(3, A, payload("web-upd", 1)),
+    "pw-maintenance": pw(4, A, payload("web-m", 0)),
+    "pw-paused": pw(5, B, payload("web-p", 0)),
+    "pw-routing": pw(6, B, payload("db-prod-1", 0)),
+    "pw-fail-retry": pw(7, A, payload("web-fail", 0)),
+    "pw-fail-dlq": pw(8, A, payload("web-fail", 0), retries=4),
+    "pw-rca-resolve": pw(9, A, payload("web-rca", 0)),
+    "cleanup-logs": {"task": "hookwise.cleanup_logs", "args": [], "kwargs": {}, "retries": 0},
+    "check-timeouts": {"task": "hookwise.check_webhook_timeouts", "args": [], "kwargs": {}, "retries": 0},
+    "verify-health": {"task": "hookwise.verify_endpoint_health", "args": [], "kwargs": {}, "retries": 0},
+    "llm-rca": {"task": "hookwise.run_llm_rca", "args": [A, {"a": 1}, None], "kwargs": {}, "retries": 0},
+}
+
+
+def setup(name: str) -> None:
+    sc = SCENARIOS[name]
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    conn = psycopg2.connect("")
+    cur = conn.cursor()
+    r = redis_lib.Redis(host="redis")
+    if "log" in sc:
+        n, config, data = sc["log"]
+        cur.execute(
+            "INSERT INTO webhook_log (id, config_id, request_id, correlation_id, payload, status, source_ip, received_at, queued_at, retry_count, created_at) "
+            "VALUES (%s, %s, %s, %s, %s, 'queued', '203.0.113.9', %s, %s, 0, %s)",
+            (log_id(n), config, f"req-w{n}", f"req-w{n}", json.dumps(data), now, now, now),
+        )
+    if name == "pw-maintenance":
+        cur.execute("UPDATE webhook_config SET maintenance_windows = %s WHERE id = %s", (json.dumps([{"type": "daily", "start": "00:00", "end": "23:59"}]), A))
+    if name == "pw-routing":
+        cur.execute("UPDATE webhook_config SET is_enabled = true, auto_link_configuration_enabled = true WHERE id = %s", (B,))
+    if name == "pw-rca-resolve":
+        cur.execute("UPDATE webhook_config SET ai_rca_enabled = true, timeout_ticket_id = 7100, description_template = %s WHERE id = %s", ("{{ msg }} / {$.monitor.name} / {$.x}", A))
+    if name == "cleanup-logs":
+        r.set("hookwise_log_retention_days", "2")
+        cur.execute("UPDATE webhook_log SET created_at = %s WHERE request_id = 'req-0002'", (now - timedelta(days=3),))
+    if name == "check-timeouts":
+        cur.execute("UPDATE webhook_config SET timeout_alerts_enabled = true, timeout_hours = 1, last_seen_at = %s WHERE id = %s", (now - timedelta(hours=3), A))
+        cur.execute(
+            "UPDATE webhook_config SET is_enabled = true, timeout_alerts_enabled = true, timeout_hours = 1, timeout_ticket_id = 7002, last_seen_at = %s, last_stale_alert_at = %s WHERE id = %s",
+            (now - timedelta(hours=5), now - timedelta(hours=2), B),
+        )
+    if name == "verify-health":
+        cur.execute("UPDATE webhook_config SET priority = 'Priority 9', timeout_alerts_enabled = true, customer_id_default = 'your_company_id' WHERE id = %s", (A,))
+    conn.commit()
+    conn.close()
+
+
+if __name__ == "__main__":
+    cmd = sys.argv[1]
+    if cmd == "list":
+        print("\n".join(SCENARIOS))
+    elif cmd == "setup":
+        setup(sys.argv[2])
+    elif cmd == "call":
+        sc = {k: v for k, v in SCENARIOS[sys.argv[2]].items() if k != "log"}
+        print(json.dumps(sc))
