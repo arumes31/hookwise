@@ -1,0 +1,26 @@
+[request]
+method = "POST"
+path = "/endpoint/dry-run/cfg-bravo-0000000000000000000000000000000000000000000000000002"
+body = '{"heartbeat": {"status": 1}, "monitor": {"name": "db-prod-1"}, "msg": "up", "x": [1, 2.5, true, null]}'
+
+[request.headers]
+Content-Type = "application/json"
+Cookie = "session=.eJyVkV9LwzAUxb9Ln630X5q0ryIKOkHYEBQJd83tGl2TktypU_zuZtW6qU--5Xc45-Te5C2CDXXS241rMKqjtW1gHR2N6utfufGulWQf0QRxiZlSactEsiybvGrLZcoFInDV5lUGQohMJUnLQm5A1_uovgu9SlPtEFRQFfhuacGpSUCjBqsN1eCaTj_hofTbQujpkJ-dpl2g056s29YK1_hD-CrYI7ltYI9NOAZ8wnHFiS3BGPdIpM3KT_lvni4kNGCoh2Fy7IXJsvHo6h4MrL5p9N5_vYzEwTZdVGcTb7QKD8wEgwp5GrMqF3HBGItFmRcxa1uWFSnnqcpDn7Pr3R-B6rUZB_ReWyPHikW6ik9ur2gxzGbcr84e-PzkUVp5fXk6lzen0GzzIXcv52cXi4OoJ3CESgJFdcqrMuFFmhTHnJdJUYrPDeR_RtwFDPT7Md8_AI4Yzno.aw3qeA.Yltq3YJUqCZY6YLC1SwB1UO9SqA"
+User-Agent = "hookwise-harness/1"
+X-CSRFToken = "ImJlMmRkMWY1ODBiNmMzOWY2YjE3OGVlYTdkZjM5MmE4ODgyZDAwZjUi.aw3qeA.jB53Wb6s8yrMruo8cCC2bvO4OSQ"
+
+[response]
+status = 200
+optional_headers = []
+
+[response.headers]
+cache-control = "no-store, no-cache, must-revalidate, max-age=0"
+content-security-policy = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws: wss:;"
+content-type = "application/json"
+expires = "0"
+pragma = "no-cache"
+strict-transport-security = "max-age=31536000; includeSubDomains"
+vary = "Cookie"
+x-content-type-options = "nosniff"
+x-frame-options = "SAMEORIGIN"
+x-xss-protection = "1; mode=block"

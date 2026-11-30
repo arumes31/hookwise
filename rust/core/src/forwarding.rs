@@ -8,3 +8,10 @@ pub async fn stage_customer_deliveries(tx: &mut sqlx::PgConnection, log_id: &str
     let _ = (tx, log_id, config_id, request_id, data);
     Ok(())
 }
+
+/// `dispatch_customer_deliveries(limit)`: claim and send due deliveries; {"delivered", "failed"}.
+/// Stub signature added by the worker port (the forwarding port fills it in).
+pub async fn dispatch_customer_deliveries(app: &crate::app::App, limit: i64) -> anyhow::Result<Json> {
+    let _ = (app, limit);
+    Ok(serde_json::json!({"delivered": 0, "failed": 0}))
+}

@@ -1,0 +1,23 @@
+[request]
+method = "GET"
+path = "/api/cw/items/2"
+
+[request.headers]
+Cookie = "session=.eJyVkN1OwzAMhd8l1xtKu7Rpe4lASPyKTWIIhKo0cddqXVISd7Ah3p20UDGxK-58PvnYx_4gosMqd6azEkhGGiNFQyYD3R9j6WyZo1mD9rBMuIqkmIVRESRBSWXE04TOShUncZkyHvKAz6AIvK8Fu3Eke_ZzVY2ZBaE8VcJVhRFWjQC0ak2tMRNWVvUWDtHfFgSHh_rN1tgbqtqhsbux_1ei3XntQPrSyy0MF43aoBjsDhBrvXKjH0ELjRvRHoPvjS8_1-XQGlmRLBx1Vyv_JCqZjBRNpgUt6ZQxyqZFxNKpiJliVMmUx_1Ua5r-z50DO4RwrjY6HybEV3erm4czZxeg1Pz6NFwvcnqBuE-XzfwW3s8VW74-XT7eR-zA6lBYBJULJFnA05hyFtDohCYpjTmfDJvy_yTsDVps-pTGHyj8V8nnF5g2u1Q.aw3qeQ.UDJh1Bw34kWZHoBaWTqDSq-qXAs"
+User-Agent = "hookwise-harness/1"
+
+[response]
+status = 200
+optional_headers = []
+
+[response.headers]
+cache-control = "no-store, no-cache, must-revalidate, max-age=0"
+content-security-policy = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws: wss:;"
+content-type = "application/json"
+expires = "0"
+pragma = "no-cache"
+strict-transport-security = "max-age=31536000; includeSubDomains"
+vary = "Cookie"
+x-content-type-options = "nosniff"
+x-frame-options = "SAMEORIGIN"
+x-xss-protection = "1; mode=block"

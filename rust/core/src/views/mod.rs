@@ -2,6 +2,7 @@
 
 pub mod dashboard;
 pub mod dashboard_api;
+pub mod endpoints_processing;
 pub mod endpoints;
 pub mod endpoints_bulk;
 pub mod forwarding;
@@ -22,6 +23,9 @@ pub async fn dispatch(endpoint: &str, cx: &mut Ctx) -> Option<Result<Resp>> {
         return Some(r);
     }
     if let Some(r) = endpoints::dispatch(endpoint, cx).await {
+        return Some(r);
+    }
+    if let Some(r) = endpoints_processing::dispatch(endpoint, cx).await {
         return Some(r);
     }
     if let Some(r) = history::dispatch(endpoint, cx).await {

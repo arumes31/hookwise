@@ -1,0 +1,25 @@
+[request]
+method = "POST"
+path = "/endpoint/dry-run/cfg-alpha-0000000000000000000000000000000000000000000000000001"
+body = '{"heartbeat": {"status": 0}, "monitor": {"name": "web-1 #CW-ACME2"}, "msg": "down"}'
+
+[request.headers]
+Content-Type = "application/json"
+User-Agent = "hookwise-harness/1"
+
+[response]
+status = 400
+optional_headers = []
+
+[response.headers]
+cache-control = "no-store, no-cache, must-revalidate, max-age=0"
+content-security-policy = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws: wss:;"
+content-type = "text/html; charset=utf-8"
+expires = "0"
+pragma = "no-cache"
+set-cookie = "session=[..]; HttpOnly; Path=/; SameSite=Lax"
+strict-transport-security = "max-age=31536000; includeSubDomains"
+vary = "Cookie"
+x-content-type-options = "nosniff"
+x-frame-options = "SAMEORIGIN"
+x-xss-protection = "1; mode=block"
