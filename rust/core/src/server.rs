@@ -35,6 +35,37 @@ pub async fn shutdown_signal() {
     }
 }
 
+/// Container healthchecks (replacing the python/celery probes): `web` asks /health, `worker`
+/// and `beat` check the heartbeat keys those processes refresh.
+pub async fn healthcheck(what: &str) -> i32 {
+    match what {
+        "web" => {
+            let port = std::env::var("PORT").unwrap_or_else(|_| "5000".into());
+            let ok = async {
+                let mut s = tokio::net::TcpStream::connect(format!("127.0.0.1:{port}")).await.ok()?;
+                use tokio::io::{AsyncReadExt, AsyncWriteExt};
+                s.write_all(b"GET /health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n").await.ok()?;
+                let mut buf = vec![0u8; 64];
+                let n = s.read(&mut buf).await.ok()?;
+                Some(buf[..n].starts_with(b"HTTP/1.1 200"))
+            };
+            match tokio::time::timeout(std::time::Duration::from_secs(3), ok).await {
+                Ok(Some(true)) => 0,
+                _ => 1,
+            }
+        }
+        "worker" | "beat" => {
+            let Ok(cfg) = crate::app::Config::from_env() else { return 1 };
+            let Ok(client) = redis::Client::open(cfg.redis_url.as_str()) else { return 1 };
+            let Ok(mut conn) = client.get_multiplexed_async_connection().await else { return 1 };
+            let key = format!("hookwise:{what}:heartbeat");
+            let exists: redis::RedisResult<bool> = redis::AsyncCommands::exists(&mut conn, key).await;
+            if exists.unwrap_or(false) { 0 } else { 1 }
+        }
+        _ => 2,
+    }
+}
+
 const USAGE: &str = "Usage: hookwise <command>\n\nCommands:\n  serve                    Run the web app (default)\n  worker                   Run the background worker\n  beat                     Run the scheduler\n  migrate                  Upgrade the database schema to head\n  bootstrap-admin [--reset-password]\n  clear-cw-cache\n  rotate-encryption-key\n";
 
 /// Run one subcommand; returns the process exit code.
@@ -64,6 +95,7 @@ pub async fn run(args: &[String]) -> i32 {
                 }
                 Ok(outcome.code)
             }
+            "healthcheck" => Ok(healthcheck(args.get(1).map(String::as_str).unwrap_or("web")).await),
             "-h" | "--help" | "help" => {
                 print!("{USAGE}");
                 Ok(0)
