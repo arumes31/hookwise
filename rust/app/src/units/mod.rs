@@ -16,11 +16,68 @@ fn sent_to_original(unit: &str) -> bool {
     std::env::var(format!("RUST_ANYTHING_UNIT_{unit}")).is_ok_and(|v| v == "original")
 }
 
+/// The parameters of `route` (`/users/{id}`, `/files/{*rest}`) in `path`, percent-decoded; one
+/// whose escapes are not UTF-8 stays as sent.
+fn path_params(route: &str, path: &str) -> HashMap<String, String> {
+    let mut out = HashMap::new();
+    let mut segments = path.trim_start_matches('/').split('/');
+    for part in route.trim_start_matches('/').split('/') {
+        if let Some(name) = part.strip_prefix("{*").and_then(|p| p.strip_suffix('}')) {
+            let rest: Vec<&str> = segments.by_ref().collect();
+            out.insert(name.to_string(), decode(&rest.join("/")));
+            break;
+        }
+        let segment = segments.next().unwrap_or_default();
+        if let Some(name) = part.strip_prefix('{').and_then(|p| p.strip_suffix('}')) {
+            out.insert(name.to_string(), decode(segment));
+        }
+    }
+    out
+}
+
+fn decode(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        let hex = |at: usize| bytes.get(at).and_then(|b| char::from(*b).to_digit(16));
+        if bytes[i] == b'%'
+            && let (Some(high), Some(low)) = (hex(i + 1), hex(i + 2))
+        {
+            out.push((high * 16 + low) as u8);
+            i += 3;
+        } else {
+            out.push(bytes[i]);
+            i += 1;
+        }
+    }
+    String::from_utf8(out).unwrap_or_else(|_| text.to_string())
+}
+
 pub fn router() -> Router<Original> {
     Router::new()
-        .route("/health", any(route_0))
-        .route("/login", any(route_1))
-        .route("/readyz", any(route_2))
+        .route("/", any(route_0))
+        .route("/api/activity/events/{log_id}/annotation", any(route_1))
+        .route("/api/activity/history", any(route_2))
+        .route("/api/activity/stream", any(route_3))
+        .route("/api/dashboard/analytics", any(route_4))
+        .route("/api/dashboard/overview", any(route_5))
+        .route("/api/dashboard/preferences", any(route_6))
+        .route("/api/endpoints/summary", any(route_7))
+        .route("/api/health/llm", any(route_8))
+        .route("/api/stats", any(route_9))
+        .route("/api/stats/history", any(route_10))
+        .route("/api/webhooks/{config_id}/detail", any(route_11))
+        .route("/favicon.ico", any(route_12))
+        .route("/health", any(route_13))
+        .route("/health/llm", any(route_14))
+        .route("/health/services", any(route_15))
+        .route("/login", any(route_16))
+        .route("/metrics", any(route_17))
+        .route("/readyz", any(route_18))
+        .route("/static/{*filename}", any(route_19))
+        .route("/webhooks", any(route_20))
+        .route("/webhooks/{config_id}", any(route_21))
         .fallback(original::proxy)
 }
 
@@ -28,19 +85,172 @@ async fn route_0(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
-    hookwise_core::handle("/health", HashMap::new(), req).await
+    hookwise_core::handle("/", HashMap::new(), req).await
 }
 
 async fn route_1(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
-    hookwise_core::handle("/login", HashMap::new(), req).await
+    hookwise_core::handle(
+        "/api/activity/events/{log_id}/annotation",
+        path_params("/api/activity/events/{log_id}/annotation", req.uri().path()),
+        req,
+    )
+    .await
 }
 
 async fn route_2(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
+    hookwise_core::handle("/api/activity/history", HashMap::new(), req).await
+}
+
+async fn route_3(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle("/api/activity/stream", HashMap::new(), req).await
+}
+
+async fn route_4(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle("/api/dashboard/analytics", HashMap::new(), req).await
+}
+
+async fn route_5(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle("/api/dashboard/overview", HashMap::new(), req).await
+}
+
+async fn route_6(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle("/api/dashboard/preferences", HashMap::new(), req).await
+}
+
+async fn route_7(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle("/api/endpoints/summary", HashMap::new(), req).await
+}
+
+async fn route_8(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle("/api/health/llm", HashMap::new(), req).await
+}
+
+async fn route_9(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle("/api/stats", HashMap::new(), req).await
+}
+
+async fn route_10(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle("/api/stats/history", HashMap::new(), req).await
+}
+
+async fn route_11(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle(
+        "/api/webhooks/{config_id}/detail",
+        path_params("/api/webhooks/{config_id}/detail", req.uri().path()),
+        req,
+    )
+    .await
+}
+
+async fn route_12(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle("/favicon.ico", HashMap::new(), req).await
+}
+
+async fn route_13(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle("/health", HashMap::new(), req).await
+}
+
+async fn route_14(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle("/health/llm", HashMap::new(), req).await
+}
+
+async fn route_15(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle("/health/services", HashMap::new(), req).await
+}
+
+async fn route_16(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle("/login", HashMap::new(), req).await
+}
+
+async fn route_17(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle("/metrics", HashMap::new(), req).await
+}
+
+async fn route_18(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
     hookwise_core::handle("/readyz", HashMap::new(), req).await
+}
+
+async fn route_19(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle(
+        "/static/{*filename}",
+        path_params("/static/{*filename}", req.uri().path()),
+        req,
+    )
+    .await
+}
+
+async fn route_20(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle("/webhooks", HashMap::new(), req).await
+}
+
+async fn route_21(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle(
+        "/webhooks/{config_id}",
+        path_params("/webhooks/{config_id}", req.uri().path()),
+        req,
+    )
+    .await
 }

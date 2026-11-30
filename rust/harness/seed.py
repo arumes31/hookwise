@@ -75,6 +75,52 @@ def migrate_and_seed() -> None:
                                       status=status, action=action, ticket_id=1000 + i if action else None,
                                       source_ip="203.0.113.7", received_at=now - timedelta(hours=i + 1)))
         db.session.commit()
+        seed_dashboard(db, now)
+
+
+# Dashboard fixture (cases/dashboard.py): a pinned, stale, unhealthy endpoint with tags and
+# multi-day logs, a draft and an archived endpoint. Times stay clear of rounding boundaries.
+CHARLIE = "cfg-charlie-000000000000000000000000000000000000000000000000003"
+ANNOTATED_LOG = "00000000-0000-4000-8000-000000000101"
+
+
+def seed_dashboard(db, now: datetime) -> None:
+    from hookwise.models import EndpointTag, WebhookConfig, WebhookLog
+
+    charlie = WebhookConfig(id=CHARLIE, name="Charlie heartbeat", bearer_token="charlie-bearer-token-0003",
+                            bearer_token_last4="0003", board="Ops Board", customer_id_default="Globex",
+                            is_pinned=True, display_order=0, timeout_alerts_enabled=True, timeout_hours=2,
+                            last_seen_at=now - timedelta(hours=5), last_rotated_at=now - timedelta(days=9, hours=23),
+                            last_stale_alert_at=now - timedelta(hours=1), config_health_status="WARNING",
+                            config_health_message="Token expires soon", last_ip="198.51.100.4",
+                            stale_checked_at=now - timedelta(minutes=30), stale_check_result="create_failed",
+                            stale_check_error="ConnectWise unreachable")
+    charlie.tags = [EndpointTag(id="tag-prod-0001", name="prod"), EndpointTag(id="tag-uptime-0002", name="uptime")]
+    delta = WebhookConfig(id="cfg-delta-draft-0000000000000000000000000000000000000000000004", name="Delta draft",
+                          bearer_token="delta-bearer-token-0004", is_draft=True, display_order=3)
+    echo = WebhookConfig(id="cfg-echo-archived-00000000000000000000000000000000000000000005", name="Echo archived",
+                         bearer_token="echo-bearer-token-0005", display_order=4, archived_at=now - timedelta(days=2))
+    db.session.add_all([charlie, delta, echo])
+    db.session.flush()
+    logs = [  # (id, created_at offset, status, action, ticket, processing_time, error, payload)
+        (None, timedelta(days=2, hours=1), "processed", "close", 2001, 0.25, None, {"heartbeat": {"status": 1}}),
+        (None, timedelta(minutes=50), "skipped", None, None, 0.1, "duplicate alert", {"heartbeat": {"status": 0}}),
+        (ANNOTATED_LOG, timedelta(minutes=40), "processed", "update", 2002, 1.5, None,
+         {"token": "abc", "nested": {"password": "x", "ok": 1, "list": [{"api_key": "k"}]}, "monitor": "db-1"}),
+    ]
+    for i, (log_id, ago, status, action, ticket, ptime, error, payload) in enumerate(logs):
+        db.session.add(WebhookLog(id=log_id or f"00000000-0000-4000-8000-0000000002{i:02d}", config_id=CHARLIE,
+                                  request_id=f"req-c{i:03d}", payload=json.dumps(payload), status=status,
+                                  action=action, ticket_id=ticket, processing_time=ptime, error_message=error,
+                                  source_ip="198.51.100.4", received_at=now - ago, created_at=now - ago))
+    db.session.commit()
+    # Redis-backed Prometheus counters for /metrics (one label value needs escaping).
+    from hookwise.metrics import log_psa_task, log_webhook_processed
+
+    for _ in range(3):
+        log_webhook_processed(CHARLIE, "processed")
+    log_webhook_processed('cfg "quoted" \\ name', "failed")
+    log_psa_task("close", "success")
 
 
 def login_all() -> dict:

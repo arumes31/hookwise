@@ -242,7 +242,7 @@ fn accept_best(header: &str) -> Option<String> {
 }
 
 pub fn bool_env(name: &str, default: &str) -> bool {
-    std::env::var(name).unwrap_or_else(|_| default.into()).to_ascii_lowercase() == "true"
+    std::env::var(name).unwrap_or_else(|_| default.into()).eq_ignore_ascii_case("true")
 }
 
 /// Render a template with Flask's context: request, session, g, helpers and context processors.

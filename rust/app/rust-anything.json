@@ -9,9 +9,28 @@
       "path": "../core",
       "commands": [],
       "routes": [
+        "/",
+        "/api/activity/events/{log_id}/annotation",
+        "/api/activity/history",
+        "/api/activity/stream",
+        "/api/dashboard/analytics",
+        "/api/dashboard/overview",
+        "/api/dashboard/preferences",
+        "/api/endpoints/summary",
+        "/api/health/llm",
+        "/api/stats",
+        "/api/stats/history",
+        "/api/webhooks/{config_id}/detail",
+        "/favicon.ico",
         "/health",
+        "/health/llm",
+        "/health/services",
         "/login",
-        "/readyz"
+        "/metrics",
+        "/readyz",
+        "/static/{*filename}",
+        "/webhooks",
+        "/webhooks/{config_id}"
       ],
       "switch": "RUST_ANYTHING_UNIT_HOOKWISE_CORE"
     }
