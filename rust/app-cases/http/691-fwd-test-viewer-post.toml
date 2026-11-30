@@ -1,0 +1,26 @@
+[request]
+method = "POST"
+path = "/customer-webhooks/00000000-0000-4000-8000-000000000601/test"
+body = "payload=%7B%22Tenant%22%3A+%22contoso.example%22%2C+%22TaskInfo%22%3A+%7B%22Command%22%3A+%22Get-CIPPAlertDefenderIncidents%22%7D%2C+%22token%22%3A+%22secret-value%22%2C+%22Results%22%3A+%5B%7B%22IncidentName%22%3A+%22Ransomware%22%2C+%22Severity%22%3A+%22High%22%2C+%22Status%22%3A+%22Active%22%2C+%22Score%22%3A+80%2C+%22IncidentUrl%22%3A+%22https%3A%2F%2Fsecurity.microsoft.com%2Fincidents%2F1%22%2C+%22x-ms-client-principal%22%3A+%22id%22%7D%2C+%7B%22IncidentName%22%3A+%22Info+only%22%2C+%22Severity%22%3A+%22Informational%22%2C+%22Status%22%3A+%22Resolved%22%2C+%22Score%22%3A+10%7D%5D%7D"
+
+[request.headers]
+Content-Type = "application/x-www-form-urlencoded"
+Cookie = "session=.eJyVj0tLAzEUhf9L1h2ZV5LJ7ASxilCkCx-IhJvkthOcJkOSaVHxvzutDhRcufy-cE7O_SQwpk5GPwaNpCW919CTxcl-_NU6ho1M_g3dJI0GyrWoG9Ro8oqhKVSd86ZkxmxUpYBXBTXVZsoNGHaRtC_EQOyUh2DagGCmF3Rm8NalmTsbkw_vM0ZMybptnDmhA5d2MPyI199qiYPXHWnLmUdrpoV5WQtkLM-UEE1Ws1pnYFSZUQp1JRhVTcOn0uD745F7iwcMp09jtN7JU8da9lGnYuvpVfkk-Xp19wzXt5dyv7xfWr1_gEdcBnOzSu5wFo0JQkIjIZG24ILlrBGFuKCUi5KzBRkjBvmfjceAg93Zzq9vGbCNAQ.aw3WNw.0nUh5pY7n0aFrxU5-MhawkNZh10"
+User-Agent = "hookwise-harness/1"
+X-CSRFToken = "ImRjYTU3Yzk0OGVjZWQwMzZlZDFiNDA3ODI2ZGRmYjNiYTczMTVkM2Yi.aw3WNw.tY2BGr7oag2tCmb9oLb1T2dNA7U"
+
+[response]
+status = 403
+optional_headers = []
+
+[response.headers]
+cache-control = "no-store, no-cache, must-revalidate, max-age=0"
+content-security-policy = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws: wss:;"
+content-type = "application/json"
+expires = "0"
+pragma = "no-cache"
+strict-transport-security = "max-age=31536000; includeSubDomains"
+vary = "Cookie"
+x-content-type-options = "nosniff"
+x-frame-options = "SAMEORIGIN"
+x-xss-protection = "1; mode=block"

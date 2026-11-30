@@ -1,0 +1,28 @@
+[request]
+method = "POST"
+path = "/customer-webhooks/new"
+body = "name=Minimal&company_id=ACME&config_id=cfg-alpha-0000000000000000000000000000000000000000000000000001&target_url=https%3A%2F%2Fmin.example.com%2F"
+
+[request.headers]
+Content-Type = "application/x-www-form-urlencoded"
+Cookie = "session=.eJyVkMtOwzAQRf8l6xblVSfOjkVbFohNHwgQihx7TFwaO7InQQXx7ziBiIqu2M09mjtzZz4C1mFdOtNZDkERHA1nx2A20vdLzJ2VJZpX0B5SkkQ8ShOZEyozEgoaxVkKUSWrRVxlCZe5zMJo4X0t2MYFxZOfKxQWFpjwVDBXV4ZZMQHQojVKY8Esr1UP5-hvC4LDc_1mFQ6GWjk09jT1_0q0J68dcF962cN40aQNstHuAFHpFzf5ETTT2LD2EnxvfP65roTW8Doo4kl3SvgnER7xjCdknkgu5mmVhXNKuJznUkoGccrymPmp1hyHP3cO7BjCOWV0OU5Y799Xau_6bby5Xa7hhjenfgmHZvd4vzX9XXdoFrDi7nqzezizOmQWQZQMgyLKKAlJTiN6lYQhSWg6GzeV_0k4GDRrhpTGH8j8V4PPLwUPvmg.aw3WNw.5GAEkvG2W17AD7ytw2vH5-uZ2dw"
+User-Agent = "hookwise-harness/1"
+X-CSRFToken = "Ijk2MzFjMTQzZjg2OWY3NjBkOTEyNzRlMWJmYjUyYjczY2Y4ZjcwMTUi.aw3WNw._RkAVREWwKSkgOECpKvFgo0yUs8"
+
+[response]
+status = 302
+optional_headers = []
+
+[response.headers]
+cache-control = "no-store, no-cache, must-revalidate, max-age=0"
+content-security-policy = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws: wss:;"
+content-type = "text/html; charset=utf-8"
+expires = "0"
+location = "/customer-webhooks"
+pragma = "no-cache"
+set-cookie = "session=.eJyVUstu2zAQ_BWDZzvQy3rdeojTQ9FLHkVbGAK1XEZMLVLgrhQ4Qf69lFKhRnPqiZwBZ3dmwFfR6JOkDknUP1_FhsMhaARAIrEVB-efpVfGPm7AWYvAzm8ekQY00KHnK3F8O26FHLlryI0eUNTi5ECexDv78pEG8rph9wttIKs8jSHOUl3mlS7ySFVxUmQYt7rdJ22Rgi51EcX7oBvQ97PLMFcZrj1KFVgVzLcueFwJtGpwxnItPXRmwkvq3yeMxJf42RueBZ2hEPS8vv8L2Z8DJoRwDXDCJdGKHctFTsgcKqNVz2il5V4OH4n3jcc_6RocHHSiTlY8GhVKyiGGAtJ8l2pQu6wtol2Vg96VWmuJSSbLRIap3p3mnkdCv5ggMs42y4Sbh5eDeaDpLrn9cn2Dn6E_T9f41N__-Hbnpq_jU7_HA9Cn2_vvF1Ji6RlVI8OviIsqj_KyiqurNIrytMq2y6bmfxzOAiv72aULAWVoVbz9BgZX1l0.[..]; HttpOnly; Path=/; SameSite=Lax"
+strict-transport-security = "max-age=31536000; includeSubDomains"
+vary = "Cookie"
+x-content-type-options = "nosniff"
+x-frame-options = "SAMEORIGIN"
+x-xss-protection = "1; mode=block"

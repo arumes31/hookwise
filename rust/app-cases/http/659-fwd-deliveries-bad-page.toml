@@ -1,0 +1,23 @@
+[request]
+method = "GET"
+path = "/customer-webhooks/00000000-0000-4000-8000-000000000601/deliveries?page=abc"
+
+[request.headers]
+Cookie = "session=.eJyVkMtOwzAQRf8l6xblVSfOjkVbFohNHwgQihx7TFwaO7InQQXx7ziBiIqu2M09mjtzZz4C1mFdOtNZDkERHA1nx2A20vdLzJ2VJZpX0B5SkkQ8ShOZEyozEgoaxVkKUSWrRVxlCZe5zMJo4X0t2MYFxZOfKxQWFpjwVDBXV4ZZMQHQojVKY8Esr1UP5-hvC4LDc_1mFQ6GWjk09jT1_0q0J68dcF962cN40aQNstHuAFHpFzf5ETTT2LD2EnxvfP65roTW8Doo4kl3SvgnER7xjCdknkgu5mmVhXNKuJznUkoGccrymPmp1hyHP3cO7BjCOWV0OU5Y799Xau_6bby5Xa7hhjenfgmHZvd4vzX9XXdoFrDi7nqzezizOmQWQZQMgyLKKAlJTiN6lYQhSWg6GzeV_0k4GDRrhpTGH8j8V4PPLwUPvmg.aw3WNw.5GAEkvG2W17AD7ytw2vH5-uZ2dw"
+User-Agent = "hookwise-harness/1"
+
+[response]
+status = 200
+optional_headers = []
+
+[response.headers]
+cache-control = "no-store, no-cache, must-revalidate, max-age=0"
+content-security-policy = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws: wss:;"
+content-type = "text/html; charset=utf-8"
+expires = "0"
+pragma = "no-cache"
+strict-transport-security = "max-age=31536000; includeSubDomains"
+vary = "Cookie"
+x-content-type-options = "nosniff"
+x-frame-options = "SAMEORIGIN"
+x-xss-protection = "1; mode=block"

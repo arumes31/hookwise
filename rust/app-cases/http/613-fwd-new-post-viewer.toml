@@ -1,0 +1,26 @@
+[request]
+method = "POST"
+path = "/customer-webhooks/new"
+body = "severity_filter_present=1&status_filter_present=1&name=Contoso+alarm&company_id=ACME&config_id=cfg-alpha-0000000000000000000000000000000000000000000000000001&target_slot=new&target_url=https%3A%2F%2Fnew.example.com%2Fhook&payload_format=hookwise&severity_path=%24.Results%5B%2A%5D.Severity&minimum_severity=high&bearer_token=new-bearer&comment=Neu&is_enabled=on"
+
+[request.headers]
+Content-Type = "application/x-www-form-urlencoded"
+Cookie = "session=.eJyVj0tLAzEUhf9L1h2ZV5LJ7ASxilCkCx-IhJvkthOcJkOSaVHxvzutDhRcufy-cE7O_SQwpk5GPwaNpCW919CTxcl-_NU6ho1M_g3dJI0GyrWoG9Ro8oqhKVSd86ZkxmxUpYBXBTXVZsoNGHaRtC_EQOyUh2DagGCmF3Rm8NalmTsbkw_vM0ZMybptnDmhA5d2MPyI199qiYPXHWnLmUdrpoV5WQtkLM-UEE1Ws1pnYFSZUQp1JRhVTcOn0uD745F7iwcMp09jtN7JU8da9lGnYuvpVfkk-Xp19wzXt5dyv7xfWr1_gEdcBnOzSu5wFo0JQkIjIZG24ILlrBGFuKCUi5KzBRkjBvmfjceAg93Zzq9vGbCNAQ.aw3WNw.0nUh5pY7n0aFrxU5-MhawkNZh10"
+User-Agent = "hookwise-harness/1"
+X-CSRFToken = "ImRjYTU3Yzk0OGVjZWQwMzZlZDFiNDA3ODI2ZGRmYjNiYTczMTVkM2Yi.aw3WNw.tY2BGr7oag2tCmb9oLb1T2dNA7U"
+
+[response]
+status = 403
+optional_headers = []
+
+[response.headers]
+cache-control = "no-store, no-cache, must-revalidate, max-age=0"
+content-security-policy = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws: wss:;"
+content-type = "application/json"
+expires = "0"
+pragma = "no-cache"
+strict-transport-security = "max-age=31536000; includeSubDomains"
+vary = "Cookie"
+x-content-type-options = "nosniff"
+x-frame-options = "SAMEORIGIN"
+x-xss-protection = "1; mode=block"

@@ -1,0 +1,28 @@
+[request]
+method = "POST"
+path = "/customer-webhooks/00000000-0000-4000-8000-000000000601/edit"
+body = "severity_filter_present=1&status_filter_present=1&name=ACME+on-call+2&company_id=ACME&config_id=cfg-alpha-0000000000000000000000000000000000000000000000000001&payload_format=hookwise&severity_path=%24.Results%5B%2A%5D.Severity&minimum_severity=high&is_enabled=on&target_slot=0&target_url=https%3A%2F%2Fmoved.example.com%2Fhook&target_slot=1&target_url="
+
+[request.headers]
+Content-Type = "application/x-www-form-urlencoded"
+Cookie = "session=.eJyVkc1OwzAQhN8lZ4rSNEntHCkXLlXFjwRCKFrb68YisSN7U1QQ744bCC1w4ub5NLNej98SGKipgxu8xKRKWiehTc5G-voXy-B1Te4ZbYRM5_McQWsmcqXTQmeFYlownnGQSwGCF_NC8kXM9ei7kFSPca4yVHkEFamC0AgHXk0AreqdsVSBl43Z4Sn6bSEMdKpfvKFDoDGBnN9XClv8Ab4GHCX5fdQBZTxGucPxiZN2BGM8IJGx2zDlv_V0IaEFSx30k-MIJssQ0FcdWNh-q9H79NVMjb2TTVJlkx6MOhQMIBYK1CzNFM5ynZYzprSe5VLExkuWFZzHed61hz8C1Rk7LhiCcbYeR9zy2ysUxe461nXpzbPtROva-4uH-_zOrjY34npzudqv18WNO4kGAk-oaqCkmi95mZaMz_l5umRLxhafL6j_s-IhYKE7rvn-AVlb02A.aw3WNw.RQwsod2LqLaOqF8LJKPnsbOGbAE"
+User-Agent = "hookwise-harness/1"
+X-CSRFToken = "IjhmNDE0ZWFmZjhiNGRmMDVmMjVkOGZiODkyOWFjN2JhYjk1MTVjOTMi.aw3WNw.sk4uGWOxyFb572Z3Ww5__OLfvX8"
+
+[response]
+status = 302
+optional_headers = []
+
+[response.headers]
+cache-control = "no-store, no-cache, must-revalidate, max-age=0"
+content-security-policy = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws: wss:;"
+content-type = "text/html; charset=utf-8"
+expires = "0"
+location = "/customer-webhooks"
+pragma = "no-cache"
+set-cookie = "session=.eJyVUsFO4zAU_JXKZ4rSNGntHBe0EheEgJVYraro2X5uLBI7sl-KCuLf1wmEdndPe4pnNPM8b5w3VpsWYoORVb_e2ILSh8VBKYyRXbDvPrxA0NbtF8o7h4p8WOwx9mhVg4Eu2e59d8FgoKaOfggKWcVar6BlH-zrv7SKwdTkn9ElkptiVSAYw2WhTVaavNTcSC5yAWorQYpyVSqxTr4eQzemTHO1pSog6MTqFF76lHEm0OneW0cVBNXYA55Tf0sII53jl2BpNDQ2pkWPlcYW_yA-B5wghWPCEVU6JnjAacUZe4LJHpEodRhn_xeeLyR04KiDflaciFkyRAxVBw72X2jS7j6bqbH3qmFVPuPB6rFgALnWoJdZrnFZmGyz5NqYZaFkanzD81KINC_4dnwj0J11U8AYrXf1NOJRPN6gLA_3qa7rYJ9dJ1vfPn37-VT8cFd3D_L-7vrqeHtbPvgzayQIhLqG9EuttmKTbbhYictsy7ecrz82qP8n4mhw0J1ivv8GyHDrVQ.[..]; HttpOnly; Path=/; SameSite=Lax"
+strict-transport-security = "max-age=31536000; includeSubDomains"
+vary = "Cookie"
+x-content-type-options = "nosniff"
+x-frame-options = "SAMEORIGIN"
+x-xss-protection = "1; mode=block"

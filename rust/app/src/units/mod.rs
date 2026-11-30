@@ -56,20 +56,20 @@ fn decode(text: &str) -> String {
 
 pub fn router() -> Router<Original> {
     Router::new()
-        .route("/health", any(route_0))
-        .route("/login", any(route_1))
-        .route("/logout", any(route_2))
-        .route("/readyz", any(route_3))
-        .route("/settings/2fa/disable", any(route_4))
-        .route("/settings/2fa/setup", any(route_5))
-        .route("/settings/account", any(route_6))
-        .route("/settings/account/password", any(route_7))
-        .route("/settings/account/sessions/revoke-others", any(route_8))
+        .route("/customer-webhooks", any(route_0))
+        .route("/customer-webhooks/new", any(route_1))
+        .route("/customer-webhooks/{webhook_id}/deliveries", any(route_2))
         .route(
-            "/settings/account/sessions/{session_id}/revoke",
-            any(route_9),
+            "/customer-webhooks/{webhook_id}/deliveries/clear",
+            any(route_3),
         )
-        .route("/w/{config_id}", any(route_10))
+        .route("/customer-webhooks/{webhook_id}/edit", any(route_4))
+        .route(
+            "/customer-webhooks/{webhook_id}/targets/{target_index}/reveal",
+            any(route_5),
+        )
+        .route("/customer-webhooks/{webhook_id}/test", any(route_6))
+        .route("/customer-webhooks/{webhook_id}/toggle", any(route_7))
         .fallback(original::proxy)
 }
 
@@ -77,78 +77,24 @@ async fn route_0(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
-    hookwise_core::handle("/health", HashMap::new(), req).await
+    hookwise_core::handle("/customer-webhooks", HashMap::new(), req).await
 }
 
 async fn route_1(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
-    hookwise_core::handle("/login", HashMap::new(), req).await
+    hookwise_core::handle("/customer-webhooks/new", HashMap::new(), req).await
 }
 
 async fn route_2(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
-    hookwise_core::handle("/logout", HashMap::new(), req).await
-}
-
-async fn route_3(State(original): State<Original>, req: Request) -> Response {
-    if sent_to_original("HOOKWISE_CORE") {
-        return original::proxy(State(original), req).await;
-    }
-    hookwise_core::handle("/readyz", HashMap::new(), req).await
-}
-
-async fn route_4(State(original): State<Original>, req: Request) -> Response {
-    if sent_to_original("HOOKWISE_CORE") {
-        return original::proxy(State(original), req).await;
-    }
-    hookwise_core::handle("/settings/2fa/disable", HashMap::new(), req).await
-}
-
-async fn route_5(State(original): State<Original>, req: Request) -> Response {
-    if sent_to_original("HOOKWISE_CORE") {
-        return original::proxy(State(original), req).await;
-    }
-    hookwise_core::handle("/settings/2fa/setup", HashMap::new(), req).await
-}
-
-async fn route_6(State(original): State<Original>, req: Request) -> Response {
-    if sent_to_original("HOOKWISE_CORE") {
-        return original::proxy(State(original), req).await;
-    }
-    hookwise_core::handle("/settings/account", HashMap::new(), req).await
-}
-
-async fn route_7(State(original): State<Original>, req: Request) -> Response {
-    if sent_to_original("HOOKWISE_CORE") {
-        return original::proxy(State(original), req).await;
-    }
-    hookwise_core::handle("/settings/account/password", HashMap::new(), req).await
-}
-
-async fn route_8(State(original): State<Original>, req: Request) -> Response {
-    if sent_to_original("HOOKWISE_CORE") {
-        return original::proxy(State(original), req).await;
-    }
     hookwise_core::handle(
-        "/settings/account/sessions/revoke-others",
-        HashMap::new(),
-        req,
-    )
-    .await
-}
-
-async fn route_9(State(original): State<Original>, req: Request) -> Response {
-    if sent_to_original("HOOKWISE_CORE") {
-        return original::proxy(State(original), req).await;
-    }
-    hookwise_core::handle(
-        "/settings/account/sessions/{session_id}/revoke",
+        "/customer-webhooks/{webhook_id}/deliveries",
         path_params(
-            "/settings/account/sessions/{session_id}/revoke",
+            "/customer-webhooks/{webhook_id}/deliveries",
             req.uri().path(),
         ),
         req,
@@ -156,13 +102,67 @@ async fn route_9(State(original): State<Original>, req: Request) -> Response {
     .await
 }
 
-async fn route_10(State(original): State<Original>, req: Request) -> Response {
+async fn route_3(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
     hookwise_core::handle(
-        "/w/{config_id}",
-        path_params("/w/{config_id}", req.uri().path()),
+        "/customer-webhooks/{webhook_id}/deliveries/clear",
+        path_params(
+            "/customer-webhooks/{webhook_id}/deliveries/clear",
+            req.uri().path(),
+        ),
+        req,
+    )
+    .await
+}
+
+async fn route_4(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle(
+        "/customer-webhooks/{webhook_id}/edit",
+        path_params("/customer-webhooks/{webhook_id}/edit", req.uri().path()),
+        req,
+    )
+    .await
+}
+
+async fn route_5(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle(
+        "/customer-webhooks/{webhook_id}/targets/{target_index}/reveal",
+        path_params(
+            "/customer-webhooks/{webhook_id}/targets/{target_index}/reveal",
+            req.uri().path(),
+        ),
+        req,
+    )
+    .await
+}
+
+async fn route_6(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle(
+        "/customer-webhooks/{webhook_id}/test",
+        path_params("/customer-webhooks/{webhook_id}/test", req.uri().path()),
+        req,
+    )
+    .await
+}
+
+async fn route_7(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle(
+        "/customer-webhooks/{webhook_id}/toggle",
+        path_params("/customer-webhooks/{webhook_id}/toggle", req.uri().path()),
         req,
     )
     .await

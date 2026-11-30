@@ -35,5 +35,12 @@ sqlx = { version = "0.8", default-features = false, features = ["postgres", "run
 tokio = { version = "1", features = ["full"] }
 tracing = "0.1"
 uuid = { version = "1", features = ["v4"] }
+# Forwarding: routing regexes (ADR-005), tenant matching, outbound HTTPS with pinned DNS.
+pcre2 = "0.2"
+unicode-normalization = "0.1"
+caseless = "0.2"
+idna = "1"
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12", "logging"] }
+webpki-roots = "1"
 
 [workspace]

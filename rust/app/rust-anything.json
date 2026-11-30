@@ -9,17 +9,14 @@
       "path": "../core",
       "commands": [],
       "routes": [
-        "/health",
-        "/login",
-        "/logout",
-        "/readyz",
-        "/settings/2fa/disable",
-        "/settings/2fa/setup",
-        "/settings/account",
-        "/settings/account/password",
-        "/settings/account/sessions/revoke-others",
-        "/settings/account/sessions/{session_id}/revoke",
-        "/w/{config_id}"
+        "/customer-webhooks",
+        "/customer-webhooks/new",
+        "/customer-webhooks/{webhook_id}/deliveries",
+        "/customer-webhooks/{webhook_id}/deliveries/clear",
+        "/customer-webhooks/{webhook_id}/edit",
+        "/customer-webhooks/{webhook_id}/targets/{target_index}/reveal",
+        "/customer-webhooks/{webhook_id}/test",
+        "/customer-webhooks/{webhook_id}/toggle"
       ],
       "switch": "RUST_ANYTHING_UNIT_HOOKWISE_CORE"
     }
