@@ -72,3 +72,8 @@ docs/
 # Rust port
 rust/target/
 rust/**/target/
+rust/harness/cookies.json
+rust/harness/seed.sql
+rust/harness/redis-seed.json
+rust/harness/inputs.jsonl
+rust/harness/__pycache__/

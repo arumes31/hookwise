@@ -1,0 +1,22 @@
+[request]
+method = "GET"
+path = "/api/users"
+
+[request.headers]
+Cookie = "session=.eJyVj11PgzAUhv9Lr4ehFFjLnSF-XLh4o9PEGHJoD6MZtNiW6Wb877IpyRKvvHye5n37nk8CY2grb0cnkRSksxI6sjjZw18tvWuqYLdoJplTmbBGZJJRSbMMaCrSuOaCNnnDKas5LLmolZxyA7rek-KFKPBtbcGpwiGo6QWNGqw2YeZW-2DdfkaPIWiz8TMHNGBCD8OPeP2trnCwsiVFMvOo1bSwRgTIkiQClCJKUwZRnVAWxUwmEDc5azifSp3tjkfuNL6jO33qvbamOnW4yzRsN4e3B95-8Pub_e0or8s1K-_48w7W-vGqfNJiNa7aLj6L-gAuoKogkIIuRR5nguX5BeOcseWCjB5d9Z-Jx4CB_mzm1zfa0o1E.aw2w5g.3tdmueEx2AktWcVGzHm0wp1_s4g"
+
+[response]
+status = 403
+optional_headers = []
+
+[response.headers]
+cache-control = "no-store, no-cache, must-revalidate, max-age=0"
+content-security-policy = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws: wss:;"
+content-type = "application/json"
+expires = "0"
+pragma = "no-cache"
+strict-transport-security = "max-age=31536000; includeSubDomains"
+vary = "Cookie"
+x-content-type-options = "nosniff"
+x-frame-options = "SAMEORIGIN"
+x-xss-protection = "1; mode=block"

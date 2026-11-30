@@ -1,0 +1,85 @@
+db
+## table alembic_version
+c7e9f1a3b5d7
+## table audit_log
+<uuid>	\N	login	admin	User admin logged in	<ts>
+<uuid>	\N	login	operator	User operator logged in	<ts>
+<uuid>	\N	login	viewer	User viewer logged in	<ts>
+<uuid>	\N	perm_denied	viewer	viewer lacks user:read for /api/users	<ts>
+## table cipp_defender_incident_state
+## table customer_webhook
+## table customer_webhook_delivery
+## table delivery_outbox
+## table endpoint_tag
+## table endpoint_tag_association
+## table event_annotation
+## table global_mapping
+## table rbac_meta
+1	2
+## table rbac_role
+<uuid>	admin	Administrator	Full access including secrets, settings and user management.	True	<ts>
+<uuid>	operator	Operator	Runs the platform day to day, including delivery credentials; no user management.	True	<ts>
+<uuid>	viewer	Viewer	Read-only access to dashboard, endpoints and history.	True	<ts>
+## table rbac_role_permission
+<uuid>	audit:read
+<uuid>	audit:read
+<uuid>	dashboard:read
+<uuid>	dashboard:read
+<uuid>	dashboard:read
+<uuid>	endpoint:archive
+<uuid>	endpoint:archive
+<uuid>	endpoint:read
+<uuid>	endpoint:read
+<uuid>	endpoint:read
+<uuid>	endpoint:test
+<uuid>	endpoint:test
+<uuid>	endpoint:write
+<uuid>	endpoint:write
+<uuid>	history:delete
+<uuid>	history:read
+<uuid>	history:read
+<uuid>	history:read
+<uuid>	history:retry
+<uuid>	history:retry
+<uuid>	secret:reveal
+<uuid>	secret:reveal
+<uuid>	secret:rotate
+<uuid>	secret:rotate
+<uuid>	settings:read
+<uuid>	settings:read
+<uuid>	settings:read
+<uuid>	settings:write
+<uuid>	tenantmap:read
+<uuid>	tenantmap:read
+<uuid>	tenantmap:read
+<uuid>	tenantmap:write
+<uuid>	tenantmap:write
+<uuid>	user:manage
+<uuid>	user:read
+## table rbac_user_role
+<uuid>	<uuid>	<ts>	backfill
+<uuid>	<uuid>	<ts>	backfill
+<uuid>	<uuid>	<ts>	backfill
+## table saved_history_search
+## table ticket_operation
+## table user
+<uuid>	admin	scrypt:32768:8:1$XyR9bUhDYbaPuwQv$36856d23350880883723218be799da2d033095dd79aed324e9e4febb723d956d45869310dfa78ee3f58c8a7b665bbc81b709b51b0284fa2cccd4359a032c2f0d	\N	False	admin	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
+<uuid>	operator	scrypt:32768:8:1$JgDySuuYSoDvYVhB$c8cb76a53c9583dcc298fc54ebd4502a8efb4d80a4b4fa3b99baa684b9e28d8cde97b8c19ec0c9cde28656430a2826951be7a441f0f53f13a9fcf8a8afe894f9	\N	False	user	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
+<uuid>	viewer	scrypt:32768:8:1$Tj1YFMcnYRqWPab6$a171200e4841bda20ac123abb55b41bd8c40990e69cbe7f4c86b3fa7f7d99d2791de0c741cfaafd57821b10f53292cbef716ab11ae1ef7a5b3f7fec90d1aad3b	\N	False	viewer	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
+## table user_preference
+## table webhook_config
+cfg-alpha-0000000000000000000000000000000000000000000000000001	Alpha uptime	fernet(alpha-bearer-token-0001)	ACME	Service Board	New	\N	\N	\N	Priority 3	heartbeat.status	0	1	\N	\N	\N	\N	\N	\N	<ts>	\N	True	False	\N	\N	False	1	\N	False	True	False	OK	\N	\N	\N	\N	False	24	\N	\N	\N	60	True	5	1	300	False	\N	\N	60	\N	False	\N	\N	\N	True	True
+cfg-bravo-0000000000000000000000000000000000000000000000000002	Bravo backups	fernet(bravo-bearer-token-0002)	\N	\N	\N	\N	\N	\N	\N	heartbeat.status	0	1	\N	\N	[{"path": "$.monitor.name", "regex": "^db-(?=prod)", "overrides": {"priority": "Priority 1"}, "stop_processing": true}]	\N	10.0.0.0/8	\N	<ts>	\N	False	False	\N	\N	False	2	\N	False	True	False	OK	\N	\N	\N	\N	False	24	\N	\N	\N	60	True	5	1	300	False	\N	\N	60	\N	False	\N	\N	\N	True	True
+## table webhook_log
+<uuid>	cfg-alpha-0000000000000000000000000000000000000000000000000001	req-0000	{"heartbeat": {"status": 0}, "monitor": {"name": "web-0"}, "msg": "\u00dcn\u00efc\u00f8d\u00e9 \u2713"}	processed	\N	1000	<ts>	create	{"Content-Type": "application/json"}	\N	\N	203.0.113.7	0	\N	<ts>	<ts>	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+<uuid>	cfg-alpha-0000000000000000000000000000000000000000000000000001	req-0001	{"heartbeat": {"status": 1}, "monitor": {"name": "web-1"}, "msg": "\u00dcn\u00efc\u00f8d\u00e9 \u2713"}	failed	\N	\N	<ts>	\N	{"Content-Type": "application/json"}	\N	\N	203.0.113.7	0	\N	<ts>	<ts>	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+<uuid>	cfg-alpha-0000000000000000000000000000000000000000000000000001	req-0002	{"heartbeat": {"status": 0}, "monitor": {"name": "web-2"}, "msg": "\u00dcn\u00efc\u00f8d\u00e9 \u2713"}	dlq	\N	\N	<ts>	\N	{"Content-Type": "application/json"}	\N	\N	203.0.113.7	0	\N	<ts>	<ts>	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+## table webhook_retry_attempt
+## redis
+hookwise:user-session:7sIv7jH9Bg2z4jmSQYdjKZ2ijTw7f3WUbgFCcGXc1Xs string expiring "{\"id\":\"7sIv7jH9Bg2z4jmSQYdjKZ2ijTw7f3WUbgFCcGXc1Xs\",\"user_id\":\"[..]\",\"username\":\"operator\",\"auth_source\":\"local\",\"created_at\":\"[..]\",\"last_seen_at\":\"[..]\",\"ip_address\":\"127.0.0.1\",\"user_agent\":\"python-requests/2.34.2\"}"
+hookwise:user-session:fy64iuDC4Xy9jdO5NEZaWEpcJ7eK6xYGp03T3AqnneU string expiring "{\"id\":\"fy64iuDC4Xy9jdO5NEZaWEpcJ7eK6xYGp03T3AqnneU\",\"user_id\":\"[..]\",\"username\":\"admin\",\"auth_source\":\"local\",\"created_at\":\"[..]\",\"last_seen_at\":\"[..]\",\"ip_address\":\"127.0.0.1\",\"user_agent\":\"python-requests/2.34.2\"}"
+hookwise:user-session:rA4tkgzqT8hx8OGyHucFCV3CL8XvaViUECWi9MuMhl0 string expiring "{\"id\":\"rA4tkgzqT8hx8OGyHucFCV3CL8XvaViUECWi9MuMhl0\",\"user_id\":\"[..]\",\"username\":\"viewer\",\"auth_source\":\"local\",\"created_at\":\"[..]\",\"last_seen_at\":\"[..]\",\"ip_address\":\"127.0.0.1\",\"user_agent\":\"python-requests/2.34.2\"}"
+hookwise:user-sessions:[..] set expiring ["7sIv7jH9Bg2z4jmSQYdjKZ2ijTw7f3WUbgFCcGXc1Xs"]
+hookwise:user-sessions:[..] set expiring ["fy64iuDC4Xy9jdO5NEZaWEpcJ7eK6xYGp03T3AqnneU"]
+hookwise:user-sessions:[..] set expiring ["rA4tkgzqT8hx8OGyHucFCV3CL8XvaViUECWi9MuMhl0"]
+## queued jobs

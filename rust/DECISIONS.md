@@ -71,3 +71,12 @@ Decision: Status, compared headers and body bytes must match the recording; only
 of the original (timestamps, ids, tokens) are wildcarded. Templates are rendered with minijinja from the original files,
 unchanged. JSON responses follow Flask `jsonify` (sorted keys, ensure_ascii). Stored JSON follows Python `json.dumps`.
 Consequences: Python-compatible JSON serialization and `str()` emulation are foundation code.
+
+## ADR-009: Flask-compatible session cookies and CSRF tokens
+Status: accepted (2026-11-30). Supersedes the session part of ADR-003.
+Context: `rust-anything app record --http` sends fixed requests; it cannot log in or carry a fresh CSRF token between
+requests, and almost every route needs both.
+Decision: Rust reads and writes Flask's signed session cookie (itsdangerous URLSafeTimedSerializer, salt `cookie-session`,
+HMAC-SHA1 key derivation, TaggedJSON, optional zlib) and Flask-WTF CSRF tokens (salt `wtf-csrf-token`), with the same
+SECRET_KEY. Recordings use pre-signed static cookies and CSRF tokens made with a fixed test SECRET_KEY, valid for both apps.
+Consequences: Users stay logged in at cutover. The Celery-queue drain from ADR-003 still applies.

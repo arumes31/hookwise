@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+
+
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="htmx-config" content='{"historyCacheSize": 0}'>
+    <title>Sign In · HookWise</title>
+    
+    
+    <link rel="icon" type="image/svg+xml" media="(prefers-color-scheme: dark)" href="/static/img/favicon-hook.svg?v=33794118b354">
+    <link rel="icon" type="image/svg+xml" media="(prefers-color-scheme: light)" href="/static/img/favicon-hook-light.svg?v=a513989d3914">
+    <link rel="icon" type="image/png" sizes="32x32" href="/static/img/favicon-hook-cyan-32.png?v=84ae4b578eb1">
+    <link rel="apple-touch-icon" sizes="180x180" href="/static/img/apple-touch-hook-cyan.png?v=8f07ca23699a">
+    <link href="/static/css/bootstrap.min.css?v=a9a3d5f0babb" rel="stylesheet">
+    <link href="/static/css/prism.css?v=754e4f9c5b59" rel="stylesheet">
+    <link href="/static/css/style.css?v=f3a10e0417a6" rel="stylesheet">
+    <link href="/static/css/hookwise-console.css?v=5eb33b94e179" rel="stylesheet">
+    <meta name="hookwise-logo-url" content="/static/img/logo.png?v=6bac096cb166">
+    <meta name="hookwise-ticket-url-template" content="http://127.0.0.1:[..]/v4_6_release/services/system_io/Service/fv_sr100_request.rails?service_recid={ticket_id}">
+    <meta name="csrf-token" content="[..]">
+    <meta name="hw-account" content="">
+    
+    <meta name="hw-perms" content="">
+    
+    <script>
+        (function () {
+            try {
+                var t = localStorage.getItem('hw-theme');
+                if (t === 'light' || t === 'dark') {
+                    document.documentElement.setAttribute('data-theme', t);
+                    document.documentElement.setAttribute('data-bs-theme', t);
+                }
+            } catch (e) { /* private mode: keep the default */ }
+        })();
+    </script>
+    <script src="/static/js/http.js?v=a82a854f22b1"></script>
+    <script src="/static/js/bootstrap.bundle.min.js?v=07f792ddf0c9" defer></script>
+    <script src="/static/js/socket.io.min.js?v=e51e94b0a84f" defer></script>
+    <script src="/static/js/prism.js?v=e7b88bddc6c7" defer></script>
+    <script src="/static/js/mini-charts.js?v=1ae239091ff2" defer></script>
+    <script src="/static/js/htmx.min.js?v=b3bdcf5c7418" defer></script>
+    <script src="/static/js/ux.js?v=215ce93b689f" defer></script>
+    <script src="/static/js/endpoints-dashboard.js?v=2c653f02f7f1" defer></script>
+    <script src="/static/js/activity.js?v=62abc2a15a90" defer></script>
+    <script src="/static/js/history-operations.js?v=cd267890541d" defer></script>
+</head>
+
+<body class="hw-login-body" hx-boost="true"
+    hx-headers='{"X-CSRFToken": "[..]"}'>
+    
+    
+<svg xmlns="http://www.w3.org/2000/svg" class="hw-sprite" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-arrow-clockwise" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></symbol>
+    <symbol id="i-arrow-counterclockwise" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9c-2.52 0-4.93 1-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
+    <symbol id="i-arrow-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+    <symbol id="i-arrow-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></symbol>
+    <symbol id="i-arrows-angle-expand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" x2="14" y1="3" y2="10"/><line x1="3" x2="10" y1="21" y2="14"/></symbol>
+    <symbol id="i-bezier2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="19" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><path d="M5 17A12 12 0 0 1 17 5"/></symbol>
+    <symbol id="i-box-arrow-up-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+    <symbol id="i-check-circle-fill" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-clipboard" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></symbol>
+    <symbol id="i-clock-history" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+    <symbol id="i-dash-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/></symbol>
+    <symbol id="i-archive" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></symbol>
+    <symbol id="i-desktop" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></symbol>
+    <symbol id="i-exclamation-triangle-fill" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-eye-slash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.7 5.08A10.7 10.7 0 0 1 12 5c6.5 0 10 7 10 7a13.2 13.2 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.5 13.5 0 0 0 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.39-1.61"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><path d="m2 2 20 20"/></symbol>
+    <symbol id="i-gear-fill" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-grid-fill" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></symbol>
+    <symbol id="i-hdd-network" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="16" y="16" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="9" y="2" width="6" height="6" rx="1"/><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"/><path d="M12 12V8"/></symbol>
+    <symbol id="i-info-circle-fill" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15.5 7.5 3 3L22 7l-3-3"/><path d="m21 2-9.6 9.6"/><circle cx="7.5" cy="15.5" r="5.5"/></symbol>
+    <symbol id="i-list-task" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></symbol>
+    <symbol id="i-pause-circle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="10" x2="10" y1="15" y2="9"/><line x1="14" x2="14" y1="15" y2="9"/></symbol>
+    <symbol id="i-pencil-square" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></symbol>
+    <symbol id="i-pin-fill" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></symbol>
+    <symbol id="i-play-circle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/></symbol>
+    <symbol id="i-play-fill" viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="6 3 20 12 6 21 6 3"/></symbol>
+    <symbol id="i-plus-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+    <symbol id="i-shield-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></symbol>
+    <symbol id="i-theme" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.9 4.9 1.4 1.4"/><path d="m17.7 17.7 1.4 1.4"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.3 17.7-1.4 1.4"/><path d="m19.1 4.9-1.4 1.4"/></symbol>
+    <symbol id="i-tools" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></symbol>
+    <symbol id="i-trash-fill" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></symbol>
+    <symbol id="i-trash3-fill" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></symbol>
+    <symbol id="i-x-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+  </defs>
+</svg>
+    <div id="loading-bar" style="width: 0%;"></div>
+    
+
+    <!-- Documentation Sidebar -->
+    <div class="offcanvas offcanvas-end bg-dark text-white border-start border-secondary border-opacity-25"
+        tabindex="-1" id="docsSidebar" style="width: 400px;">
+        <div class="offcanvas-header border-bottom border-secondary border-opacity-10">
+            <h5 class="offcanvas-title fw-bold text-primary">Documentation</h5>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas"
+                aria-label="Close documentation"></button>
+        </div>
+        <div class="offcanvas-body">
+            <h6 class="fw-bold text-info mb-3">Getting Started</h6>
+            <p class="small text-secondary">To start routing alerts, create an endpoint and use the generated URL in
+                your monitoring tool (e.g. Uptime Kuma).</p>
+
+            <h6 class="fw-bold text-info mt-4 mb-3">Authentication</h6>
+            <p class="small text-secondary">Every request must include the
+                <code>Authorization: Bearer &lt;token&gt;</code> header.
+            </p>
+
+            <h6 class="fw-bold text-info mt-4 mb-3">Smart Parsing</h6>
+            <p class="small text-secondary">Include <code>#CW&lt;CompanyIdentifier&gt;</code> in your alert title to
+                automatically route to a specific client.</p>
+
+            <h6 class="fw-bold text-info mt-4 mb-3">JSONPath Mappings</h6>
+            <p class="small text-secondary">Use dot notation (e.g. <code>$.monitor.status</code>) to map payload fields
+                to ticket fields.</p>
+
+            <h6 class="fw-bold text-info mt-4 mb-3">Roles &amp; Visibility</h6>
+            <p class="small text-secondary">What you can see and do depends on your role &mdash; actions your role
+                lacks are hidden or locked. Administrators manage roles on the Identity page.</p>
+
+            <hr class="my-4 border-secondary border-opacity-10">
+            <div class="alert alert-info bg-opacity-10 border-info border-opacity-25 py-2">
+                <p class="mb-0 small text-info">Need more help? Check the <a href="https://github.com/arumes31/hookwise"
+                        target="_blank" class="fw-bold">GitHub Repository</a>.</p>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast-container"></div>
+
+    <!-- Modern Confirmation Modal -->
+    <div class="modal fade" id="hw-confirm-modal" tabindex="-1" role="dialog"
+        aria-labelledby="hw-confirm-title" aria-describedby="hw-confirm-message" aria-hidden="true" style="z-index: 9999;">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content glass-card shadow-lg border-0 w-100 p-1" style="max-width: 400px; margin: auto;">
+                <div class="p-4 text-center">
+                    <div class="hw-logo-container mb-3 opacity-50" style="transform: scale(0.6);">
+                        
+
+<svg class="hw-brand" viewBox="0 0 336 56"
+     style="height:22px;width:132px"
+     role="img" aria-label="HookWise" focusable="false">
+  <title>HookWise</title>
+  
+  <g transform="translate(26 28) scale(1.12)"
+     class="hw-brand-mark"
+     stroke-width="4.4">
+    <g class="hw-knoten-akzent" transform="rotate(0)"><g transform="translate(-5.5 -18.5) scale(1.12)"><circle cx="0" cy="0" r="3.4" fill="currentColor" stroke="none"/><path d="M0 0v7c0 4 2.5 6 6 6s6-2.5 6-6v-2.5" fill="none" stroke="currentColor" stroke-linecap="round"/><path d="M12 0l4 7h-8z" fill="currentColor" stroke="none"/></g></g><g transform="rotate(120)"><g transform="translate(-5.5 -18.5) scale(1.12)"><circle cx="0" cy="0" r="3.4" fill="currentColor" stroke="none"/><path d="M0 0v7c0 4 2.5 6 6 6s6-2.5 6-6v-2.5" fill="none" stroke="currentColor" stroke-linecap="round"/><path d="M12 0l4 7h-8z" fill="currentColor" stroke="none"/></g></g><g transform="rotate(240)"><g transform="translate(-5.5 -18.5) scale(1.12)"><circle cx="0" cy="0" r="3.4" fill="currentColor" stroke="none"/><path d="M0 0v7c0 4 2.5 6 6 6s6-2.5 6-6v-2.5" fill="none" stroke="currentColor" stroke-linecap="round"/><path d="M12 0l4 7h-8z" fill="currentColor" stroke="none"/></g></g>
+  </g>
+  
+  
+  <g transform="translate(70,-2) scale(0.95)" class="hw-brand-word"
+     fill="none" stroke-width="6"
+     stroke-linecap="round" stroke-linejoin="round">
+    <g class="hw-brand-word-primary" stroke="currentColor">
+      <path d="M3 8 V48 M3 28 H27 M27 8 V48" />
+      <circle cx="52" cy="35" r="13" />
+      <circle cx="84" cy="35" r="13" />
+      <path d="M110 8 V48 M110 33 L127 20 M110 33 L129 48" />
+    </g>
+    <g class="hw-brand-word-signal" stroke="currentColor">
+      <path d="M143 8 L150 48 L159 27 L168 48 L175 8" />
+      <path d="M190 22 V48" />
+      <circle cx="190" cy="12" r="3.1" fill="currentColor" stroke="none" />
+      <path d="M219 27 C219 21 204 21 204 28 C204 34 219 35 219 42 C219 49 204 49 204 43" />
+      <path d="M233 36 H258 C258 27 252 22 245 22 C238 22 233 28 233 35
+               C233 43 239 48 246 48 C251 48 254 46 256 43" />
+    </g>
+  </g>
+  
+</svg>
+                    </div>
+                    <h5 id="hw-confirm-title" class="fw-bold text-light mb-3 h5">Confirm Action</h5>
+                    <p id="hw-confirm-message" class="text-secondary small mb-4">Are you sure you want to proceed?</p>
+                    <div class="d-flex gap-2">
+                        <button type="button" class="btn btn-dark border-secondary text-secondary fw-bold flex-grow-1"
+                            data-bs-dismiss="modal" id="hw-confirm-cancel">Cancel</button>
+                        <button type="button" class="btn btn-primary fw-bold flex-grow-1"
+                            id="hw-confirm-ok">Confirm</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <main class="hw-login-main pb-5 app-content" id="main-content">
+        
+        
+        
+
+        
+
+<div class="hw-login-split">
+    <section class="hw-login-links">
+        <div class="hw-login-wm" aria-label="HookWise">
+            <svg width="44" height="44" viewBox="7 7 50 50" stroke-width="3.4" color="var(--text)"
+                aria-hidden="true" focusable="false"><g transform="translate(32 32)"><g class="hw-knoten-akzent" transform="rotate(0)"><g transform="translate(-5.5 -18.5) scale(1.12)"><circle cx="0" cy="0" r="3.4" fill="currentColor" stroke="none"/><path d="M0 0v7c0 4 2.5 6 6 6s6-2.5 6-6v-2.5" fill="none" stroke="currentColor" stroke-linecap="round"/><path d="M12 0l4 7h-8z" fill="currentColor" stroke="none"/></g></g><g transform="rotate(120)"><g transform="translate(-5.5 -18.5) scale(1.12)"><circle cx="0" cy="0" r="3.4" fill="currentColor" stroke="none"/><path d="M0 0v7c0 4 2.5 6 6 6s6-2.5 6-6v-2.5" fill="none" stroke="currentColor" stroke-linecap="round"/><path d="M12 0l4 7h-8z" fill="currentColor" stroke="none"/></g></g><g transform="rotate(240)"><g transform="translate(-5.5 -18.5) scale(1.12)"><circle cx="0" cy="0" r="3.4" fill="currentColor" stroke="none"/><path d="M0 0v7c0 4 2.5 6 6 6s6-2.5 6-6v-2.5" fill="none" stroke="currentColor" stroke-linecap="round"/><path d="M12 0l4 7h-8z" fill="currentColor" stroke="none"/></g></g></g></svg>
+            <span>HOOK<i>WISE</i></span>
+        </div>
+
+        <form method="POST" id="login-form" hx-boost="false" class="hw-login-form">
+            <input type="hidden" name="csrf_token" value="[..]" />
+
+            
+            <h1 class="hw-login-titel">Enter the console</h1>
+            <p class="hw-login-untertitel">Sign in with your operator account.</p>
+            <div class="mb-3">
+                <label for="username" class="form-label small fw-bold text-secondary ls-wide">USERNAME</label>
+                <input type="text" class="form-control" id="username" name="username" required autofocus
+                    placeholder="Enter your username" autocomplete="username">
+            </div>
+            <div class="mb-4">
+                <label for="password" class="form-label small fw-bold text-secondary ls-wide">PASSWORD</label>
+                <div class="input-group">
+                    <input type="password" class="form-control border-end-0" id="password" name="password" required
+                        placeholder="Enter your password" autocomplete="current-password">
+                    <button class="btn btn-outline-secondary border-start-0" type="button" id="toggle-password"
+                        aria-label="Show password" aria-pressed="false">
+                        <svg class="hw-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#i-eye"></use></svg>
+                        <svg class="hw-icon d-none" width="16" height="16" aria-hidden="true" focusable="false"><use href="#i-eye-slash"></use></svg>
+                    </button>
+                </div>
+            </div>
+            <div class="d-grid gap-2">
+                <button type="submit" class="btn btn-primary btn-lg fw-bold" id="submit-btn">
+                    <span class="btn-text">Sign In</span>
+                    <span class="spinner-border spinner-border-sm d-none" role="status" aria-hidden="true"></span>
+                </button>
+            </div>
+            
+            
+        </form>
+
+        <span class="hw-login-mikro">&copy; 2026 HookWise &middot; operator console</span>
+    </section>
+
+    <aside class="hw-login-rechts" aria-hidden="true">
+        <svg class="hw-login-wasser" width="560" height="560" viewBox="0 0 64 64" stroke-width="3"
+            focusable="false">
+            <g transform="translate(32 32)"><g class="hw-knoten-akzent" transform="rotate(0)"><g transform="translate(-5.5 -18.5) scale(1.12)"><circle cx="0" cy="0" r="3.4" fill="currentColor" stroke="none"/><path d="M0 0v7c0 4 2.5 6 6 6s6-2.5 6-6v-2.5" fill="none" stroke="currentColor" stroke-linecap="round"/><path d="M12 0l4 7h-8z" fill="currentColor" stroke="none"/></g></g><g transform="rotate(120)"><g transform="translate(-5.5 -18.5) scale(1.12)"><circle cx="0" cy="0" r="3.4" fill="currentColor" stroke="none"/><path d="M0 0v7c0 4 2.5 6 6 6s6-2.5 6-6v-2.5" fill="none" stroke="currentColor" stroke-linecap="round"/><path d="M12 0l4 7h-8z" fill="currentColor" stroke="none"/></g></g><g transform="rotate(240)"><g transform="translate(-5.5 -18.5) scale(1.12)"><circle cx="0" cy="0" r="3.4" fill="currentColor" stroke="none"/><path d="M0 0v7c0 4 2.5 6 6 6s6-2.5 6-6v-2.5" fill="none" stroke="currentColor" stroke-linecap="round"/><path d="M12 0l4 7h-8z" fill="currentColor" stroke="none"/></g></g></g>
+        </svg>
+        <div class="hw-login-term" id="hw-login-term"></div>
+    </aside>
+</div>
+
+<script>
+    (() => {
+        const page = document.querySelector('.hw-login-split');
+        if (!page || page.dataset.initialized === 'true') return;
+        page.dataset.initialized = 'true';
+
+        // Live terminal feed: new lines append at the bottom in random
+        // intervals and push the stream upward; the DOM stays capped.
+        const term = document.getElementById('hw-login-term');
+        if (term) {
+            const pfade = ['grafana-pay', 'stripe-bill', 'gh-ci', 'zbx-edge', 'kuma-prod'];
+            let maxZeilen = 1;
+            let reqNr = 1000 + Math.floor(Math.random() * 900);
+
+            const neueZeile = () => {
+                const w = Math.random();
+                const status = w < 0.9 ? 200 : (w < 0.96 ? 500 : 404);
+                const el = document.createElement('div');
+                el.className = 'hw-term-zeile';
+                const s = document.createElement('span');
+                s.className = status === 200 ? 'ok' : (status === 500 ? 'crit' : 'warn');
+                s.textContent = String(status);
+                el.appendChild(s);
+                el.appendChild(document.createTextNode(
+                    '  POST /v1/hooks/' + pfade[Math.floor(Math.random() * pfade.length)]
+                    + '  \u00b7  ' + (45 + Math.floor(Math.random() * 306)) + 'ms'
+                    + '  \u00b7  req-' + (reqNr++)));
+                term.appendChild(el);
+                while (term.children.length > maxZeilen) term.removeChild(term.firstChild);
+            };
+
+            // Fill the actual panel height, including after resizing. One
+            // extra row keeps the top covered between whole-line updates.
+            const fuelleSpalte = () => {
+                if (!term.clientHeight) return;
+                const style = window.getComputedStyle(term);
+                const hoehe = term.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+                maxZeilen = Math.max(1, Math.ceil(hoehe / parseFloat(style.lineHeight)) + 1);
+                while (term.children.length < maxZeilen) neueZeile();
+                while (term.children.length > maxZeilen) term.removeChild(term.firstChild);
+            };
+            fuelleSpalte();
+            new ResizeObserver(fuelleSpalte).observe(term);
+            (function tick() {
+                window.setTimeout(() => {
+                    if (!term.isConnected) return;
+                    neueZeile();
+                    tick();
+                }, 600 + Math.random() * 1200);
+            })();
+        }
+
+        // Password toggle
+        const toggleBtn = document.getElementById('toggle-password');
+        const passwordInput = document.getElementById('password');
+        if (toggleBtn && passwordInput) {
+            const augen = toggleBtn.querySelectorAll('svg');
+            toggleBtn.addEventListener('click', function () {
+                const type = passwordInput.getAttribute('type') === 'password' ? 'text' : 'password';
+                passwordInput.setAttribute('type', type);
+                const passwordVisible = type === 'text';
+                toggleBtn.setAttribute('aria-pressed', String(passwordVisible));
+                toggleBtn.setAttribute('aria-label', passwordVisible ? 'Hide password' : 'Show password');
+                augen.forEach(a => a.classList.toggle('d-none'));
+            });
+        }
+
+        // Loading state
+        const form = document.getElementById('login-form');
+        const submitBtn = document.getElementById('submit-btn');
+        if (form) {
+            form.addEventListener('submit', function () {
+                if (submitBtn) {
+                    submitBtn.disabled = true;
+                    submitBtn.querySelector('.btn-text').textContent = 'Signing In...';
+                    submitBtn.querySelector('.spinner-border').classList.remove('d-none');
+                }
+            });
+        }
+    })();
+</script>
+
+    </main>
+
+    <!-- Feedback Removed -->
+
+    <button id="back-to-top" class="btn btn-primary position-fixed bottom-0 end-0 m-4 rounded-circle shadow-lg d-none"
+        style="z-index: 1050; width: 45px; height: 45px;" onclick="window.scrollTo({top: 0, behavior: 'smooth'})">
+        <svg class="hw-icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="#i-arrow-up"></use></svg>
+    </button>
+
+    
+
+    <script>
+    // Sammelpunkt = schlechtester Einzelzustand. ux.js pflegt die Klassen der
+    // drei Dienste; der Observer spiegelt jede Aenderung sofort.
+    (function () {
+        const summary = document.getElementById('hw-health-summary');
+        if (!summary) return;
+        const dots = ['health-redis', 'health-database', 'health-celery', 'health-stale_monitor']
+            .map(id => document.getElementById(id)).filter(Boolean);
+        const rang = ['heartbeat-error', 'heartbeat-down', 'heartbeat-warning', 'heartbeat-up'];
+        const angleichen = () => {
+            const klassen = dots.map(d => rang.find(k => d.classList.contains(k)) || 'heartbeat-warning');
+            const schlechtester = rang.find(k => klassen.includes(k)) || 'heartbeat-warning';
+            summary.className = 'heartbeat-dot ' + schlechtester;
+        };
+        const beobachter = new MutationObserver(angleichen);
+        dots.forEach(d => beobachter.observe(d, { attributes: true, attributeFilter: ['class'] }));
+        angleichen();
+    })();
+</script>
+    
+    <script>
+        // Theme toggle. Sets data-theme for the console layer and data-bs-theme
+        // so Bootstrap 5.3's own dark-mode assets (select chevron, .btn-close,
+        // navbar toggler) flip with it rather than staying in the wrong theme.
+        (function () {
+            var btn = document.getElementById('hw-theme-toggle');
+            if (!btn) return;
+            var root = document.documentElement;
+            function current() {
+                return root.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+            }
+            function apply(mode) {
+                root.setAttribute('data-theme', mode);
+                root.setAttribute('data-bs-theme', mode);
+                btn.setAttribute('aria-pressed', String(mode === 'light'));
+                try { localStorage.setItem('hw-theme', mode); } catch (e) { /* private mode */ }
+            }
+            btn.setAttribute('aria-pressed', String(current() === 'light'));
+            btn.addEventListener('click', function () {
+                apply(current() === 'light' ? 'dark' : 'light');
+            });
+        })();
+    </script>
+</body>
+
+</html>

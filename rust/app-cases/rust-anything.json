@@ -1,0 +1,40 @@
+{
+  "schema": "rust-anything/app-cases@1",
+  "name": "run-original",
+  "run": [
+    "sh",
+    "rust/harness/run-original.sh"
+  ],
+  "normalize": [
+    "timestamps",
+    "uuids"
+  ],
+  "timeout_secs": 30,
+  "http": {
+    "ready_request": "GET /health"
+  },
+  "effects": {
+    "http": true,
+    "env": {
+      "CW_URL": "http-url",
+      "OLLAMA_HOST": "http-url"
+    },
+    "db_reset": "sh /src/rust/harness/reset.sh",
+    "db_dump": "sh /src/rust/harness/dump.sh"
+  },
+  "recorded": [
+    "000-health",
+    "001-login-page",
+    "002-index-anon",
+    "003-api-stats-anon",
+    "010-index-admin",
+    "011-api-stats-viewer",
+    "012-users-viewer-denied",
+    "013-webhook-detail-json",
+    "020-toggle-no-csrf",
+    "021-toggle",
+    "030-ingest-no-auth",
+    "031-ingest-bearer",
+    "999-unknown-route"
+  ]
+}

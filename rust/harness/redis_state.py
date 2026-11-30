@@ -1,0 +1,105 @@
+"""Dump or load the app's Redis state for record/replay.
+
+dump: prints every key except broker internals and rate-limiter counters, sorted, plus queued
+background jobs in a queue-format-neutral form (task name and arguments), so the Python app
+(Celery) and the Rust app (its own queue) can be compared.
+load: restores the keys written by `dump --json` (used for the seeded fixture).
+"""
+
+import base64
+import json
+import os
+import sys
+
+import redis
+
+SKIP_PREFIXES = ("_kombu", "unacked", "celery-task-meta-", "LIMITS:", "LIMITER", "flask-socketio")
+CELERY_QUEUE = "celery"
+RUST_QUEUE = "hookwise:jobs"  # the Rust worker's queue (ADR-003: Celery queue is drained at cutover)
+
+
+def client() -> redis.Redis:
+    return redis.Redis(host=os.environ.get("REDIS_HOST", "redis"), port=int(os.environ.get("REDIS_PORT", "6379")))
+
+
+def queued_jobs(r: redis.Redis) -> list[str]:
+    jobs = []
+    for raw in r.lrange(CELERY_QUEUE, 0, -1):
+        msg = json.loads(raw)
+        body = json.loads(base64.b64decode(msg["body"]))
+        args, kwargs = body[0], body[1]
+        jobs.append(json.dumps({"task": msg["headers"]["task"], "args": args, "kwargs": kwargs}, sort_keys=True))
+    for raw in r.lrange(RUST_QUEUE, 0, -1):
+        job = json.loads(raw)
+        jobs.append(json.dumps({"task": job["task"], "args": job["args"], "kwargs": job["kwargs"]}, sort_keys=True))
+    # LPUSH order differs between the two queues; FIFO order is what the worker sees.
+    return list(reversed(jobs))
+
+
+def read_key(r: redis.Redis, key: bytes) -> tuple[str, object]:
+    kind = r.type(key).decode()
+    if kind == "string":
+        return kind, r.get(key).decode("utf-8", "backslashreplace")
+    if kind == "set":
+        return kind, sorted(v.decode("utf-8", "backslashreplace") for v in r.smembers(key))
+    if kind == "list":
+        return kind, [v.decode("utf-8", "backslashreplace") for v in r.lrange(key, 0, -1)]
+    if kind == "hash":
+        return kind, {k.decode(): v.decode("utf-8", "backslashreplace") for k, v in sorted(r.hgetall(key).items())}
+    if kind == "zset":
+        return kind, [[m.decode(), s] for m, s in r.zrange(key, 0, -1, withscores=True)]
+    return kind, None
+
+
+def app_keys(r: redis.Redis) -> list[bytes]:
+    keys = [k for k in r.scan_iter() if not k.decode().startswith(SKIP_PREFIXES)]
+    return sorted(k for k in keys if k.decode() not in (CELERY_QUEUE, RUST_QUEUE))
+
+
+def dump(as_json: bool) -> None:
+    r = client()
+    state = {}
+    for key in app_keys(r):
+        kind, value = read_key(r, key)
+        state[key.decode()] = {"type": kind, "value": value, "ttl": r.ttl(key)}
+    if as_json:
+        print(json.dumps(state, indent=1, sort_keys=True))
+        return
+    print("## redis")
+    for name, item in state.items():
+        # TTLs tick down between runs; only whether a key expires is compared.
+        expires = "expiring" if item["ttl"] >= 0 else "persistent"
+        print(f"{name} {item['type']} {expires} {json.dumps(item['value'], sort_keys=True)}")
+    print("## queued jobs")
+    for job in queued_jobs(r):
+        print(job)
+
+
+def load(path: str) -> None:
+    r = client()
+    r.flushall()
+    with open(path, encoding="utf-8") as fh:
+        state = json.load(fh)
+    for name, item in state.items():
+        kind, value, ttl = item["type"], item["value"], item["ttl"]
+        if kind == "string":
+            r.set(name, value)
+        elif kind == "set":
+            r.sadd(name, *value)
+        elif kind == "list":
+            r.rpush(name, *value)
+        elif kind == "hash":
+            r.hset(name, mapping=value)
+        elif kind == "zset":
+            r.zadd(name, {m: s for m, s in value})
+        if ttl and ttl > 0:
+            r.expire(name, ttl)
+
+
+if __name__ == "__main__":
+    if sys.argv[1] == "dump":
+        dump("--json" in sys.argv)
+    elif sys.argv[1] == "load":
+        load(sys.argv[2])
+    else:
+        sys.exit("usage: redis_state.py dump [--json] | load <file>")
