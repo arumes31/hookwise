@@ -2,7 +2,20 @@
   "schema": "rust-anything/front-door@1",
   "name": "run-original",
   "commands": [],
-  "units": [],
+  "units": [
+    {
+      "name": "hookwise-core",
+      "crate": "hookwise-core",
+      "path": "../core",
+      "commands": [],
+      "routes": [
+        "GET /health",
+        "GET /readyz",
+        "/login"
+      ],
+      "switch": "RUST_ANYTHING_UNIT_HOOKWISE_CORE"
+    }
+  ],
   "kind": "http",
   "routes": [
     "GET /health",

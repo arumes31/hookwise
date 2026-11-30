@@ -1,0 +1,2 @@
+{"time":"2026-11-30T18:58:09Z","command":"app wire","change":"wire","unit":"hookwise-core","crate_dir":"rust/core","skipped_gate":true,"routes":["GET /health"],"version":"5.1.0","commit":"4a73f796e4b413d12f2c88cdf017ba1376e9ab43"}
+{"time":"2026-11-30T19:21:26Z","command":"app wire","change":"wire","unit":"hookwise-core","crate_dir":"rust/core","skipped_gate":true,"routes":["GET /health","GET /readyz","/login"],"version":"5.1.0","commit":"4a73f796e4b413d12f2c88cdf017ba1376e9ab43"}

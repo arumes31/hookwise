@@ -13,8 +13,11 @@ services:
   toolbox:
     image: hookwise-ra
     working_dir: /src
-    volumes: ["../..:/src", "cargo-target:/src/rust/target"]
+    volumes: ["../..:/src", "cargo-target:/src/rust/target", "app-target:/src/rust/app/target", "core-target:/src/rust/core/target", "cargo-registry:/root/.cargo/registry"]
     env_file: [test.env]
     depends_on: {pg: {condition: service_healthy}, redis: {condition: service_healthy}}
 volumes:
   cargo-target:
+  app-target:
+  core-target:
+  cargo-registry:
