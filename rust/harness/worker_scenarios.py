@@ -44,6 +44,7 @@ SCENARIOS = {
     "pw-fail-retry": pw(7, A, payload("web-fail", 0)),
     "pw-fail-dlq": pw(8, A, payload("web-fail", 0), retries=4),
     "pw-rca-resolve": pw(9, A, payload("web-rca", 0)),
+    "pw-retry-cap": pw(10, A, payload("web-fail", 0), retries=5),
     "cleanup-logs": {"task": "hookwise.cleanup_logs", "args": [], "kwargs": {}, "retries": 0},
     "check-timeouts": {"task": "hookwise.check_webhook_timeouts", "args": [], "kwargs": {}, "retries": 0},
     "verify-health": {"task": "hookwise.verify_endpoint_health", "args": [], "kwargs": {}, "retries": 0},
@@ -70,6 +71,8 @@ def setup(name: str) -> None:
         cur.execute("UPDATE webhook_config SET is_enabled = true, auto_link_configuration_enabled = true WHERE id = %s", (B,))
     if name == "pw-rca-resolve":
         cur.execute("UPDATE webhook_config SET ai_rca_enabled = true, timeout_ticket_id = 7100, description_template = %s WHERE id = %s", ("{{ msg }} / {$.monitor.name} / {$.x}", A))
+    if name == "pw-retry-cap":
+        cur.execute("UPDATE webhook_config SET retry_max_attempts = 10 WHERE id = %s", (A,))
     if name == "cleanup-logs":
         r.set("hookwise_log_retention_days", "2")
         cur.execute("UPDATE webhook_log SET created_at = %s WHERE request_id = 'req-0002'", (now - timedelta(days=3),))

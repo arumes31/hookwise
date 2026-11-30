@@ -12,6 +12,17 @@ sys.path.insert(0, "/src/rust/harness")
 import db_state  # noqa: E402
 import redis_state  # noqa: E402
 
+class _ShapeTS:
+    """Mask timestamp digits only, so naive vs aware text and the separator still compare."""
+
+    pattern = db_state.TS
+
+    def sub(self, _repl: str, text: str) -> str:
+        return self.pattern.sub(lambda m: re.sub(r"\d", "9", m.group()), text)
+
+
+db_state.TS = _ShapeTS()
+
 VOLATILE_COLUMNS = {"processing_time", "connectwise_duration_ms"}
 HEX_RUN_ID = re.compile(r"\b[0-9a-f]{32}\b")
 EPOCH_SUFFIX = re.compile(r"timeout-resolved-\d+")

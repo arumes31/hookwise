@@ -50,5 +50,34 @@ for sc in $scenarios; do
     fail=$((fail + 1)); echo "FAIL $sc"; head -60 "$OUT/$sc.diff"
   fi
 done
+
+# Runtime smoke test: the Rust worker loop picks up a queued job and a due scheduled job,
+# stores the polled results and keeps its heartbeat.
+if [ -z "$*" ]; then
+  sh "$H/reset.sh"
+  (cd rust/core && cargo build --example worker 2>&1 | grep -E "^error" -A8 | head -20)
+  /src/rust/core/target/debug/examples/worker >"$OUT/worker.log" 2>&1 &
+  WORKER=$!
+  if python3 - <<'EOF'
+import json, time, redis
+r = redis.Redis(host="redis")
+r.lpush("hookwise:jobs", json.dumps({"id": "smoke-1", "task": "hookwise.run_llm_rca", "args": ["x", {"a": 1}, None], "kwargs": {}, "retries": 0}))
+r.zadd("hookwise:jobs:scheduled", {json.dumps({"id": "smoke-2", "task": "hookwise.run_llm_test", "args": ["hi"], "kwargs": {}, "retries": 0}): time.time() - 1})
+for _ in range(40):
+    if r.get("hookwise:job-result:smoke-1") and r.get("hookwise:job-result:smoke-2") and r.get("hookwise:worker:heartbeat"):
+        break
+    time.sleep(0.5)
+want1 = {"status": "SUCCESS", "result": {"status": "ok", "rca": "Check the disk."}}
+want2 = {"status": "SUCCESS", "result": {"status": "success", "result": "Check the disk."}}
+got1 = json.loads(r.get("hookwise:job-result:smoke-1") or "null")
+got2 = json.loads(r.get("hookwise:job-result:smoke-2") or "null")
+ttl = r.ttl("hookwise:worker:heartbeat")
+ok = got1 == want1 and got2 == want2 and 0 < ttl <= 30 and r.zcard("hookwise:jobs:scheduled") == 0
+print("results:", got1, got2, "heartbeat ttl:", ttl)
+raise SystemExit(0 if ok else 1)
+EOF
+  then pass=$((pass + 1)); echo "PASS worker-runtime"; else fail=$((fail + 1)); echo "FAIL worker-runtime"; tail -20 "$OUT/worker.log"; fi
+  kill $WORKER 2>/dev/null || true
+fi
 echo "worker check: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

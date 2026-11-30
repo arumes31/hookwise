@@ -41,7 +41,7 @@ RULES = [
     json.dumps([{"path": "$.monitor.name", "regex": "WEB-\\d", "overrides": {"priority": 1}}, {"path": "$.u", "regex": "(?<=ï)c", "stop_processing": 1}, {"path": "$.u", "regex": "x"}]),
     json.dumps([{"path": "$.n", "regex": "^None$", "overrides": "bad"}, {"path": "$.a", "regex": "\\[\\{'b': 1\\}"}, {"path": 1, "regex": "x"}]),
 ]
-REGEX = [("^db-(?=prod)", "DB-prod"), ("(", "x"), ("\\bü", "Ü"), ("a{2,}", "caab"), ("^a$", "a\n"), ("\\d+", "٣")]
+REGEX = [("(a+)+$", "a" * 40 + "!"), ("^db-(?=prod)", "DB-prod"), ("(", "x"), ("\\bü", "Ü"), ("a{2,}", "caab"), ("^a$", "a\n"), ("\\d+", "٣")]
 CIPP = [
     {"TaskInfo": {"Command": "Get-CIPPAlertDefenderIncidents"}, "Results": [{"Title": "Bad", "RecommendedActions": "Do x\\n2. y", "IncidentId": 7, "customField_x": "z", "Empty": "", "MitreTechniques": ["T1", "T2"], "Nested": {"a": [1, None]}}]},
     {"TaskInfo": {"Command": "Get-CIPPAlertAppSecretExpiry"}, "Results": [{"DisplayName": "App", "Expires": "2026-12-01", "Extra": [{"x": 1}]}, "plain"]},
