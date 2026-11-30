@@ -1,13 +1,13 @@
 [request]
 method = "POST"
-path = "/endpoint/quick-update/cfg-charlie-0000000000000000000000000000000000000000000000000003"
+path = "/endpoint/quick-update/cfg-ep-charlie-0000000000000000000000000000000000000000000000003"
 body = '''{"field": "close_status", "value": "Gel\u00f6st \u2713 'q'"}'''
 
 [request.headers]
 Content-Type = "application/json"
-Cookie = "session=.eJyVkW9LwzAQh79LX1tp07_pW9ENhCEDmSBSrsltzbYmJblON_G721W7TX3luzwP97tcLu8edFSXznRWoFd4WyNg610N9vBXC2eXJZkN6l7yTPAqkvEyqEBWgYyWEHLGWRyGImNJmMiEy4RBn2vRNs4rnvu-UlFhEWRvJbi6MmDlKFDL1ihNBVhRqx1eqt8lhI4u-dUqOgZq5cjYfSFxiz_Ed4Mzkt337FD0xx53ODxxZEMwxB0SKb1yY_7E44WEGjQ10I4VZzGWdA5t0YCG1YmG2pfvzZTYGlF7BRu5U7JfcJDFOUuzwE-kYH7MOPerBHNfxlEAFUuBDcu1Znv8I5CN0sOAzimjy6FF8waPolzfuLuZqiFv5_7CPN3qemGmk9nyEB3mpsmm95P1w-Yi6ggsoSyBvCLMeBqkPMuT6zjIszgKv15Q_mfEY0BDcx7z4xOO9dAc.aw3ZmQ.X8vqQiYR5zSDRHUX1fm0fu4bpy4"
+Cookie = "session=.eJyVkc1OwzAQhN8lZ4LsJG7SXBFUQgIViUr8CEUbe9NYJHaxt4WCeHfcQGiBEyf7G82sd9dvEayprbxdO4lRGXVWQhcdDerrX1l611RkH9EEkRdFAkXBsyYcTNZMpBOshZBZKjnPMCnqRjSJCLkVut5H5X2oqzSVDkEFVYFvawtOjQIatbLaUAlOtnqDh9JvC6GnQ352mnaBVnuyblsq7PCH8FVgj-S2gT3KcA24wWHEkS3BEPdIpM3Sj_lvHh8kNGCoh9Xo2AujZe3RlT0YWH7T4H342kyFKyvbqExGXmsVFixYXUxqjnHKJ0mcsYbHwBiPOc9hiqrGrMhDPWe73R-B6rUZGvReW1MNJZY3Z7NF3OXbpL486zcLvzifLeYn87aw5nQpzTZPrm9fxN3F09VB1BM4QlUBRSXPpxOWC5HzYzbNUpZmnxNU_2lxFzDQ79t8_wBwP887.aw3wMw.ykwbEZ5HUvLn2OxJLzmAUKPYcv8"
 User-Agent = "hookwise-harness/1"
-X-CSRFToken = "Ijk3YzliM2Q0ZjBiYWRiMGQzZmExOTI5MjQxMWM3MjUxNWQ1OWQ1MmEi.aw3ZmQ.HVpHTmM7ppbO6GgHuzhA7ehR14g"
+X-CSRFToken = "IjE4ODJhODgxNGYyYTgwY2IwNTM2ZWI1NWM0M2MxMTRlMjhiZjVmMjUi.aw3wMw.85mT_UYeGAM5PCT-20kgZV5IQCc"
 
 [response]
 status = 200

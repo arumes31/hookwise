@@ -20,7 +20,7 @@
     <link href="/static/css/hookwise-console.css?v=5eb33b94e179" rel="stylesheet">
     <meta name="hookwise-logo-url" content="/static/img/logo.png?v=6bac096cb166">
     <meta name="hookwise-ticket-url-template" content="http://127.0.0.1:[..]/v4_6_release/services/system_io/Service/fv_sr100_request.rails?service_recid={ticket_id}">
-    <meta name="csrf-token" content="Ijk2MzFjMTQzZjg2OWY3NjBkOTEyNzRlMWJmYjUyYjczY2Y4ZjcwMTUi.[..]">
+    <meta name="csrf-token" content="ImMxMjVmMTA5YWUyNTZjY2JlYzgxNTI3MDEyZDBkNDA2MzdiODkxMTYi.[..]">
     <meta name="hw-account" content="[..]">
     
     <meta name="hw-perms" content="audit:read dashboard:read endpoint:archive endpoint:read endpoint:test endpoint:write history:read history:retry secret:reveal secret:rotate settings:read tenantmap:read tenantmap:write">
@@ -49,7 +49,7 @@
 </head>
 
 <body class="" hx-boost="true"
-    hx-headers='{"X-CSRFToken": "Ijk2MzFjMTQzZjg2OWY3NjBkOTEyNzRlMWJmYjUyYjczY2Y4ZjcwMTUi.[..]"}'>
+    hx-headers='{"X-CSRFToken": "ImMxMjVmMTA5YWUyNTZjY2JlYzgxNTI3MDEyZDBkNDA2MzdiODkxMTYi.[..]"}'>
     
     
 <svg xmlns="http://www.w3.org/2000/svg" class="hw-sprite" aria-hidden="true" focusable="false">
@@ -174,7 +174,7 @@
                         <span class="d-lg-none">Notifications</span>
                         <span id="notification-count"
                             class="notification-count badge rounded-pill bg-danger"
-                            aria-live="polite">3</span>
+                            aria-live="polite">1</span>
                     </button>
                     <div class="dropdown-menu dropdown-menu-end notification-menu" aria-labelledby="notificationMenu">
                         <div class="notification-header">
@@ -188,33 +188,13 @@
                         </div>
                         <div class="notification-list">
                             
-                            <a class="dropdown-item notification-item" href="/history?status=failed&amp;search=[..]"
-                                data-notification-id="webhook-failure:[..]:failed">
+                            <a class="dropdown-item notification-item" href="/endpoint/edit/cfg-charlie-000000000000000000000000000000000000000000000000003"
+                                data-notification-id="endpoint-health:cfg-charlie-000000000000000000000000000000000000000000000000003:WARNING:Token expires soon">
                                 <span class="notification-indicator bg-warning"></span>
                                 <span class="notification-copy">
-                                    <span class="notification-title">Failed webhook: Alpha uptime</span>
-                                    <span class="notification-message">Missing Bearer Token</span>
-                                    <span class="notification-time">[..] UTC</span>
-                                </span>
-                            </a>
-                            
-                            <a class="dropdown-item notification-item" href="/history?status=dlq&amp;search=req-0002"
-                                data-notification-id="webhook-failure:[..]:dlq">
-                                <span class="notification-indicator bg-danger"></span>
-                                <span class="notification-copy">
-                                    <span class="notification-title">Dead-lettered webhook: Alpha uptime</span>
-                                    <span class="notification-message">Request req-0002 requires review.</span>
-                                    <span class="notification-time">[..] UTC</span>
-                                </span>
-                            </a>
-                            
-                            <a class="dropdown-item notification-item" href="/history?status=failed&amp;search=req-0001"
-                                data-notification-id="webhook-failure:[..]:failed">
-                                <span class="notification-indicator bg-warning"></span>
-                                <span class="notification-copy">
-                                    <span class="notification-title">Failed webhook: Alpha uptime</span>
-                                    <span class="notification-message">Request req-0001 requires review.</span>
-                                    <span class="notification-time">[..] UTC</span>
+                                    <span class="notification-title">Charlie heartbeat needs attention</span>
+                                    <span class="notification-message">Token expires soon</span>
+                                    <span class="notification-time">Endpoint health</span>
                                 </span>
                             </a>
                             
@@ -294,7 +274,7 @@
                 </a>
                 
                 <form action="/logout" method="POST" hx-boost="false" style="display: contents">
-                    <input type="hidden" name="csrf_token" value="Ijk2MzFjMTQzZjg2OWY3NjBkOTEyNzRlMWJmYjUyYjczY2Y4ZjcwMTUi.[..]">
+                    <input type="hidden" name="csrf_token" value="ImMxMjVmMTA5YWUyNTZjY2JlYzgxNTI3MDEyZDBkNDA2MzdiODkxMTYi.[..]">
                     <button type="submit" class="nav-link nav-logout">
                         
 <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
@@ -468,262 +448,12 @@
   
   <div class="table-responsive" role="region" aria-label="Forwarding deliveries" tabindex="0">
   <table class="table align-middle"><thead><tr><th>Zeit (UTC)</th><th>Zustell-ID</th><th>Ziel</th><th>Status</th><th>Versuche</th><th>HTTP</th><th>Diagnose</th></tr></thead>
-  <tbody><tr>
-    <td>[..]</td><td><code>[..]</code></td>
-    <td>1 <span class="text-secondary small">(Version 1)</span></td>
-    <td>Abgebrochen</td>
-    <td>0 / 5</td><td>—</td><td>—</td>
-  </tr><tr>
-    <td>[..]</td><td><code>[..]</code></td>
-    <td>1 <span class="text-secondary small">(Version 1)</span></td>
-    <td><span class="badge bg-warning text-dark me-1">Test</span>Abgebrochen</td>
-    <td>0 / 5</td><td>—</td><td>—</td>
-  </tr><tr>
-    <td>[..]</td><td><code>[..]</code></td>
-    <td>2 <span class="text-secondary small">(Version 1)</span></td>
-    <td>Abgebrochen</td>
-    <td>1 / 5</td><td>—</td><td>—</td>
-  </tr><tr>
-    <td>[..]</td><td><code>[..]</code></td>
-    <td>1 <span class="text-secondary small">(Version 1)</span></td>
-    <td>Zugestellt</td>
-    <td>2 / 5</td><td>200</td><td>—</td>
-  </tr><tr>
-    <td>[..]</td><td><code>[..]</code></td>
-    <td>2 <span class="text-secondary small">(Version 1)</span></td>
-    <td>Fehlgeschlagen</td>
-    <td>3 / 5</td><td>500</td><td>Empfänger antwortete mit HTTP 500.</td>
-  </tr><tr>
-    <td>[..]</td><td><code>[..]</code></td>
-    <td>1 <span class="text-secondary small">(Version 1)</span></td>
-    <td>Abgebrochen</td>
-    <td>4 / 5</td><td>—</td><td>—</td>
-  </tr><tr>
-    <td>[..]</td><td><code>[..]</code></td>
-    <td>2 <span class="text-secondary small">(Version 1)</span></td>
-    <td>Abgebrochen</td>
-    <td>5 / 5</td><td>—</td><td>—</td>
-  </tr><tr>
-    <td>[..]</td><td><code>[..]</code></td>
-    <td>1 <span class="text-secondary small">(Version 1)</span></td>
-    <td>Abgebrochen</td>
-    <td>0 / 5</td><td>—</td><td>—</td>
-  </tr><tr>
-    <td>[..]</td><td><code>[..]</code></td>
-    <td>2 <span class="text-secondary small">(Version 1)</span></td>
-    <td>Zugestellt</td>
-    <td>1 / 5</td><td>200</td><td>—</td>
-  </tr><tr>
-    <td>[..]</td><td><code>[..]</code></td>
-    <td>1 <span class="text-secondary small">(Version 1)</span></td>
-    <td>Fehlgeschlagen</td>
-    <td>2 / 5</td><td>500</td><td>Empfänger antwortete mit HTTP 500.</td>
-  </tr><tr>
-    <td>[..]</td><td><code>[..]</code></td>
-    <td>2 <span class="text-secondary small">(Version 1)</span></td>
-    <td>Abgebrochen</td>
-    <td>3 / 5</td><td>—</td><td>—</td>
-  </tr><tr>
-    <td>[..]</td><td><code>[..]</code></td>
-    <td>1 <span class="text-secondary small">(Version 1)</span></td>
-    <td>Abgebrochen</td>
-    <td>4 / 5</td><td>—</td><td>—</td>
-  </tr><tr>
-    <td>[..]</td><td><code>[..]</code></td>
-    <td>2 <span class="text-secondary small">(Version 1)</span></td>
-    <td>Abgebrochen</td>
-    <td>5 / 5</td><td>—</td><td>—</td>
-  </tr><tr>
-    <td>[..]</td><td><code>[..]</code></td>
-    <td>1 <span class="text-secondary small">(Version 1)</span></td>
-    <td>Zugestellt</td>
-    <td>0 / 5</td><td>200</td><td>—</td>
-  </tr><tr>
-    <td>[..]</td><td><code>[..]</code></td>
-    <td>2 <span class="text-secondary small">(Version 1)</span></td>
-    <td>Fehlgeschlagen</td>
-    <td>1 / 5</td><td>500</td><td>Empfänger antwortete mit HTTP 500.</td>
-  </tr><tr>
-    <td>[..]</td><td><code>[..]</code></td>
-    <td>1 <span class="text-secondary small">(Version 1)</span></td>
-    <td>Abgebrochen</td>
-    <td>2 / 5</td><td>—</td><td>—</td>
-  </tr><tr>
-    <td>[..]</td><td><code>[..]</code></td>
-    <td>2 <span class="text-secondary small">(Version 1)</span></td>
-    <td>Abgebrochen</td>
-    <td>3 / 5</td><td>—</td><td>—</td>
-  </tr><tr>
-    <td>[..]</td><td><code>[..]</code></td>
-    <td>1 <span class="text-secondary small">(Version 1)</span></td>
-    <td>Abgebrochen</td>
-    <td>4 / 5</td><td>—</td><td>—</td>
-  </tr><tr>
-    <td>[..]</td><td><code>[..]</code></td>
-    <td>2 <span class="text-secondary small">(Version 1)</span></td>
-    <td>Zugestellt</td>
-    <td>5 / 5</td><td>200</td><td>—</td>
-  </tr><tr>
-    <td>[..]</td><td><code>[..]</code></td>
-    <td>1 <span class="text-secondary small">(Version 1)</span></td>
-    <td>Fehlgeschlagen</td>
-    <td>0 / 5</td><td>500</td><td>Empfänger antwortete mit HTTP 500.</td>
-  </tr><tr>
-    <td>[..]</td><td><code>[..]</code></td>
-    <td>2 <span class="text-secondary small">(Version 1)</span></td>
-    <td>Abgebrochen</td>
-    <td>1 / 5</td><td>—</td><td>—</td>
-  </tr><tr>
-    <td>[..]</td><td><code>[..]</code></td>
-    <td>1 <span class="text-secondary small">(Version 1)</span></td>
-    <td>Abgebrochen</td>
-    <td>2 / 5</td><td>—</td><td>—</td>
-  </tr><tr>
-    <td>[..]</td><td><code>[..]</code></td>
-    <td>2 <span class="text-secondary small">(Version 1)</span></td>
-    <td>Abgebrochen</td>
-    <td>3 / 5</td><td>—</td><td>—</td>
-  </tr><tr>
-    <td>[..]</td><td><code>[..]</code></td>
-    <td>1 <span class="text-secondary small">(Version 1)</span></td>
-    <td>Zugestellt</td>
-    <td>4 / 5</td><td>200</td><td>—</td>
-  </tr><tr>
-    <td>[..]</td><td><code>[..]</code></td>
-    <td>2 <span class="text-secondary small">(Version 1)</span></td>
-    <td>Fehlgeschlagen</td>
-    <td>5 / 5</td><td>500</td><td>Empfänger antwortete mit HTTP 500.</td>
-  </tr><tr>
-    <td>[..]</td><td><code>[..]</code></td>
-    <td>1 <span class="text-secondary small">(Version 1)</span></td>
-    <td>Abgebrochen</td>
-    <td>0 / 5</td><td>—</td><td>—</td>
-  </tr><tr>
-    <td>[..]</td><td><code>[..]</code></td>
-    <td>2 <span class="text-secondary small">(Version 1)</span></td>
-    <td>Abgebrochen</td>
-    <td>1 / 5</td><td>—</td><td>—</td>
-  </tr><tr>
-    <td>[..]</td><td><code>[..]</code></td>
-    <td>1 <span class="text-secondary small">(Version 1)</span></td>
-    <td>Abgebrochen</td>
-    <td>2 / 5</td><td>—</td><td>—</td>
-  </tr><tr>
-    <td>[..]</td><td><code>[..]</code></td>
-    <td>2 <span class="text-secondary small">(Version 1)</span></td>
-    <td>Zugestellt</td>
-    <td>3 / 5</td><td>200</td><td>—</td>
-  </tr><tr>
-    <td>[..]</td><td><code>[..]</code></td>
-    <td>1 <span class="text-secondary small">(Version 1)</span></td>
-    <td>Fehlgeschlagen</td>
-    <td>4 / 5</td><td>500</td><td>Empfänger antwortete mit HTTP 500.</td>
-  </tr><tr>
-    <td>[..]</td><td><code>[..]</code></td>
-    <td>2 <span class="text-secondary small">(Version 1)</span></td>
-    <td>Abgebrochen</td>
-    <td>5 / 5</td><td>—</td><td>—</td>
-  </tr><tr>
-    <td>[..]</td><td><code>[..]</code></td>
-    <td>1 <span class="text-secondary small">(Version 1)</span></td>
-    <td>Abgebrochen</td>
-    <td>0 / 5</td><td>—</td><td>—</td>
-  </tr><tr>
-    <td>[..]</td><td><code>[..]</code></td>
-    <td>2 <span class="text-secondary small">(Version 1)</span></td>
-    <td>Abgebrochen</td>
-    <td>1 / 5</td><td>—</td><td>—</td>
-  </tr><tr>
-    <td>[..]</td><td><code>[..]</code></td>
-    <td>1 <span class="text-secondary small">(Version 1)</span></td>
-    <td>Zugestellt</td>
-    <td>2 / 5</td><td>200</td><td>—</td>
-  </tr><tr>
-    <td>[..]</td><td><code>[..]</code></td>
-    <td>2 <span class="text-secondary small">(Version 1)</span></td>
-    <td>Fehlgeschlagen</td>
-    <td>3 / 5</td><td>500</td><td>Empfänger antwortete mit HTTP 500.</td>
-  </tr><tr>
-    <td>[..]</td><td><code>[..]</code></td>
-    <td>1 <span class="text-secondary small">(Version 1)</span></td>
-    <td>Abgebrochen</td>
-    <td>4 / 5</td><td>—</td><td>—</td>
-  </tr><tr>
-    <td>[..]</td><td><code>[..]</code></td>
-    <td>2 <span class="text-secondary small">(Version 1)</span></td>
-    <td>Abgebrochen</td>
-    <td>5 / 5</td><td>—</td><td>—</td>
-  </tr><tr>
-    <td>[..]</td><td><code>[..]</code></td>
-    <td>1 <span class="text-secondary small">(Version 1)</span></td>
-    <td>Abgebrochen</td>
-    <td>0 / 5</td><td>—</td><td>—</td>
-  </tr><tr>
-    <td>[..]</td><td><code>[..]</code></td>
-    <td>2 <span class="text-secondary small">(Version 1)</span></td>
-    <td>Zugestellt</td>
-    <td>1 / 5</td><td>200</td><td>—</td>
-  </tr><tr>
-    <td>[..]</td><td><code>[..]</code></td>
-    <td>1 <span class="text-secondary small">(Version 1)</span></td>
-    <td>Fehlgeschlagen</td>
-    <td>2 / 5</td><td>500</td><td>Empfänger antwortete mit HTTP 500.</td>
-  </tr><tr>
-    <td>[..]</td><td><code>[..]</code></td>
-    <td>2 <span class="text-secondary small">(Version 1)</span></td>
-    <td>Abgebrochen</td>
-    <td>3 / 5</td><td>—</td><td>—</td>
-  </tr><tr>
-    <td>[..]</td><td><code>[..]</code></td>
-    <td>1 <span class="text-secondary small">(Version 1)</span></td>
-    <td>Abgebrochen</td>
-    <td>4 / 5</td><td>—</td><td>—</td>
-  </tr><tr>
-    <td>[..]</td><td><code>[..]</code></td>
-    <td>2 <span class="text-secondary small">(Version 1)</span></td>
-    <td>Abgebrochen</td>
-    <td>5 / 5</td><td>—</td><td>—</td>
-  </tr><tr>
-    <td>[..]</td><td><code>[..]</code></td>
-    <td>1 <span class="text-secondary small">(Version 1)</span></td>
-    <td>Zugestellt</td>
-    <td>0 / 5</td><td>200</td><td>—</td>
-  </tr><tr>
-    <td>[..]</td><td><code>[..]</code></td>
-    <td>2 <span class="text-secondary small">(Version 1)</span></td>
-    <td>Fehlgeschlagen</td>
-    <td>1 / 5</td><td>500</td><td>Empfänger antwortete mit HTTP 500.</td>
-  </tr><tr>
-    <td>[..]</td><td><code>[..]</code></td>
-    <td>1 <span class="text-secondary small">(Version 1)</span></td>
-    <td>Abgebrochen</td>
-    <td>2 / 5</td><td>—</td><td>—</td>
-  </tr><tr>
-    <td>[..]</td><td><code>[..]</code></td>
-    <td>2 <span class="text-secondary small">(Version 1)</span></td>
-    <td>Abgebrochen</td>
-    <td>3 / 5</td><td>—</td><td>—</td>
-  </tr><tr>
-    <td>[..]</td><td><code>[..]</code></td>
-    <td>1 <span class="text-secondary small">(Version 1)</span></td>
-    <td>Abgebrochen</td>
-    <td>4 / 5</td><td>—</td><td>—</td>
-  </tr><tr>
-    <td>[..]</td><td><code>[..]</code></td>
-    <td>2 <span class="text-secondary small">(Version 1)</span></td>
-    <td>Zugestellt</td>
-    <td>5 / 5</td><td>200</td><td>—</td>
-  </tr><tr>
-    <td>[..]</td><td><code>[..]</code></td>
-    <td>1 <span class="text-secondary small">(Version 1)</span></td>
-    <td>Fehlgeschlagen</td>
-    <td>0 / 5</td><td>500</td><td>Empfänger antwortete mit HTTP 500.</td>
-  </tr></tbody></table>
+  <tbody><tr><td colspan="7" class="text-secondary">Noch keine passenden Alarme eingegangen.</td></tr></tbody></table>
   </div>
   <nav aria-label="Zustellungen Seiten" class="d-flex gap-3 mt-3">
     
-    <span>Seite 1 · 56 Zustellungen</span>
-    <a href="/customer-webhooks/[..]/deliveries?page=2">Weiter</a>
+    <span>Seite 1 · 0 Zustellungen</span>
+    
   </nav>
 </div>
 

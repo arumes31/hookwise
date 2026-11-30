@@ -20,7 +20,7 @@
     <link href="/static/css/hookwise-console.css?v=5eb33b94e179" rel="stylesheet">
     <meta name="hookwise-logo-url" content="/static/img/logo.png?v=6bac096cb166">
     <meta name="hookwise-ticket-url-template" content="http://127.0.0.1:[..]/v4_6_release/services/system_io/Service/fv_sr100_request.rails?service_recid={ticket_id}">
-    <meta name="csrf-token" content="IjdhNmQyYjM0ZDJhMjM5ZTYzZGZmNDVmMTc3NDNlMWM5ZWYzYjRkNzMi.[..]">
+    <meta name="csrf-token" content="ImMxMjVmMTA5YWUyNTZjY2JlYzgxNTI3MDEyZDBkNDA2MzdiODkxMTYi.[..]">
     <meta name="hw-account" content="[..]">
     
     <meta name="hw-perms" content="audit:read dashboard:read endpoint:archive endpoint:read endpoint:test endpoint:write history:read history:retry secret:reveal secret:rotate settings:read tenantmap:read tenantmap:write">
@@ -49,7 +49,7 @@
 </head>
 
 <body class="" hx-boost="true"
-    hx-headers='{"X-CSRFToken": "IjdhNmQyYjM0ZDJhMjM5ZTYzZGZmNDVmMTc3NDNlMWM5ZWYzYjRkNzMi.[..]"}'>
+    hx-headers='{"X-CSRFToken": "ImMxMjVmMTA5YWUyNTZjY2JlYzgxNTI3MDEyZDBkNDA2MzdiODkxMTYi.[..]"}'>
     
     
 <svg xmlns="http://www.w3.org/2000/svg" class="hw-sprite" aria-hidden="true" focusable="false">
@@ -174,7 +174,7 @@
                         <span class="d-lg-none">Notifications</span>
                         <span id="notification-count"
                             class="notification-count badge rounded-pill bg-danger"
-                            aria-live="polite">3</span>
+                            aria-live="polite">6</span>
                     </button>
                     <div class="dropdown-menu dropdown-menu-end notification-menu" aria-labelledby="notificationMenu">
                         <div class="notification-header">
@@ -187,6 +187,16 @@
                             </button>
                         </div>
                         <div class="notification-list">
+                            
+                            <a class="dropdown-item notification-item" href="/endpoint/edit/cfg-charlie-000000000000000000000000000000000000000000000000003"
+                                data-notification-id="endpoint-health:cfg-charlie-000000000000000000000000000000000000000000000000003:WARNING:Token expires soon">
+                                <span class="notification-indicator bg-warning"></span>
+                                <span class="notification-copy">
+                                    <span class="notification-title">Charlie heartbeat needs attention</span>
+                                    <span class="notification-message">Token expires soon</span>
+                                    <span class="notification-time">Endpoint health</span>
+                                </span>
+                            </a>
                             
                             <a class="dropdown-item notification-item" href="/history?status=failed&amp;search=[..]"
                                 data-notification-id="webhook-failure:[..]:failed">
@@ -214,6 +224,26 @@
                                 <span class="notification-copy">
                                     <span class="notification-title">Failed webhook: Alpha uptime</span>
                                     <span class="notification-message">Request req-0001 requires review.</span>
+                                    <span class="notification-time">[..] UTC</span>
+                                </span>
+                            </a>
+                            
+                            <a class="dropdown-item notification-item" href="/history?status=failed&amp;search=hist-req-302"
+                                data-notification-id="webhook-failure:[..]:failed">
+                                <span class="notification-indicator bg-warning"></span>
+                                <span class="notification-copy">
+                                    <span class="notification-title">Failed webhook: Alpha uptime</span>
+                                    <span class="notification-message">Bad payload</span>
+                                    <span class="notification-time">[..] UTC</span>
+                                </span>
+                            </a>
+                            
+                            <a class="dropdown-item notification-item" href="/history?status=dlq&amp;search=hist-req-303"
+                                data-notification-id="webhook-failure:[..]:dlq">
+                                <span class="notification-indicator bg-danger"></span>
+                                <span class="notification-copy">
+                                    <span class="notification-title">Dead-lettered webhook: Alpha uptime</span>
+                                    <span class="notification-message">Request hist-req-303 requires review.</span>
                                     <span class="notification-time">[..] UTC</span>
                                 </span>
                             </a>
@@ -294,7 +324,7 @@
                 </a>
                 
                 <form action="/logout" method="POST" hx-boost="false" style="display: contents">
-                    <input type="hidden" name="csrf_token" value="IjdhNmQyYjM0ZDJhMjM5ZTYzZGZmNDVmMTc3NDNlMWM5ZWYzYjRkNzMi.[..]">
+                    <input type="hidden" name="csrf_token" value="ImMxMjVmMTA5YWUyNTZjY2JlYzgxNTI3MDEyZDBkNDA2MzdiODkxMTYi.[..]">
                     <button type="submit" class="nav-link nav-logout">
                         
 <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
@@ -501,7 +531,7 @@
             </div>
             <div class="card-body p-4">
                 <form method="POST" id="endpoint-form" hx-boost="false">
-                    <input type="hidden" name="csrf_token" value="IjdhNmQyYjM0ZDJhMjM5ZTYzZGZmNDVmMTc3NDNlMWM5ZWYzYjRkNzMi.[..]"
+                    <input type="hidden" name="csrf_token" value="ImMxMjVmMTA5YWUyNTZjY2JlYzgxNTI3MDEyZDBkNDA2MzdiODkxMTYi.[..]"
                         data-autosave="ignore" />
 
                     
@@ -1180,12 +1210,34 @@
             
             
             <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-                <h3 class="h6 mb-0">Forwarding connectors <span class="badge bg-secondary ms-1">0</span></h3>
+                <h3 class="h6 mb-0">Forwarding connectors <span class="badge bg-secondary ms-1">3</span></h3>
                 <a href="/customer-webhooks">Manage Forwarding</a>
             </div>
             
-            <p class="text-secondary mb-0">No Forwarding connectors are attached to this endpoint.
-                Create a connector in Forwarding and select this endpoint as its source.</p>
+            <p class="small text-secondary">2 active · 1 paused.
+                Active connectors listen for matching alerts on this endpoint.</p>
+            <ul class="list-group list-group-flush">
+                
+                <li class="list-group-item bg-transparent px-0 d-flex flex-wrap justify-content-between gap-2">
+                    <div><strong>ACME on-call</strong><div class="small text-secondary">Company ACME · Severity ≥ high (<code>$.Results[*].Severity</code>) · No status filter · No score filter</div>
+                      </div>
+                    <span class="badge align-self-start bg-success">Active</span>
+                </li>
+                
+                <li class="list-group-item bg-transparent px-0 d-flex flex-wrap justify-content-between gap-2">
+                    <div><strong>ACME paused</strong><div class="small text-secondary">Company ACME · All severities · No status filter · No score filter</div>
+                      </div>
+                    <span class="badge align-self-start bg-secondary">Paused</span>
+                </li>
+                
+                <li class="list-group-item bg-transparent px-0 d-flex flex-wrap justify-content-between gap-2">
+                    <div><strong>ACME PagerDuty</strong><div class="small text-secondary">Company ACME · All severities · Open incidents only (<code>$.Results[*].Status</code>) · <code>$.Results[*].Score</code> ≥ 50.0</div>
+                      <div class="small text-secondary">All filters must match the same alert object.</div>
+                      </div>
+                    <span class="badge align-self-start bg-success">Active</span>
+                </li>
+                
+            </ul>
             
         </div>
     </div>

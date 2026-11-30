@@ -1,0 +1,21 @@
+[request]
+method = "GET"
+path = "/static/css/style.css"
+
+[request.headers]
+Range = "bytes=99999999-"
+User-Agent = "hookwise-harness/1"
+
+[response]
+status = 416
+optional_headers = []
+
+[response.headers]
+cache-control = "no-cache"
+content-range = "bytes */28739"
+content-security-policy = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws: wss:;"
+content-type = "text/html; charset=utf-8"
+strict-transport-security = "max-age=31536000; includeSubDomains"
+x-content-type-options = "nosniff"
+x-frame-options = "SAMEORIGIN"
+x-xss-protection = "1; mode=block"

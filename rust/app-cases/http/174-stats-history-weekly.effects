@@ -1,0 +1,214 @@
+db
+## table alembic_version
+c7e9f1a3b5d7
+## table audit_log
+<uuid>	\N	2fa_disable_denied	operator	Failed confirmation disabling 2FA for operator	<ts>
+<uuid>	\N	login	admin	User admin logged in	<ts>
+<uuid>	\N	login	operator	User operator logged in	<ts>
+<uuid>	\N	login	operator	User operator logged in	<ts>
+<uuid>	\N	login	viewer	User viewer logged in	<ts>
+<uuid>	\N	login_failed	System	Failed login attempt for username 'ghost'	<ts>
+<uuid>	\N	login_failed	System	Failed login attempt for username 'operator'	<ts>
+<uuid>	\N	perm_denied	viewer	viewer lacks user:read for /api/users	<ts>
+<uuid>	\N	rotate_token	admin	fixture audit 3 <b>	<ts>
+<uuid>	\N	update	admin	fixture audit 1 <b>	<ts>
+<uuid>	cfg-alpha-0000000000000000000000000000000000000000000000000001	create	\N	fixture audit 0 <b>	<ts>
+<uuid>	cfg-alpha-0000000000000000000000000000000000000000000000000001	delete	admin	fixture audit 2 <b>	<ts>
+<uuid>	cfg-bravo-0000000000000000000000000000000000000000000000000002	enable	admin	Endpoint Bravo backups enabled	<ts>
+## table cipp_defender_incident_state
+## table customer_webhook
+<uuid>	ACME PagerDuty	\N	cfg-alpha-0000000000000000000000000000000000000000000000000001	ACME	fernet(https://events.eu.pagerduty.com/v2/enqueue)	$.Results[*].Score	50.0	\N	\N	True	<ts>	3	\N	pagerduty	fernet(abcdefabcdefabcdefabcdefabcdef12)		high	$.Results[*].Status
+<uuid>	ACME on-call	Bereitschaft <Team A>	cfg-alpha-0000000000000000000000000000000000000000000000000001	ACME	fernet(https://alarm.example.com/hook)		0.0	fernet(fwd-bearer-0001)	fernet(fwd-signing-0001)	True	<ts>	1	fernet(["https://backup.example.net/hook?k=1"])	hookwise	\N	$.Results[*].Severity	high	
+<uuid>	ACME paused	\N	cfg-alpha-0000000000000000000000000000000000000000000000000001	ACME	fernet(https://hooks.example.org/in)		0.0	\N	\N	False	<ts>	1	\N	hookwise	\N		high	
+<uuid>	Bravo relay	\N	cfg-bravo-0000000000000000000000000000000000000000000000000002	BRAVO	fernet(https://relay.example.com/bravo)		0.0	\N	\N	True	<ts>	1	\N	hookwise	\N		high	
+<uuid>	Charlie SOC	\N	cfg-ep-charlie-0000000000000000000000000000000000000000000000003	ACME	fernet(https://soc.example.com/hook)	$.score	5.0	\N	\N	True	<ts>	1	\N	hookwise	\N	$.severity	high	
+cwh-bravo-0001	Bravo forward	\N	cfg-bravo-0000000000000000000000000000000000000000000000000002	ACME	fernet(https://hooks.example.com/hookwise)	$.score	5.0	fernet(cwh-bearer-0001)	\N	True	<ts>	1	\N	hookwise	\N		high	
+## table customer_webhook_delivery
+<uuid>	<uuid>	\N	seed-000	{"event": "hookwise.customer_alert", "n": 0}	pending	0	\N	\N	<ts>	<ts>	\N	1	0
+<uuid>	<uuid>	\N	seed-001	{"event": "hookwise.customer_alert", "n": 1}	sending	1	\N	\N	<ts>	<ts>	\N	1	1
+<uuid>	<uuid>	\N	seed-002	{}	delivered	2	200	\N	<ts>	<ts>	<ts>	1	0
+<uuid>	<uuid>	\N	seed-003	{}	failed	3	500	Empfänger antwortete mit HTTP 500.	<ts>	<ts>	<ts>	1	1
+<uuid>	<uuid>	\N	seed-004	{}	cancelled	4	\N	\N	<ts>	<ts>	<ts>	1	0
+<uuid>	<uuid>	\N	seed-005	{"event": "hookwise.customer_alert", "n": 5}	pending	5	\N	\N	<ts>	<ts>	\N	1	1
+<uuid>	<uuid>	\N	seed-006	{"event": "hookwise.customer_alert", "n": 6}	sending	0	\N	\N	<ts>	<ts>	\N	1	0
+<uuid>	<uuid>	\N	seed-007	{}	delivered	1	200	\N	<ts>	<ts>	<ts>	1	1
+<uuid>	<uuid>	\N	seed-008	{}	failed	2	500	Empfänger antwortete mit HTTP 500.	<ts>	<ts>	<ts>	1	0
+<uuid>	<uuid>	\N	seed-009	{}	cancelled	3	\N	\N	<ts>	<ts>	<ts>	1	1
+<uuid>	<uuid>	\N	seed-010	{"event": "hookwise.customer_alert", "n": 10}	pending	4	\N	\N	<ts>	<ts>	\N	1	0
+<uuid>	<uuid>	\N	seed-011	{"event": "hookwise.customer_alert", "n": 11}	sending	5	\N	\N	<ts>	<ts>	\N	1	1
+<uuid>	<uuid>	\N	seed-012	{}	delivered	0	200	\N	<ts>	<ts>	<ts>	1	0
+<uuid>	<uuid>	\N	seed-013	{}	failed	1	500	Empfänger antwortete mit HTTP 500.	<ts>	<ts>	<ts>	1	1
+<uuid>	<uuid>	\N	seed-014	{}	cancelled	2	\N	\N	<ts>	<ts>	<ts>	1	0
+<uuid>	<uuid>	\N	seed-015	{"event": "hookwise.customer_alert", "n": 15}	pending	3	\N	\N	<ts>	<ts>	\N	1	1
+<uuid>	<uuid>	\N	seed-016	{"event": "hookwise.customer_alert", "n": 16}	sending	4	\N	\N	<ts>	<ts>	\N	1	0
+<uuid>	<uuid>	\N	seed-017	{}	delivered	5	200	\N	<ts>	<ts>	<ts>	1	1
+<uuid>	<uuid>	\N	seed-018	{}	failed	0	500	Empfänger antwortete mit HTTP 500.	<ts>	<ts>	<ts>	1	0
+<uuid>	<uuid>	\N	seed-019	{}	cancelled	1	\N	\N	<ts>	<ts>	<ts>	1	1
+<uuid>	<uuid>	\N	seed-020	{"event": "hookwise.customer_alert", "n": 20}	pending	2	\N	\N	<ts>	<ts>	\N	1	0
+<uuid>	<uuid>	\N	seed-021	{"event": "hookwise.customer_alert", "n": 21}	sending	3	\N	\N	<ts>	<ts>	\N	1	1
+<uuid>	<uuid>	\N	seed-022	{}	delivered	4	200	\N	<ts>	<ts>	<ts>	1	0
+<uuid>	<uuid>	\N	seed-023	{}	failed	5	500	Empfänger antwortete mit HTTP 500.	<ts>	<ts>	<ts>	1	1
+<uuid>	<uuid>	\N	seed-024	{}	cancelled	0	\N	\N	<ts>	<ts>	<ts>	1	0
+<uuid>	<uuid>	\N	seed-025	{"event": "hookwise.customer_alert", "n": 25}	pending	1	\N	\N	<ts>	<ts>	\N	1	1
+<uuid>	<uuid>	\N	seed-026	{"event": "hookwise.customer_alert", "n": 26}	sending	2	\N	\N	<ts>	<ts>	\N	1	0
+<uuid>	<uuid>	\N	seed-027	{}	delivered	3	200	\N	<ts>	<ts>	<ts>	1	1
+<uuid>	<uuid>	\N	seed-028	{}	failed	4	500	Empfänger antwortete mit HTTP 500.	<ts>	<ts>	<ts>	1	0
+<uuid>	<uuid>	\N	seed-029	{}	cancelled	5	\N	\N	<ts>	<ts>	<ts>	1	1
+<uuid>	<uuid>	\N	seed-030	{"event": "hookwise.customer_alert", "n": 30}	pending	0	\N	\N	<ts>	<ts>	\N	1	0
+<uuid>	<uuid>	\N	seed-031	{"event": "hookwise.customer_alert", "n": 31}	sending	1	\N	\N	<ts>	<ts>	\N	1	1
+<uuid>	<uuid>	\N	seed-032	{}	delivered	2	200	\N	<ts>	<ts>	<ts>	1	0
+<uuid>	<uuid>	\N	seed-033	{}	failed	3	500	Empfänger antwortete mit HTTP 500.	<ts>	<ts>	<ts>	1	1
+<uuid>	<uuid>	\N	seed-034	{}	cancelled	4	\N	\N	<ts>	<ts>	<ts>	1	0
+<uuid>	<uuid>	\N	seed-035	{"event": "hookwise.customer_alert", "n": 35}	pending	5	\N	\N	<ts>	<ts>	\N	1	1
+<uuid>	<uuid>	\N	seed-036	{"event": "hookwise.customer_alert", "n": 36}	sending	0	\N	\N	<ts>	<ts>	\N	1	0
+<uuid>	<uuid>	\N	seed-037	{}	delivered	1	200	\N	<ts>	<ts>	<ts>	1	1
+<uuid>	<uuid>	\N	seed-038	{}	failed	2	500	Empfänger antwortete mit HTTP 500.	<ts>	<ts>	<ts>	1	0
+<uuid>	<uuid>	\N	seed-039	{}	cancelled	3	\N	\N	<ts>	<ts>	<ts>	1	1
+<uuid>	<uuid>	\N	seed-040	{"event": "hookwise.customer_alert", "n": 40}	pending	4	\N	\N	<ts>	<ts>	\N	1	0
+<uuid>	<uuid>	\N	seed-041	{"event": "hookwise.customer_alert", "n": 41}	sending	5	\N	\N	<ts>	<ts>	\N	1	1
+<uuid>	<uuid>	\N	seed-042	{}	delivered	0	200	\N	<ts>	<ts>	<ts>	1	0
+<uuid>	<uuid>	\N	seed-043	{}	failed	1	500	Empfänger antwortete mit HTTP 500.	<ts>	<ts>	<ts>	1	1
+<uuid>	<uuid>	\N	seed-044	{}	cancelled	2	\N	\N	<ts>	<ts>	<ts>	1	0
+<uuid>	<uuid>	\N	seed-045	{"event": "hookwise.customer_alert", "n": 45}	pending	3	\N	\N	<ts>	<ts>	\N	1	1
+<uuid>	<uuid>	\N	seed-046	{"event": "hookwise.customer_alert", "n": 46}	sending	4	\N	\N	<ts>	<ts>	\N	1	0
+<uuid>	<uuid>	\N	seed-047	{}	delivered	5	200	\N	<ts>	<ts>	<ts>	1	1
+<uuid>	<uuid>	\N	seed-048	{}	failed	0	500	Empfänger antwortete mit HTTP 500.	<ts>	<ts>	<ts>	1	0
+<uuid>	<uuid>	\N	seed-049	{}	cancelled	1	\N	\N	<ts>	<ts>	<ts>	1	1
+<uuid>	<uuid>	\N	seed-050	{"event": "hookwise.customer_alert", "n": 50}	pending	2	\N	\N	<ts>	<ts>	\N	1	0
+<uuid>	<uuid>	\N	seed-051	{"event": "hookwise.customer_alert", "n": 51}	sending	3	\N	\N	<ts>	<ts>	\N	1	1
+<uuid>	<uuid>	\N	seed-052	{}	delivered	4	200	\N	<ts>	<ts>	<ts>	1	0
+<uuid>	<uuid>	\N	seed-053	{}	failed	5	500	Empfänger antwortete mit HTTP 500.	<ts>	<ts>	<ts>	1	1
+<uuid>	<uuid>	\N	seed-054	{}	cancelled	0	\N	\N	<ts>	<ts>	<ts>	1	0
+<uuid>	<uuid>	\N	test:0123456789abcdef0123456789abcdef:0:0	{"event": "hookwise.customer_alert", "test": true}	pending	0	\N	\N	<ts>	<ts>	\N	1	0
+## table delivery_outbox
+<uuid>	<uuid>	hookwise.process_webhook	{"config_id":"cfg-alpha-0000000000000000000000000000000000000000000000000001","data":{"heartbeat":{"status":0},"monitor":{"name":"web-1"}},"request_id":"<uuid>","source_ip":"127.0.0.1","headers":{"Host":"127.0.0.1:[..]","Connection":"close","Content-Type":"application/json","User-Agent":"hookwise-harness/1","Content-Length":"58"},"log_id":"<uuid>"}	dispatched	1	\N	<ts>	<ts>
+## table endpoint_tag
+<uuid>	db	<ts>
+<uuid>	prod	<ts>
+tag-backups-0001	backups	<ts>
+tag-uptime-0002	uptime	<ts>
+## table endpoint_tag_association
+cfg-bravo-0000000000000000000000000000000000000000000000000002	tag(backups)
+cfg-charlie-000000000000000000000000000000000000000000000000003	tag(prod)
+cfg-charlie-000000000000000000000000000000000000000000000000003	tag(uptime)
+cfg-ep-charlie-0000000000000000000000000000000000000000000000003	tag(db)
+cfg-ep-charlie-0000000000000000000000000000000000000000000000003	tag(prod)
+## table event_annotation
+## table global_mapping
+map-contoso-0001	contoso.com	CONTOSO	Contoso tenant	<ts>	<ts>	map-contoso-0001
+map-contoso-0002	contoso.onmicrosoft.com	CONTOSO	Contoso tenant	<ts>	<ts>	map-contoso-0001
+map-legacy-0001	Fabrikam.Example	FABRIKAM	\N	<ts>	<ts>	\N
+## table rbac_meta
+1	2
+## table rbac_role
+<uuid>	admin	Administrator	Full access including secrets, settings and user management.	True	<ts>
+<uuid>	operator	Operator	Runs the platform day to day, including delivery credentials; no user management.	True	<ts>
+<uuid>	r-edit	Editable	Changed by 478	False	<ts>
+<uuid>	r-held	Held	\N	False	<ts>
+<uuid>	r-mgr	Manager	\N	False	<ts>
+<uuid>	viewer	Viewer	Read-only access to dashboard, endpoints and history.	True	<ts>
+## table rbac_role_permission
+<uuid>	audit:read
+<uuid>	audit:read
+<uuid>	dashboard:read
+<uuid>	dashboard:read
+<uuid>	dashboard:read
+<uuid>	dashboard:read
+<uuid>	dashboard:read
+<uuid>	endpoint:archive
+<uuid>	endpoint:archive
+<uuid>	endpoint:read
+<uuid>	endpoint:read
+<uuid>	endpoint:read
+<uuid>	endpoint:test
+<uuid>	endpoint:test
+<uuid>	endpoint:write
+<uuid>	endpoint:write
+<uuid>	history:delete
+<uuid>	history:read
+<uuid>	history:read
+<uuid>	history:read
+<uuid>	history:retry
+<uuid>	history:retry
+<uuid>	secret:reveal
+<uuid>	secret:reveal
+<uuid>	secret:rotate
+<uuid>	secret:rotate
+<uuid>	settings:read
+<uuid>	settings:read
+<uuid>	settings:read
+<uuid>	settings:write
+<uuid>	tenantmap:read
+<uuid>	tenantmap:read
+<uuid>	tenantmap:read
+<uuid>	tenantmap:write
+<uuid>	tenantmap:write
+<uuid>	user:manage
+<uuid>	user:manage
+<uuid>	user:read
+## table rbac_user_role
+<uuid>	<uuid>	<ts>	backfill
+<uuid>	<uuid>	<ts>	backfill
+<uuid>	<uuid>	<ts>	seed
+<uuid>	<uuid>	<ts>	seed
+<uuid>	<uuid>	<ts>	seed
+## table saved_history_search
+<uuid>	<uuid>	Failed alpha	{"status": "failed", "endpoint_id": "cfg-alpha-0000000000000000000000000000000000000000000000000001"}	<ts>	<ts>
+## table ticket_operation
+## table user
+<uuid>	admin	scrypt:32768:8:1$Htrf8fldHAvFIQyr$910dfcbaec0d80fa448e7355bcb43312960d86139c2fe16b2f76367aaa0a18adead536d5e31faffb99dbe941258ea0726dbe5aeb2e468c083cf8953ef835ca25	\N	False	admin	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
+<uuid>	operator	scrypt:32768:8:1$NW8iliDKS9rJ371n$d474325a2395e4922d41b48aa680b64246fa1ea76e0d6a015a48076fcf463de26ac402e7806895dff646fb7b31f9580b80e1af900ed3ea38fb780993ac53a3ae	\N	False	user	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
+<uuid>	u-delete	scrypt:32768:8:1$xhCUWchTCCcje5dr$0940c048cc324749665874c8c9da3c62c8da7670fa8231f26face978ebe8cf50a5a8bb1280696f9cc9cfc7a7ed1ee5fe09a6835d36a2bb6744195bbb6d1aa842	\N	False	viewer	<ts>	local	\N	\N	\N	True	\N	\N	\N	False	\N
+<uuid>	u-disable	scrypt:32768:8:1$xhCUWchTCCcje5dr$0940c048cc324749665874c8c9da3c62c8da7670fa8231f26face978ebe8cf50a5a8bb1280696f9cc9cfc7a7ed1ee5fe09a6835d36a2bb6744195bbb6d1aa842	\N	False	viewer	<ts>	local	\N	\N	\N	True	\N	\N	\N	False	\N
+<uuid>	u-entra	scrypt:32768:8:1$xhCUWchTCCcje5dr$0940c048cc324749665874c8c9da3c62c8da7670fa8231f26face978ebe8cf50a5a8bb1280696f9cc9cfc7a7ed1ee5fe09a6835d36a2bb6744195bbb6d1aa842	\N	False	viewer	<ts>	entra	tenant-0001	oid-0002	u-entra@example.test	True	\N	viewer	\N	False	\N
+<uuid>	u-local	scrypt:32768:8:1$xhCUWchTCCcje5dr$0940c048cc324749665874c8c9da3c62c8da7670fa8231f26face978ebe8cf50a5a8bb1280696f9cc9cfc7a7ed1ee5fe09a6835d36a2bb6744195bbb6d1aa842	fernet(JBSWY3DPEHPK3PXP)	True	viewer	<ts>	local	\N	\N	\N	True	\N	\N	\N	False	\N
+<uuid>	u-nomfa	scrypt:32768:8:1$xhCUWchTCCcje5dr$0940c048cc324749665874c8c9da3c62c8da7670fa8231f26face978ebe8cf50a5a8bb1280696f9cc9cfc7a7ed1ee5fe09a6835d36a2bb6744195bbb6d1aa842	\N	False	viewer	<ts>	local	\N	\N	\N	True	\N	\N	\N	False	\N
+<uuid>	viewer	scrypt:32768:8:1$vfObwl6Q8Tg19KYS$e0dd7a9dae77b86c8659e9ca2d97609417c436cb23c809968dc51352dce5bcf38aae89897fac34b921eb313a330cbdb765cfd43d7aedcd448a9ed463241447c0	\N	False	viewer	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
+## table user_preference
+## table webhook_config
+cfg-alpha-0000000000000000000000000000000000000000000000000001	Alpha uptime	fernet(alpha-bearer-token-0001)	ACME	Service Board	New	\N	\N	\N	Priority 3	heartbeat.status	0	1	\N	\N	\N	\N	\N	\N	<ts>	\N	True	False	\N	\N	False	1	\N	False	True	False	OK	\N	\N	\N	\N	False	24	\N	\N	\N	60	True	5	1	300	False	\N	\N	60	\N	False	\N	\N	\N	True	True
+cfg-bravo-0000000000000000000000000000000000000000000000000002	Bravo backups	fernet(bravo-bearer-token-0002)	\N	\N	\N	\N	\N	\N	\N	heartbeat.status	0	1	\N	\N	[{"path": "$.monitor.name", "regex": "^db-(?=prod)", "overrides": {"priority": "Priority 1"}, "stop_processing": true}]	\N	10.0.0.0/8	\N	<ts>	\N	True	False	\N	\N	False	2	\N	False	True	False	OK	\N	\N	\N	\N	False	24	\N	\N	\N	60	True	5	1	300	False	\N	\N	60	\N	False	\N	\N	\N	True	True
+cfg-charlie-000000000000000000000000000000000000000000000000003	Charlie heartbeat	fernet(charlie-bearer-token-0003)	Globex	Ops Board	\N	\N	\N	\N	\N	heartbeat.status	0	1	\N	\N	\N	\N	\N	<ts>	<ts>	<ts>	True	True	\N	\N	False	0	\N	False	True	False	WARNING	Token expires soon	198.51.100.4	\N	\N	True	2	\N	<ts>	<last4-ok>	60	True	5	1	300	False	\N	\N	60	\N	False	<ts>	create_failed	ConnectWise unreachable	True	True
+cfg-delta-draft-0000000000000000000000000000000000000000000004	Delta draft	fernet(delta-bearer-token-0004)	\N	\N	\N	\N	\N	\N	\N	heartbeat.status	0	1	\N	\N	\N	\N	\N	\N	<ts>	\N	True	False	\N	\N	True	3	\N	False	True	False	OK	\N	\N	\N	\N	False	24	\N	\N	\N	60	True	5	1	300	False	\N	\N	60	\N	False	\N	\N	\N	True	True
+cfg-echo-archived-00000000000000000000000000000000000000000005	Echo archived	fernet(echo-bearer-token-0005)	\N	\N	\N	\N	\N	\N	\N	heartbeat.status	0	1	\N	\N	\N	\N	\N	\N	<ts>	\N	True	False	\N	\N	False	4	\N	False	True	False	OK	\N	\N	\N	\N	False	24	\N	\N	\N	60	True	5	1	300	False	<ts>	\N	60	\N	False	\N	\N	\N	True	True
+cfg-ep-charlie-0000000000000000000000000000000000000000000000003	Charlie edit	fernet(charlie-bearer-token-0003)	ACME	Service Board	New	\N	\N	\N	Priority 2	heartbeat.status	0	1	\N	{"summary": "$.title"}	\N	[]	\N	\N	<ts>	\N	True	False	\N	fernet(charlie-hmac-secret)	False	3	Explain <it> & fix	False	True	False	OK	\N	\N	\N	\N	False	24	\N	\N	<last4-ok>	60	True	5	1	300	False	\N	\N	60	\N	False	\N	\N	\N	True	True
+cfg-ep-delta-000000000000000000000000000000000000000000000000004	Delta archived	fernet(delta-bearer-token-0004)	\N	\N	\N	\N	\N	\N	\N	heartbeat.status	0	1	\N	\N	\N	\N	\N	\N	<ts>	\N	False	False	\N	\N	False	4	\N	False	True	False	OK	\N	\N	\N	\N	False	24	\N	\N	\N	60	True	5	1	300	False	<ts>	\N	60	\N	False	\N	\N	\N	True	True
+cfg-ep-echo-0000000000000000000000000000000000000000000000000005	Echo rotate	fernet(echo-bearer-token-0005)	\N	\N	\N	\N	\N	\N	\N	heartbeat.status	0	1	\N	\N	\N	\N	\N	\N	<ts>	\N	True	False	\N	\N	False	5	\N	False	True	False	OK	\N	\N	\N	\N	False	24	\N	\N	\N	60	True	5	1	300	False	\N	\N	60	\N	False	\N	\N	\N	True	True
+cfg-hist-charlie-00000000000000000000000000000000000000000000003	Charlie paused	fernet(charlie-bearer-token-0003)	\N	\N	\N	\N	\N	\N	\N	heartbeat.status	0	1	\N	\N	\N	\N	\N	\N	<ts>	\N	False	False	\N	\N	True	3	\N	False	True	False	OK	\N	\N	\N	\N	False	24	\N	\N	\N	60	True	5	1	300	False	\N	\N	60	\N	False	\N	\N	\N	True	True
+## table webhook_log
+<uuid>	cfg-alpha-0000000000000000000000000000000000000000000000000001	<uuid>	{"heartbeat": {"status": 0}, "monitor": {"name": "web-1"}}	queued	\N	\N	<ts>	\N	{"Host": "127.0.0.1:[..]", "Connection": "close", "Content-Type": "application/json", "User-Agent": "hookwise-harness/1", "Content-Length": "58"}	\N	\N	127.0.0.1	0	<uuid>	<ts>	<ts>	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+<uuid>	cfg-alpha-0000000000000000000000000000000000000000000000000001	<uuid>	{"rejected_body_sha256": "cb755fc252d5f15a58e660e781a8099fa5e0f3d84fba9d0f0356f6020a2cdf99", "rejected_body_bytes": 28, "preview": "{\"heartbeat\": {\"status\": 0}}", "preview_truncated": false}	failed	Missing Bearer Token	\N	<ts>	\N	{"Host": "127.0.0.1:[..]", "Connection": "close", "Content-Type": "application/json", "User-Agent": "hookwise-harness/1", "Content-Length": "28"}	\N	0.0	127.0.0.1	0	<uuid>	<ts>	<ts>	\N	\N	\N	<ts>	\N	request_rejected	\N	\N	\N	\N	\N
+<uuid>	cfg-alpha-0000000000000000000000000000000000000000000000000001	hist-req-301	{"api_key": "s3cr3t", "score": 1e2, "nested": {"Password": "x", "ok": [1, 2.50]}, "name": "Zoë"}	retrying	HTTP 502 from ConnectWise	\N	<ts>	\N	{"Authorization": "Bearer abc", "X-Trace": "t1"}	rule-a	1.25	198.51.100.4	2	corr-0301	<ts>	<ts>	<ts>	<ts>	<ts>	\N	\N	cw_timeout	[{"stage": "connectwise", "token": "zzz", "detail": {"status": 502}}]	\N	<ts>	\N	\N
+<uuid>	cfg-alpha-0000000000000000000000000000000000000000000000000001	hist-req-302	not json{	failed	Bad payload	\N	<ts>	\N	\N	\N	\N	\N	0	\N	<ts>	<ts>	\N	\N	\N	\N	\N	parse_error	broken	\N	\N	\N	\N
+<uuid>	cfg-alpha-0000000000000000000000000000000000000000000000000001	hist-req-303	{"monitor": {"name": "db-1"}, "heartbeat": {"status": 0}}	dlq	\N	\N	<ts>	\N	\N	\N	\N	\N	5	\N	<ts>	<ts>	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+<uuid>	cfg-alpha-0000000000000000000000000000000000000000000000000001	hist-req-304	{"monitor": {"name": "web-9"}}	processed	\N	2001	<ts>	close	\N	\N	0.5	\N	0	\N	<ts>	<ts>	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+<uuid>	cfg-alpha-0000000000000000000000000000000000000000000000000001	hist-req-307	{"monitor": {"name": "bulk-victim"}}	skipped	\N	\N	<ts>	\N	\N	\N	\N	\N	0	\N	<ts>	<ts>	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+<uuid>	cfg-alpha-0000000000000000000000000000000000000000000000000001	hist-req-308	{"monitor": {"name": "single-victim"}}	processed	\N	\N	<ts>	create	\N	\N	\N	\N	0	\N	<ts>	<ts>	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+<uuid>	cfg-alpha-0000000000000000000000000000000000000000000000000001	req-0000	{"heartbeat": {"status": 0}, "monitor": {"name": "web-0"}, "msg": "\u00dcn\u00efc\u00f8d\u00e9 \u2713"}	processed	\N	1000	<ts>	create	{"Content-Type": "application/json"}	\N	\N	203.0.113.7	0	\N	<ts>	<ts>	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+<uuid>	cfg-alpha-0000000000000000000000000000000000000000000000000001	req-0001	{"heartbeat": {"status": 1}, "monitor": {"name": "web-1"}, "msg": "\u00dcn\u00efc\u00f8d\u00e9 \u2713"}	failed	\N	\N	<ts>	\N	{"Content-Type": "application/json"}	\N	\N	203.0.113.7	0	\N	<ts>	<ts>	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+<uuid>	cfg-alpha-0000000000000000000000000000000000000000000000000001	req-0002	{"heartbeat": {"status": 0}, "monitor": {"name": "web-2"}, "msg": "\u00dcn\u00efc\u00f8d\u00e9 \u2713"}	dlq	\N	\N	<ts>	\N	{"Content-Type": "application/json"}	\N	\N	203.0.113.7	0	\N	<ts>	<ts>	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+<uuid>	cfg-charlie-000000000000000000000000000000000000000000000000003	req-c000	{"heartbeat": {"status": 1}}	processed	\N	2001	<ts>	close	\N	\N	0.25	198.51.100.4	0	\N	<ts>	<ts>	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+<uuid>	cfg-charlie-000000000000000000000000000000000000000000000000003	req-c001	{"heartbeat": {"status": 0}}	skipped	duplicate alert	\N	<ts>	\N	\N	\N	0.1	198.51.100.4	0	\N	<ts>	<ts>	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+<uuid>	cfg-charlie-000000000000000000000000000000000000000000000000003	req-c002	{"token": "abc", "nested": {"password": "x", "ok": 1, "list": [{"api_key": "k"}]}, "monitor": "db-1"}	processed	\N	2002	<ts>	update	\N	\N	1.5	198.51.100.4	0	\N	<ts>	<ts>	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+<uuid>	cfg-hist-charlie-00000000000000000000000000000000000000000000003	hist-req-305	{"monitor": {"name": "c-1"}}	failed	\N	\N	<ts>	\N	\N	\N	\N	\N	0	\N	<ts>	<ts>	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+<uuid>	cfg-hist-charlie-00000000000000000000000000000000000000000000003	hist-req-306	{"monitor": {"name": "c-2"}}	dlq	\N	\N	<ts>	\N	\N	\N	\N	\N	0	\N	<ts>	<ts>	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+## table webhook_retry_attempt
+<uuid>	<uuid>	1	<ts>	<ts>	\N	2.5	failed	attempt 1 failed
+<uuid>	<uuid>	2	<ts>	<ts>	\N	5.0	failed	attempt 2 failed
+## redis
+hookwise:metrics:counter:hookwise_psa_tasks_total:{"result": "success", "type": "close"} string persistent "1"
+hookwise:metrics:counter:hookwise_webhooks_received_total:{"config_name": "Alpha uptime", "status": "queued"} string persistent "1"
+hookwise:metrics:counter:hookwise_webhooks_received_total:{"config_name": "Alpha uptime", "status": "unauthorized"} string persistent "1"
+hookwise:metrics:counter:hookwise_webhooks_total:{"config_id": "cfg \"quoted\" \\ name", "status": "failed"} string persistent "1"
+hookwise:metrics:counter:hookwise_webhooks_total:{"config_id": "cfg-charlie-000000000000000000000000000000000000000000000000003", "status": "processed"} string persistent "3"
+hookwise:rate-limit:cfg-alpha-0000000000000000000000000000000000000000000000000001:[..] string expiring "2"
+hookwise:tenantmap:undo:harness-undo-token-0001 string persistent "{\"version\":1,\"owner_id\":\"user:[..]\",\"original_mapping_id\":\"map-northwind-0001\",\"tenant_values\":[\"northwind.example\",\"northwind.onmicrosoft.com\"],\"company_id\":\"NORTHWIND\",\"description\":\"Restored by undo\"}"
+hookwise:user-session:<sid> string expiring "{\"id\":\"<sid>\",\"user_id\":\"[..]\",\"username\":\"viewer\",\"auth_source\":\"local\",\"created_at\":\"[..]\",\"last_seen_at\":\"[..]\",\"ip_address\":\"127.0.0.1\",\"user_agent\":\"hookwise-harness/1\"}"
+hookwise:user-session:<sid> string expiring "{\"id\":\"<sid>\",\"user_id\":\"[..]\",\"username\":\"admin\",\"auth_source\":\"local\",\"created_at\":\"[..]\",\"last_seen_at\":\"[..]\",\"ip_address\":\"127.0.0.1\",\"user_agent\":\"hookwise-harness/1\"}"
+hookwise:user-session:<sid> string expiring "{\"id\":\"<sid>\",\"user_id\":\"[..]\",\"username\":\"operator\",\"auth_source\":\"local\",\"created_at\":\"[..]\",\"last_seen_at\":\"[..]\",\"ip_address\":\"127.0.0.1\",\"user_agent\":\"hookwise-harness/1\"}"
+hookwise:user-session:<sid> string expiring "{\"id\":\"<sid>\",\"user_id\":\"[..]\",\"username\":\"operator\",\"auth_source\":\"local\",\"created_at\":\"[..]\",\"last_seen_at\":\"[..]\",\"ip_address\":\"127.0.0.1\",\"user_agent\":\"hookwise-harness/1\"}"
+hookwise:user-sessions:[..] set expiring ["<sid>"]
+hookwise:user-sessions:[..] set expiring ["<sid>"]
+hookwise:user-sessions:[..] set expiring ["<sid>", "<sid>"]
+## queued jobs
+{"args": ["cfg-alpha-0000000000000000000000000000000000000000000000000001", {"heartbeat": {"status": 0}, "monitor": {"name": "web-1"}}, "[..]"], "kwargs": {"headers": {"Connection": "close", "Content-Length": "58", "Content-Type": "application/json", "Host": "127.0.0.1:[..]", "User-Agent": "hookwise-harness/1"}, "log_id": "[..]", "source_ip": "127.0.0.1"}, "task": "hookwise.process_webhook"}

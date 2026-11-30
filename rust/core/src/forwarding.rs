@@ -71,7 +71,7 @@ pub struct Url {
     pub password: Option<String>,
 }
 
-pub fn checked_urlsplit(url: &str) -> Result<pyurl::Split, ()> {
+pub(crate) fn checked_urlsplit(url: &str) -> Result<pyurl::Split, ()> {
     let s = pyurl::urlsplit(url);
     let n = &s.netloc;
     if n.contains('[') != n.contains(']') {
@@ -102,7 +102,7 @@ pub fn checked_urlsplit(url: &str) -> Result<pyurl::Split, ()> {
 }
 
 /// `urlsplit(url)` with `.hostname`, `.port` (raising), `.username`, `.password`.
-pub fn parse_url(url: &str) -> Result<Url, ()> {
+pub(crate) fn parse_url(url: &str) -> Result<Url, ()> {
     let split = checked_urlsplit(url)?;
     let (userinfo, hostinfo) = match split.netloc.rsplit_once('@') {
         Some((u, h)) => (Some(u.to_string()), h.to_string()),
@@ -186,7 +186,7 @@ fn v4_public(ip: std::net::Ipv4Addr) -> bool {
 }
 
 /// `_public_address(value)`: Err where `ipaddress.ip_address` raises (not an address).
-pub fn public_address(value: &str) -> Result<bool, ()> {
+pub(crate) fn public_address(value: &str) -> Result<bool, ()> {
     if let Ok(v4) = value.parse::<std::net::Ipv4Addr>() {
         return Ok(v4_public(v4));
     }
@@ -432,7 +432,7 @@ impl Hook {
             },
         }
     }
-    fn s<'a>(v: &'a Option<String>) -> &'a str {
+    fn s(v: &Option<String>) -> &str {
         v.as_deref().unwrap_or("")
     }
     pub fn id_str(&self) -> &str {
@@ -814,7 +814,7 @@ fn window_active(w: &Map<String, Json>, now: DateTime<Utc>) -> Result<bool, ()> 
 
 /// `datetime.fromisoformat` for the common ISO 8601 shapes: (naive local time, UTC offset s).
 /// shortcut: no week dates or ordinal dates; upgrade if stored windows use them.
-pub fn fromisoformat(s: &str) -> Result<(NaiveDateTime, Option<i64>), ()> {
+pub(crate) fn fromisoformat(s: &str) -> Result<(NaiveDateTime, Option<i64>), ()> {
     let b: Vec<char> = s.chars().collect();
     let digits = |from: usize, n: usize| -> Result<u32, ()> {
         let t: String = b.get(from..from + n).ok_or(())?.iter().collect();
@@ -898,7 +898,8 @@ pub fn normalize_tenant_match_value(value: &str) -> String {
 
 /// `fnmatch.fnmatchcase(name, pattern)`.
 pub fn fnmatchcase(name: &str, pattern: &str) -> bool {
-    fn class(p: &[char], i: usize) -> Option<(Vec<(char, char)>, bool, usize)> {
+    type Class = (Vec<(char, char)>, bool, usize);
+    fn class(p: &[char], i: usize) -> Option<Class> {
         // p[i] == '['; returns (ranges, negated, index after ']').
         let mut j = i + 1;
         let negated = p.get(j) == Some(&'!');
@@ -1022,13 +1023,22 @@ fn routing_config(config: &Rec) -> routing::RoutingConfig {
 }
 
 /// `_company_resolution(config, data)`: (company, reason).
-async fn company_resolution(conn: &mut PgConnection, config: &Rec, data: &Json) -> sqlx::Result<(Option<String>, &'static str)> {
+async fn company_resolution(conn: &mut PgConnection, config: &Rec, data: &Json) -> anyhow::Result<(Option<String>, &'static str)> {
     let decision = routing::evaluate_routing(data, &routing_config(config));
+    // resolve_monitor_name calls data.get(): a non-object payload raises AttributeError in
+    // evaluate_routing (unless a summary is mapped) and again below.
+    let attribute_error = || anyhow::anyhow!("AttributeError: '{}' object has no attribute 'get'", if data.is_array() { "list" } else { "object" });
+    if !data.is_object() && !decision.values.get("summary").is_some_and(truthy) {
+        return Err(attribute_error());
+    }
     if decision.values.get("drop").is_some_and(truthy) {
         return Ok((None, "routing_drop"));
     }
     if decision.alert_type == "UP" {
         return Ok((None, "recovery"));
+    }
+    if !data.is_object() {
+        return Err(attribute_error());
     }
     let mut company: Option<String> = decision.values.get("customer_id").filter(|v| truthy(v)).map(py_str);
     if company.is_none() {
@@ -1660,7 +1670,9 @@ pub struct DeliveryAttempt {
 }
 
 /// The request `_send_attempt` sends: (headers, body); Err is a ValueError before any I/O.
-pub fn build_request(attempt: &DeliveryAttempt, timestamp: i64) -> Result<(Vec<(String, String)>, Vec<u8>), SendError> {
+pub type Request = (Vec<(String, String)>, Vec<u8>);
+
+pub fn build_request(attempt: &DeliveryAttempt, timestamp: i64) -> Result<Request, SendError> {
     let id = &attempt.delivery_id;
     let mut headers: Vec<(String, String)> = vec![
         ("Content-Type".into(), "application/json".into()),

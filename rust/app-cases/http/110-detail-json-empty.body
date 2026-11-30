@@ -1,0 +1,1 @@
+{"archived":false,"board":"Default","deliveries":[],"id":"cfg-bravo-0000000000000000000000000000000000000000000000000002","is_enabled":true,"is_pinned":false,"latenzen":[],"name":"Bravo backups","stats":{"avg_ms":0,"events24":0,"failed24":0,"p95_ms":0},"trigger":"heartbeat.status = 0","url":"http://127.0.0.1:[..]/w/cfg-bravo-0000000000000000000000000000000000000000000000000002"}

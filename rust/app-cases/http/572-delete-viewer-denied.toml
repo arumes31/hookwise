@@ -3,9 +3,9 @@ method = "POST"
 path = "/tenantmap/delete/map-contoso-0001"
 
 [request.headers]
-Cookie = "session=.eJyVkFFPgzAUhf9Ln4eBUjrKozNT97A9mKiJMeTSXgYTWmzLiDP-d2FKssQnn26-05xzz-0ngd5XuTO9lUgy0hgJDVmc1dNfWTpb5t68oR5FUTLJIom8CCkTPJbxMuFpyEoVCh7JBCVlcUHL0dehbR3JXogCVxUGrMosghpfUKvO1NrPXNXOG_sxo0Pva713M3vUoH0L3Y_w-hudY2dkRTI6c1-rqSEtFA-jZcDSSAaMFxBASqNASkSgKqUxF2OoNc105LHGAe15qXO10fk5Y3hvhdkdH6r1zS0MT0l4d9genuljc-pXm-3uOlht9ocmYOX6_sLqPFiPKgdPsmgpeMjF-CdX46CJYAvSO7T5fzpOBg3tRc-vb9JKjHk.aw3aSQ.o3xf9Gho3RfMPr9n6aUoEH-N6Y0"
+Cookie = "session=.eJyVj8tOwzAQRf_F6wY5wYnd7KASm4pFQZQKhKKxPW7chx3ZDlVB_DtpSyQkVizPse71nU8CfWqb6PugkNRk5xXsyORsP_5qFYNpkt-iG6S4pkpUQoHRaEqZU6zQCKoZ5yCEpDmTVBoBQ67DsI-kfiUaYis9BF0HBD28oNOdty6N3NqYfDiOGDEl69Zx5IQOXNpDdxFvP9UNdl61pC5G7q0eFhY5nRalYRkruclYwWgmhVAZFUAlK6XUzAylwe9OR75bPGA4fxqj9a65dNwbXrlHaZfzuZ0dbooZ5KuHtd_k29vVs-82ahGWd08v_rj4FY0JQkLdQCJ1zqcV5WXJ8ytGCzGlfEL6iKH5z8ZTwMH-186vb8vajPc.aw3wMw.Fei02sS9Sve-QjWN7kWNUjCQYWA"
 User-Agent = "hookwise-harness/1"
-X-CSRFToken = "IjlmNGM0MWNlNmIwMjQ5NjNjMzc1NjgwNGZkMDk2MWM1ZWMyNDNiMmYi.aw3aSQ.Vj87AQBFb7pANBsq1nnhmhN1bO8"
+X-CSRFToken = "IjgzMGM4NjhjYWZkZWY1YjEwZTZlZjgwZDQ3N2E4OGIwMTRiMGJmOGEi.aw3wMw.Z2UMfUtlPm1zDUepg9iqshdZWJY"
 
 [response]
 status = 403
@@ -17,6 +17,7 @@ content-security-policy = "default-src 'self'; script-src 'self' 'unsafe-inline'
 content-type = "application/json"
 expires = "0"
 pragma = "no-cache"
+set-cookie = "session=.eJyVj81OwzAQhN_F5wbZwYnd3KASl4pDQZQKhKK1vW7SHzuyHaqCeHfSlkhInDjOt5rZmU8CfWrq6PugkVRk5zXsyORMP_5iHYOtk9-iG6C8plqWUoM1aAvFKJZoJTVcCJBSUcYVVVbC4Osw7COpXomB2CgPwVQBwQwXdKbzrUujbtqYfDiOMmJKrVvHUSd04NIeugt4-4musfO6IVXORtC3ZqiYMzrNC8szXgib8ZzTTEmpMyqBKl4oZbgdUoPfnVa-t3jAcP4aY-tdfcm4t6J0j6pdzuft7HCTz4CtHtZ-w7a3q2ffbfQiLO-eXvxx8csaE4SEpoZEKiamJRVFIdgVp7mcUjEhfcRQ_6fjyeBg_6vn1zc_Zo0o.[..]; HttpOnly; Path=/; SameSite=Lax"
 strict-transport-security = "max-age=31536000; includeSubDomains"
 vary = "Cookie"
 x-content-type-options = "nosniff"

@@ -20,7 +20,7 @@
     <link href="/static/css/hookwise-console.css?v=5eb33b94e179" rel="stylesheet">
     <meta name="hookwise-logo-url" content="/static/img/logo.png?v=6bac096cb166">
     <meta name="hookwise-ticket-url-template" content="http://127.0.0.1:[..]/v4_6_release/services/system_io/Service/fv_sr100_request.rails?service_recid={ticket_id}">
-    <meta name="csrf-token" content="ImRjYTU3Yzk0OGVjZWQwMzZlZDFiNDA3ODI2ZGRmYjNiYTczMTVkM2Yi.[..]">
+    <meta name="csrf-token" content="IjgzMGM4NjhjYWZkZWY1YjEwZTZlZjgwZDQ3N2E4OGIwMTRiMGJmOGEi.[..]">
     <meta name="hw-account" content="[..]">
     
     <meta name="hw-perms" content="dashboard:read endpoint:read history:read settings:read tenantmap:read">
@@ -49,7 +49,7 @@
 </head>
 
 <body class="" hx-boost="true"
-    hx-headers='{"X-CSRFToken": "ImRjYTU3Yzk0OGVjZWQwMzZlZDFiNDA3ODI2ZGRmYjNiYTczMTVkM2Yi.[..]"}'>
+    hx-headers='{"X-CSRFToken": "IjgzMGM4NjhjYWZkZWY1YjEwZTZlZjgwZDQ3N2E4OGIwMTRiMGJmOGEi.[..]"}'>
     
     
 <svg xmlns="http://www.w3.org/2000/svg" class="hw-sprite" aria-hidden="true" focusable="false">
@@ -174,7 +174,7 @@
                         <span class="d-lg-none">Notifications</span>
                         <span id="notification-count"
                             class="notification-count badge rounded-pill bg-danger"
-                            aria-live="polite">3</span>
+                            aria-live="polite">1</span>
                     </button>
                     <div class="dropdown-menu dropdown-menu-end notification-menu" aria-labelledby="notificationMenu">
                         <div class="notification-header">
@@ -188,33 +188,13 @@
                         </div>
                         <div class="notification-list">
                             
-                            <a class="dropdown-item notification-item" href="/history?status=failed&amp;search=[..]"
-                                data-notification-id="webhook-failure:[..]:failed">
+                            <a class="dropdown-item notification-item" href="/endpoint/edit/cfg-charlie-000000000000000000000000000000000000000000000000003"
+                                data-notification-id="endpoint-health:cfg-charlie-000000000000000000000000000000000000000000000000003:WARNING:Token expires soon">
                                 <span class="notification-indicator bg-warning"></span>
                                 <span class="notification-copy">
-                                    <span class="notification-title">Failed webhook: Alpha uptime</span>
-                                    <span class="notification-message">Missing Bearer Token</span>
-                                    <span class="notification-time">[..] UTC</span>
-                                </span>
-                            </a>
-                            
-                            <a class="dropdown-item notification-item" href="/history?status=dlq&amp;search=req-0002"
-                                data-notification-id="webhook-failure:[..]:dlq">
-                                <span class="notification-indicator bg-danger"></span>
-                                <span class="notification-copy">
-                                    <span class="notification-title">Dead-lettered webhook: Alpha uptime</span>
-                                    <span class="notification-message">Request req-0002 requires review.</span>
-                                    <span class="notification-time">[..] UTC</span>
-                                </span>
-                            </a>
-                            
-                            <a class="dropdown-item notification-item" href="/history?status=failed&amp;search=req-0001"
-                                data-notification-id="webhook-failure:[..]:failed">
-                                <span class="notification-indicator bg-warning"></span>
-                                <span class="notification-copy">
-                                    <span class="notification-title">Failed webhook: Alpha uptime</span>
-                                    <span class="notification-message">Request req-0001 requires review.</span>
-                                    <span class="notification-time">[..] UTC</span>
+                                    <span class="notification-title">Charlie heartbeat needs attention</span>
+                                    <span class="notification-message">Token expires soon</span>
+                                    <span class="notification-time">Endpoint health</span>
                                 </span>
                             </a>
                             
@@ -285,7 +265,7 @@
                 </a>
                 
                 <form action="/logout" method="POST" hx-boost="false" style="display: contents">
-                    <input type="hidden" name="csrf_token" value="ImRjYTU3Yzk0OGVjZWQwMzZlZDFiNDA3ODI2ZGRmYjNiYTczMTVkM2Yi.[..]">
+                    <input type="hidden" name="csrf_token" value="IjgzMGM4NjhjYWZkZWY1YjEwZTZlZjgwZDQ3N2E4OGIwMTRiMGJmOGEi.[..]">
                     <button type="submit" class="nav-link nav-logout">
                         
 <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
@@ -453,6 +433,55 @@
     <table class="table table-hover align-middle">
       <thead><tr><th>Name / Ziel</th><th>Kunde</th><th>Quelle</th><th>Bedingung</th><th>Status</th><th>Aktionen</th></tr></thead>
       <tbody><tr>
+        <td><strong>Restored PD</strong><br><span class="text-secondary small">events.pagerduty.com</span>
+          <details class="small mt-1"><summary class="text-secondary">Kommentar</summary><p class="text-break mt-1 mb-0">from backup</p></details></td>
+        <td>ACME</td><td>Restored endpoint</td>
+        <td>
+          <div>Severity ≥ <strong>informational</strong><br><code>$.severity</code></div>
+          <div class="mt-1">Nur offene Vorfälle<br><code>$.status</code></div>
+          <div class="mt-1">Score ≥ 2.5<br><code>$.score</code></div>
+          <div class="small text-secondary mt-1">Alle Bedingungen im selben Alarmobjekt</div>
+          
+        </td>
+        <td><span class="badge bg-success">Aktiv</span></td>
+        <td><div class="d-flex flex-wrap gap-2">
+          
+          
+          <a class="btn btn-sm btn-outline-secondary" href="/customer-webhooks/cwh-restored-0001/deliveries">Zustellungen</a>
+        </div></td>
+      </tr><tr>
+        <td><strong>Bravo forward moved</strong><br><span class="text-secondary small">hooks.example.com, hooks2.example.com</span>
+          </td>
+        <td>ACME</td><td>Bravo backups</td>
+        <td>
+          <div>Alle Schweregrade</div>
+          <div class="small text-secondary">Ohne Status-Filter</div>
+          <div class="mt-1">Score ≥ 7.0<br><code>$.score</code></div>
+          
+        </td>
+        <td><span class="badge bg-warning text-dark">Pausiert</span></td>
+        <td><div class="d-flex flex-wrap gap-2">
+          
+          
+          <a class="btn btn-sm btn-outline-secondary" href="/customer-webhooks/cwh-bravo-0001/deliveries">Zustellungen</a>
+        </div></td>
+      </tr><tr>
+        <td><strong>Charlie SOC</strong><br><span class="text-secondary small">soc.example.com</span>
+          </td>
+        <td>ACME</td><td>Charlie quick</td>
+        <td>
+          <div>Severity ≥ <strong>high</strong><br><code>$.severity</code></div>
+          <div class="small text-secondary">Ohne Status-Filter</div>
+          <div class="mt-1">Score ≥ 5.0<br><code>$.score</code></div>
+          <div class="small text-secondary mt-1">Beide Bedingungen im selben Alarmobjekt</div>
+        </td>
+        <td><span class="badge bg-success">Aktiv</span></td>
+        <td><div class="d-flex flex-wrap gap-2">
+          
+          
+          <a class="btn btn-sm btn-outline-secondary" href="/customer-webhooks/[..]/deliveries">Zustellungen</a>
+        </div></td>
+      </tr><tr>
         <td><strong>Bravo relay</strong><br><span class="text-secondary small">relay.example.com</span>
           </td>
         <td>BRAVO</td><td>Bravo backups</td>

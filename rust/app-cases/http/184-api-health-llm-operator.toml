@@ -1,0 +1,23 @@
+[request]
+method = "GET"
+path = "/api/health/llm"
+
+[request.headers]
+Cookie = "session=.eJyVkFtLw0AQhf9LnlvZTbtJNo-iKIpUsIgXJEx2p2a1yYbdSUsq_ne30WCxT77N-Zgzl_MRQUdV4W3nFEZ5tLYK1tFkoLtjrLxbFWTfsQlQ8VisOJOAsUiUKlFlXMQp47Fmes6SWVpmkvMk-Fp0tY_y5zBXG8odgg5Ug69KC06PABvdWtNQDk5VZoOH6G8LoadDvXWG9obKeLKuH_t_Jbk-aI8qlEFucPho1JZgsHskMs2rH_2EDTRUQ3sMvje-_HxXYGtVFeXxqDujQ0gpkxmWKzkNIenpfMayKWgmpyBYFiepzkoJYaqz633OnUc3HOG9sU0xTIif5OWdObta9hdbut3U29peLzcP3ePbOdM3Vb87Lar7x51ZLPyB1RM4Ql0ARTlPZcJSIVJ-EidScCEmw6biPxfuDQ3U-ytteBBCqtHnFxGevLM.aw3wMw.uIMvOFAws1m5Tggf6GmI7Ab1xmk"
+User-Agent = "hookwise-harness/1"
+
+[response]
+status = 200
+optional_headers = []
+
+[response.headers]
+cache-control = "no-store, no-cache, must-revalidate, max-age=0"
+content-security-policy = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws: wss:;"
+content-type = "application/json"
+expires = "0"
+pragma = "no-cache"
+strict-transport-security = "max-age=31536000; includeSubDomains"
+vary = "Cookie"
+x-content-type-options = "nosniff"
+x-frame-options = "SAMEORIGIN"
+x-xss-protection = "1; mode=block"

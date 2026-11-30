@@ -20,7 +20,7 @@
     <link href="/static/css/hookwise-console.css?v=5eb33b94e179" rel="stylesheet">
     <meta name="hookwise-logo-url" content="/static/img/logo.png?v=6bac096cb166">
     <meta name="hookwise-ticket-url-template" content="http://127.0.0.1:[..]/v4_6_release/services/system_io/Service/fv_sr100_request.rails?service_recid={ticket_id}">
-    <meta name="csrf-token" content="IjIxNmQ0N2QxMmIyYTg5ZjFhNmFmZjg2NDdkZjAyMDk3MTcxNjU4ZjIi.[..]">
+    <meta name="csrf-token" content="IjE4ODJhODgxNGYyYTgwY2IwNTM2ZWI1NWM0M2MxMTRlMjhiZjVmMjUi.[..]">
     <meta name="hw-account" content="[..]">
     
     <meta name="hw-perms" content="audit:read dashboard:read endpoint:archive endpoint:read endpoint:test endpoint:write history:delete history:read history:retry secret:reveal secret:rotate settings:read settings:write tenantmap:read tenantmap:write user:manage user:read">
@@ -49,7 +49,7 @@
 </head>
 
 <body class="" hx-boost="true"
-    hx-headers='{"X-CSRFToken": "IjIxNmQ0N2QxMmIyYTg5ZjFhNmFmZjg2NDdkZjAyMDk3MTcxNjU4ZjIi.[..]"}'>
+    hx-headers='{"X-CSRFToken": "IjE4ODJhODgxNGYyYTgwY2IwNTM2ZWI1NWM0M2MxMTRlMjhiZjVmMjUi.[..]"}'>
     
     
 <svg xmlns="http://www.w3.org/2000/svg" class="hw-sprite" aria-hidden="true" focusable="false">
@@ -279,7 +279,7 @@
                 </a>
                 
                 <form action="/logout" method="POST" hx-boost="false" style="display: contents">
-                    <input type="hidden" name="csrf_token" value="IjIxNmQ0N2QxMmIyYTg5ZjFhNmFmZjg2NDdkZjAyMDk3MTcxNjU4ZjIi.[..]">
+                    <input type="hidden" name="csrf_token" value="IjE4ODJhODgxNGYyYTgwY2IwNTM2ZWI1NWM0M2MxMTRlMjhiZjVmMjUi.[..]">
                     <button type="submit" class="nav-link nav-logout">
                         
 <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
@@ -481,9 +481,27 @@
                     onchange="searchHistory()" aria-label="Filter history by endpoint">
                     <option value="">All endpoints</option>
                     
+                    <option value="[..]" >42</option>
+                    
                     <option value="cfg-alpha-0000000000000000000000000000000000000000000000000001" >Alpha uptime</option>
                     
                     <option value="cfg-bravo-0000000000000000000000000000000000000000000000000002" >Bravo backups</option>
+                    
+                    <option value="cfg-charlie-000000000000000000000000000000000000000000000000003" >Charlie heartbeat</option>
+                    
+                    <option value="cfg-ep-charlie-0000000000000000000000000000000000000000000000003" >Charlie quick</option>
+                    
+                    <option value="[..]" >Charlie quick (Copy)</option>
+                    
+                    <option value="cfg-ep-delta-000000000000000000000000000000000000000000000000004" >Delta archived</option>
+                    
+                    <option value="cfg-echo-archived-00000000000000000000000000000000000000000005" >Echo archived</option>
+                    
+                    <option value="cfg-ep-echo-0000000000000000000000000000000000000000000000000005" >Echo rotate</option>
+                    
+                    <option value="[..]" >Foxtrot new</option>
+                    
+                    <option value="[..]" >Hotel imported</option>
                     
                 </select>
             </label>

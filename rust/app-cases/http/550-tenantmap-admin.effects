@@ -2,8 +2,22 @@ db
 ## table alembic_version
 c7e9f1a3b5d7
 ## table audit_log
+<uuid>	<endpoint-id>	clone	admin	Endpoint Charlie quick (Copy) cloned from cfg-ep-charlie-0000000000000000000000000000000000000000000000003	<ts>
+<uuid>	<endpoint-id>	create	admin	Endpoint Foxtrot new created	<ts>
+<uuid>	<endpoint-id>	create	operator	Endpoint Golf draft created	<ts>
+<uuid>	<endpoint-id>	import	admin	Endpoint 42 imported from JSON	<ts>
+<uuid>	<endpoint-id>	import	operator	Endpoint Hotel imported imported from JSON	<ts>
 <uuid>	\N	2fa_disable_denied	operator	Failed confirmation disabling 2FA for operator	<ts>
+<uuid>	\N	authorization_override_update	admin	u-entra: override=off entra_role=viewer	<ts>
+<uuid>	\N	authorization_override_update	admin	u-entra: override=operator	<ts>
+<uuid>	\N	bulk_archive	admin	Archived endpoints: cfg-ep-charlie-0000000000000000000000000000000000000000000000003, cfg-ep-delta-000000000000000000000000000000000000000000000000004, cfg-ep-echo-0000000000000000000000000000000000000000000000000005	<ts>
+<uuid>	\N	bulk_pause	admin	Paused endpoints: cfg-ep-charlie-0000000000000000000000000000000000000000000000003, cfg-ep-delta-000000000000000000000000000000000000000000000000004, cfg-ep-echo-0000000000000000000000000000000000000000000000000005, cfg-missing	<ts>
+<uuid>	\N	bulk_resume	operator	Resumed endpoints: cfg-ep-charlie-0000000000000000000000000000000000000000000000003, cfg-ep-echo-0000000000000000000000000000000000000000000000000005	<ts>
+<uuid>	\N	bulk_update	admin	Set board='Bulk board' on 3 endpoints	<ts>
+<uuid>	\N	bulk_update	admin	Set priority=None on 1 endpoints	<ts>
 <uuid>	\N	clear_cache	admin	Cleared 0 ConnectWise API cache keys	<ts>
+<uuid>	\N	entra_binding_reset	admin	Entra binding reset for u-entra	<ts>
+<uuid>	\N	entra_settings_update	admin	auto_provision=on viewer_app_role=App.Viewer operator_app_role=App.Operator	<ts>
 <uuid>	\N	feedback_submitted	viewer	Feedback: Great ✓ | UA: None	<ts>
 <uuid>	\N	generate_master_api_key	admin	New master API key generated	<ts>
 <uuid>	\N	login	admin	User admin logged in	<ts>
@@ -16,32 +30,122 @@ c7e9f1a3b5d7
 <uuid>	\N	maintenance_toggle	admin	Maintenance mode set to false	<ts>
 <uuid>	\N	maintenance_toggle	admin	Maintenance mode set to true	<ts>
 <uuid>	\N	maintenance_toggle	admin	Maintenance mode set to true	<ts>
+<uuid>	\N	perm_denied	operator	operator lacks history:delete for /history/bulk-delete	<ts>
+<uuid>	\N	perm_denied	operator	operator lacks history:delete for /history/delete/<uuid>	<ts>
 <uuid>	\N	perm_denied	operator	operator lacks settings:write for /admin/backup	<ts>
 <uuid>	\N	perm_denied	operator	operator lacks settings:write for /admin/maintenance	<ts>
+<uuid>	\N	perm_denied	operator	operator lacks user:manage for /api/entra/settings	<ts>
+<uuid>	\N	perm_denied	operator	operator lacks user:manage for /api/users	<ts>
+<uuid>	\N	perm_denied	operator	operator lacks user:manage for /api/users/<uuid>	<ts>
+<uuid>	\N	perm_denied	operator	operator lacks user:read for /api/permissions	<ts>
+<uuid>	\N	perm_denied	operator	operator lacks user:read for /api/users	<ts>
+<uuid>	\N	perm_denied	viewer	viewer lacks audit:read for /audit	<ts>
+<uuid>	\N	perm_denied	viewer	viewer lacks endpoint:archive for /endpoint/archive/cfg-ep-echo-0000000000000000000000000000000000000000000000000005	<ts>
+<uuid>	\N	perm_denied	viewer	viewer lacks endpoint:archive for /endpoint/bulk/archive	<ts>
+<uuid>	\N	perm_denied	viewer	viewer lacks endpoint:write for /endpoint/bulk/pause	<ts>
+<uuid>	\N	perm_denied	viewer	viewer lacks endpoint:write for /endpoint/clone/cfg-ep-charlie-0000000000000000000000000000000000000000000000003	<ts>
+<uuid>	\N	perm_denied	viewer	viewer lacks endpoint:write for /endpoint/edit/cfg-ep-charlie-0000000000000000000000000000000000000000000000003	<ts>
+<uuid>	\N	perm_denied	viewer	viewer lacks endpoint:write for /endpoint/import	<ts>
+<uuid>	\N	perm_denied	viewer	viewer lacks endpoint:write for /endpoint/new	<ts>
+<uuid>	\N	perm_denied	viewer	viewer lacks endpoint:write for /endpoint/new	<ts>
+<uuid>	\N	perm_denied	viewer	viewer lacks endpoint:write for /endpoint/quick-update/cfg-ep-charlie-0000000000000000000000000000000000000000000000003	<ts>
+<uuid>	\N	perm_denied	viewer	viewer lacks endpoint:write for /endpoint/reorder	<ts>
+<uuid>	\N	perm_denied	viewer	viewer lacks endpoint:write for /endpoint/toggle-pin/cfg-ep-echo-0000000000000000000000000000000000000000000000000005	<ts>
+<uuid>	\N	perm_denied	viewer	viewer lacks endpoint:write for /endpoint/toggle/cfg-ep-echo-0000000000000000000000000000000000000000000000000005	<ts>
+<uuid>	\N	perm_denied	viewer	viewer lacks history:delete for /history/delete-all	<ts>
+<uuid>	\N	perm_denied	viewer	viewer lacks history:retry for /api/history/<uuid>/retry	<ts>
+<uuid>	\N	perm_denied	viewer	viewer lacks history:retry for /api/history/dlq/replay	<ts>
+<uuid>	\N	perm_denied	viewer	viewer lacks history:retry for /history/replay/<uuid>	<ts>
+<uuid>	\N	perm_denied	viewer	viewer lacks secret:reveal for /endpoint/token/cfg-ep-echo-0000000000000000000000000000000000000000000000000005	<ts>
+<uuid>	\N	perm_denied	viewer	viewer lacks secret:reveal for /endpoint/token/cfg-ep-echo-0000000000000000000000000000000000000000000000000005	<ts>
+<uuid>	\N	perm_denied	viewer	viewer lacks secret:rotate for /endpoint/rotate-token/cfg-ep-echo-0000000000000000000000000000000000000000000000000005	<ts>
 <uuid>	\N	perm_denied	viewer	viewer lacks settings:write for /admin/clear-cache	<ts>
 <uuid>	\N	perm_denied	viewer	viewer lacks settings:write for /admin/llm-test	<ts>
 <uuid>	\N	perm_denied	viewer	viewer lacks settings:write for /admin/restore	<ts>
 <uuid>	\N	perm_denied	viewer	viewer lacks settings:write for /api/activity/trigger-timeout-check	<ts>
 <uuid>	\N	perm_denied	viewer	viewer lacks settings:write for /settings/update	<ts>
+<uuid>	\N	perm_denied	viewer	viewer lacks user:manage for /api/roles	<ts>
+<uuid>	\N	perm_denied	viewer	viewer lacks user:manage for /api/users/<uuid>	<ts>
+<uuid>	\N	perm_denied	viewer	viewer lacks user:manage for /api/users/<uuid>/password	<ts>
+<uuid>	\N	perm_denied	viewer	viewer lacks user:read for /api/roles	<ts>
 <uuid>	\N	perm_denied	viewer	viewer lacks user:read for /api/users	<ts>
+<uuid>	\N	perm_denied	viewer	viewer lacks user:read for /api/users	<ts>
+<uuid>	\N	perm_denied	viewer	viewer lacks user:read for /settings/identity	<ts>
 <uuid>	\N	restore_config	admin	Restored 1 endpoint configurations	<ts>
 <uuid>	\N	restore_config	admin	Restored 1 endpoint configurations	<ts>
 <uuid>	\N	restore_config	admin	Restored 2 endpoint configurations	<ts>
+<uuid>	\N	role_create	admin	Role r-new created	<ts>
+<uuid>	\N	role_delete	admin	Role r-edit deleted	<ts>
+<uuid>	\N	role_delete	admin	Role r-held deleted	<ts>
+<uuid>	\N	role_grant	admin	admin -> admin, r-mgr	<ts>
+<uuid>	\N	role_grant	admin	u-local2 -> operator, viewer	<ts>
+<uuid>	\N	role_grant	admin	u-nomfa -> none	<ts>
+<uuid>	\N	role_grant	admin	u-nomfa -> viewer, viewer	<ts>
+<uuid>	\N	role_update	admin	Role r-edit updated	<ts>
+<uuid>	\N	rotate_token	admin	fixture audit 3 <b>	<ts>
+<uuid>	\N	update	admin	fixture audit 1 <b>	<ts>
+<uuid>	\N	user_create	admin	User u-created created (local)	<ts>
+<uuid>	\N	user_create	admin	User u-created2 created (local)	<ts>
+<uuid>	\N	user_create	admin	User u-created3 created (local)	<ts>
+<uuid>	\N	user_delete	admin	User u-delete deleted	<ts>
+<uuid>	\N	user_mfa_reset	admin	MFA reset for u-local2	<ts>
+<uuid>	\N	user_password_reset	admin	Password reset for u-local2	<ts>
+<uuid>	\N	user_update	admin	User u-disable updated	<ts>
+<uuid>	\N	user_update	admin	User u-disable updated	<ts>
+<uuid>	\N	user_update	admin	User u-local2 updated	<ts>
+<uuid>	\N	user_update	admin	User u-local2 updated	<ts>
+<uuid>	cfg-alpha-0000000000000000000000000000000000000000000000000001	create	\N	fixture audit 0 <b>	<ts>
+<uuid>	cfg-alpha-0000000000000000000000000000000000000000000000000001	delete	admin	fixture audit 2 <b>	<ts>
+<uuid>	cfg-alpha-0000000000000000000000000000000000000000000000000001	history_replay	operator	Queued replay for log <uuid>	<ts>
+<uuid>	cfg-alpha-0000000000000000000000000000000000000000000000000001	history_replay	operator	Queued replay for log <uuid>	<ts>
+<uuid>	cfg-alpha-0000000000000000000000000000000000000000000000000001	history_replay	operator	Queued replay for log <uuid>	<ts>
 <uuid>	cfg-bravo-0000000000000000000000000000000000000000000000000002	enable	admin	Endpoint Bravo backups enabled	<ts>
+<uuid>	cfg-ep-charlie-0000000000000000000000000000000000000000000000003	quick_update	admin	Endpoint Charlie quick: close_status changed from 'Closed' to "Gelöst ✓ 'q'"	<ts>
+<uuid>	cfg-ep-charlie-0000000000000000000000000000000000000000000000003	quick_update	admin	Endpoint Charlie quick: name changed from 'Charlie edited' to 'Charlie quick'	<ts>
+<uuid>	cfg-ep-charlie-0000000000000000000000000000000000000000000000003	quick_update	admin	Endpoint Charlie quick: priority changed from 'Priority 3' to 'Priority 3'	<ts>
+<uuid>	cfg-ep-charlie-0000000000000000000000000000000000000000000000003	quick_update	admin	Endpoint Charlie quick: status changed from 'New' to 5	<ts>
+<uuid>	cfg-ep-charlie-0000000000000000000000000000000000000000000000003	quick_update	operator	Endpoint Charlie quick: board changed from 'Service Board' to None	<ts>
+<uuid>	cfg-ep-charlie-0000000000000000000000000000000000000000000000003	restore	admin	Endpoint Charlie quick restored from archive	<ts>
+<uuid>	cfg-ep-charlie-0000000000000000000000000000000000000000000000003	update	admin	Endpoint Charlie edited updated	<ts>
+<uuid>	cfg-ep-delta-000000000000000000000000000000000000000000000000004	restore	admin	Endpoint Delta archived restored from archive	<ts>
+<uuid>	cfg-ep-echo-0000000000000000000000000000000000000000000000000005	archive	operator	Endpoint Echo rotate archived	<ts>
+<uuid>	cfg-ep-echo-0000000000000000000000000000000000000000000000000005	pin	operator	Endpoint Echo rotate pinned	<ts>
+<uuid>	cfg-ep-echo-0000000000000000000000000000000000000000000000000005	rotate_token	admin	Token for Echo rotate rotated	<ts>
+<uuid>	cfg-ep-echo-0000000000000000000000000000000000000000000000000005	rotate_token	admin	Token for Echo rotate rotated	<ts>
+<uuid>	cfg-ep-echo-0000000000000000000000000000000000000000000000000005	rotate_token	operator	Token for Echo rotate rotated	<ts>
+<uuid>	cfg-ep-echo-0000000000000000000000000000000000000000000000000005	unpin	admin	Endpoint Echo rotate unpinned	<ts>
 ## table cipp_defender_incident_state
 ## table customer_webhook
+<uuid>	ACME PagerDuty	\N	cfg-alpha-0000000000000000000000000000000000000000000000000001	ACME	fernet(https://events.eu.pagerduty.com/v2/enqueue)	$.Results[*].Score	50.0	\N	\N	True	<ts>	3	\N	pagerduty	fernet(abcdefabcdefabcdefabcdefabcdef12)		high	$.Results[*].Status
+<uuid>	ACME on-call	Bereitschaft <Team A>	cfg-alpha-0000000000000000000000000000000000000000000000000001	ACME	fernet(https://alarm.example.com/hook)		0.0	fernet(fwd-bearer-0001)	fernet(fwd-signing-0001)	True	<ts>	1	fernet(["https://backup.example.net/hook?k=1"])	hookwise	\N	$.Results[*].Severity	high	
+<uuid>	ACME paused	\N	cfg-alpha-0000000000000000000000000000000000000000000000000001	ACME	fernet(https://hooks.example.org/in)		0.0	\N	\N	False	<ts>	1	\N	hookwise	\N		high	
+<uuid>	Bravo relay	\N	cfg-bravo-0000000000000000000000000000000000000000000000000002	BRAVO	fernet(https://relay.example.com/bravo)		0.0	\N	\N	True	<ts>	1	\N	hookwise	\N		high	
+<uuid>	Charlie SOC	\N	cfg-ep-charlie-0000000000000000000000000000000000000000000000003	ACME	fernet(https://soc.example.com/hook)	$.score	5.0	\N	\N	True	<ts>	1	\N	hookwise	\N	$.severity	high	
 cwh-bravo-0001	Bravo forward moved	\N	cfg-bravo-0000000000000000000000000000000000000000000000000002	ACME	fernet(https://hooks.example.com/moved)	$.score	7.0	\N	\N	False	<ts>	2	fernet(["https://hooks2.example.com/b"])	hookwise	\N		high	
 cwh-restored-0001	Restored PD	from backup	cfg-restored-0001	ACME	fernet(https://events.pagerduty.com/v2/enqueue)	$.score	2.5	\N	\N	True	<ts>	4	\N	pagerduty	fernet(AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA)	$.severity	informational	$.status
 ## table customer_webhook_delivery
 ## table delivery_outbox
-<uuid>	<uuid>	hookwise.process_webhook	{"config_id":"cfg-alpha-0000000000000000000000000000000000000000000000000001","data":{"heartbeat":{"status":0},"monitor":{"name":"web-1"}},"request_id":"<uuid>","source_ip":"127.0.0.1","headers":{"Host":"127.0.0.1:[..]","Connection":"close","Content-Type":"application/json","User-Agent":"hookwise-harness/1","Content-Length":"58"},"log_id":"<uuid>"}	dispatched	1	\N	<ts>	<ts>
 ## table endpoint_tag
+<uuid>	db	<ts>
+<uuid>	newtag	<ts>
+<uuid>	ops	<ts>
+<uuid>	prod	<ts>
 <uuid>	restored	<ts>
 tag-backups-0001	backups	<ts>
+tag-uptime-0002	uptime	<ts>
 ## table endpoint_tag_association
-cfg-bravo-0000000000000000000000000000000000000000000000000002	tag-backups-0001
-cfg-restored-0001	<uuid>
-cfg-restored-0001	tag-backups-0001
+<endpoint-id>	tag(db)
+<endpoint-id>	tag(newtag)
+<endpoint-id>	tag(newtag)
+<endpoint-id>	tag(ops)
+<endpoint-id>	tag(prod)
+cfg-bravo-0000000000000000000000000000000000000000000000000002	tag(backups)
+cfg-charlie-000000000000000000000000000000000000000000000000003	tag(prod)
+cfg-charlie-000000000000000000000000000000000000000000000000003	tag(uptime)
+cfg-ep-charlie-0000000000000000000000000000000000000000000000003	tag(db)
+cfg-ep-charlie-0000000000000000000000000000000000000000000000003	tag(ops)
+cfg-restored-0001	tag(backups)
+cfg-restored-0001	tag(restored)
 ## table event_annotation
 ## table global_mapping
 <uuid>	restored.example	RESTORED	From backup	<ts>	<ts>	map-restored-0001
@@ -49,14 +153,17 @@ map-contoso-0001	contoso.com	CONTOSO-NEW	42	<ts>	<ts>	map-contoso-0001
 map-contoso-0002	contoso.onmicrosoft.com	CONTOSO	Contoso tenant	<ts>	<ts>	map-contoso-0001
 map-legacy-0001	Fabrikam.Example	FABRIKAM	\N	<ts>	<ts>	\N
 ## table rbac_meta
-1	2
+1	21
 ## table rbac_role
 <uuid>	admin	Administrator	Full access including secrets, settings and user management.	True	<ts>
 <uuid>	operator	Operator	Runs the platform day to day, including delivery credentials; no user management.	True	<ts>
+<uuid>	r-mgr	Manager	\N	False	<ts>
+<uuid>	r-new	New role	\N	False	<ts>
 <uuid>	viewer	Viewer	Read-only access to dashboard, endpoints and history.	True	<ts>
 ## table rbac_role_permission
 <uuid>	audit:read
 <uuid>	audit:read
+<uuid>	dashboard:read
 <uuid>	dashboard:read
 <uuid>	dashboard:read
 <uuid>	dashboard:read
@@ -89,51 +196,92 @@ map-legacy-0001	Fabrikam.Example	FABRIKAM	\N	<ts>	<ts>	\N
 <uuid>	tenantmap:write
 <uuid>	tenantmap:write
 <uuid>	user:manage
+<uuid>	user:manage
+<uuid>	user:read
 <uuid>	user:read
 ## table rbac_user_role
-<uuid>	<uuid>	<ts>	backfill
+<uuid>	<uuid>	<ts>	admin
+<uuid>	<uuid>	<ts>	admin
+<uuid>	<uuid>	<ts>	admin
+<uuid>	<uuid>	<ts>	admin
+<uuid>	<uuid>	<ts>	admin
+<uuid>	<uuid>	<ts>	admin
+<uuid>	<uuid>	<ts>	admin
 <uuid>	<uuid>	<ts>	backfill
 <uuid>	<uuid>	<ts>	backfill
 ## table saved_history_search
+<uuid>	<uuid>	42	{}	<ts>	<ts>
+<uuid>	<uuid>	DLQ alpha	{"status": "dlq", "endpoint_id": "cfg-alpha-0000000000000000000000000000000000000000000000000001", "min_retry": 1, "dlq_only": true, "max_processing": 2.5}	<ts>	<ts>
 ## table ticket_operation
 ## table user
-<uuid>	admin	scrypt:32768:8:1$BPxX6oy8KCyFqDft$36b2013e9ea9ba2b8cbe813c1593136320bcbb5d7e799ebcd0e1e4df54e2757e5c7129cb4333188819c10d2c54aba70195b743a385c51a74261ffd27b576047b	\N	False	admin	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
-<uuid>	operator	scrypt:32768:8:1$zIL5aA6gFY5xNWuN$32df6edfff25ba064cbb8016dccc81d070f6d8cbc9ce7e166d6814843a389acb2563ef551639034474967a6b520c6b46a3b6089eb0537572465f075b6bb53525	\N	False	user	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
-<uuid>	viewer	scrypt:32768:8:1$6YWt8NLDSrMvfBEa$2077588ba459d7e5154fe9d491f73e7410b49193c2db090ce69f960da96446d28c29aa95887a79475fccea3a1ebeff5f7f0c4664ee95767305141271b9fe00b6	\N	False	viewer	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
+<uuid>	admin	scrypt:32768:8:1$Htrf8fldHAvFIQyr$910dfcbaec0d80fa448e7355bcb43312960d86139c2fe16b2f76367aaa0a18adead536d5e31faffb99dbe941258ea0726dbe5aeb2e468c083cf8953ef835ca25	\N	False	admin	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
+<uuid>	operator	scrypt:32768:8:1$NW8iliDKS9rJ371n$d474325a2395e4922d41b48aa680b64246fa1ea76e0d6a015a48076fcf463de26ac402e7806895dff646fb7b31f9580b80e1af900ed3ea38fb780993ac53a3ae	\N	False	user	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
+<uuid>	u-created	scrypt:32768:8:1$[..]	\N	False	viewer	<ts>	local	\N	\N	\N	True	\N	\N	\N	False	\N
+<uuid>	u-created2	scrypt:32768:8:1$[..]	\N	False	operator	<ts>	local	\N	\N	p@x	True	\N	\N	\N	False	\N
+<uuid>	u-created3	scrypt:32768:8:1$[..]	\N	False	custom	<ts>	local	\N	\N	\N	True	\N	\N	\N	False	\N
+<uuid>	u-disable	scrypt:32768:8:1$xhCUWchTCCcje5dr$0940c048cc324749665874c8c9da3c62c8da7670fa8231f26face978ebe8cf50a5a8bb1280696f9cc9cfc7a7ed1ee5fe09a6835d36a2bb6744195bbb6d1aa842	\N	False	viewer	<ts>	local	\N	\N	d@x	False	\N	\N	\N	False	\N
+<uuid>	u-entra	scrypt:32768:8:1$xhCUWchTCCcje5dr$0940c048cc324749665874c8c9da3c62c8da7670fa8231f26face978ebe8cf50a5a8bb1280696f9cc9cfc7a7ed1ee5fe09a6835d36a2bb6744195bbb6d1aa842	\N	False	viewer	<ts>	entra	\N	\N	u-entra@example.test	True	\N	\N	\N	False	operator
+<uuid>	u-local2	scrypt:32768:8:1$[..]	\N	False	operator	<ts>	local	\N	\N	\N	True	\N	\N	\N	False	\N
+<uuid>	u-nomfa	scrypt:32768:8:1$xhCUWchTCCcje5dr$0940c048cc324749665874c8c9da3c62c8da7670fa8231f26face978ebe8cf50a5a8bb1280696f9cc9cfc7a7ed1ee5fe09a6835d36a2bb6744195bbb6d1aa842	\N	False	viewer	<ts>	local	\N	\N	\N	True	\N	\N	\N	False	\N
+<uuid>	viewer	scrypt:32768:8:1$vfObwl6Q8Tg19KYS$e0dd7a9dae77b86c8659e9ca2d97609417c436cb23c809968dc51352dce5bcf38aae89897fac34b921eb313a330cbdb765cfd43d7aedcd448a9ed463241447c0	\N	False	viewer	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
 ## table user_preference
+<uuid>	<uuid>	["kpis","activity"]	[]	False	60	UTC	200	False	False	<ts>	<ts>
 <uuid>	<uuid>	\N	["errors"]	False	30	\N	200	False	False	<ts>	<ts>
-pref-admin-0001	<uuid>	["kpis","activity"]	[]	False	60	UTC	200	False	False	<ts>	<ts>
 ## table webhook_config
+<endpoint-id>	42	fernet([..])	\N	\N	\N	\N	\N	\N	\N	heartbeat.status	0	1	\N	\N	\N	\N	\N	\N	<ts>	\N	False	False	\N	\N	False	0	\N	False	True	False	OK	\N	\N	\N	\N	False	24	\N	\N	<last4-ok>	60	True	5	1	300	False	\N	\N	60	\N	False	\N	\N	\N	True	True
+<endpoint-id>	Charlie quick (Copy)	fernet([..])	ACME	\N	5	Incident			Priority 3	heartbeat.status	down	1	Fox:	{"summary": "$.title"}	[]		10.0.0.0/8	\N	<ts>	\N	True	False	{{ msg }}	fernet(charlie-hmac-secret)	False	0	Why?	True	False	True	OK	\N	\N	Gelöst ✓ 'q'	[DOWN]	False	168	\N	\N	<last4-ok>	60	False	20	10	10	False	\N	\N	60	\N	False	\N	\N	\N	False	True
+<endpoint-id>	Foxtrot new	fernet([..])	ACME	Service Board	New	Incident			Priority 3	heartbeat.status	down	1	Fox:	{"summary": "$.title"}	[]		10.0.0.0/8	\N	<ts>	\N	True	False	{{ msg }}	fernet(fox-hmac)	False	0	Why?	True	True	True	OK	\N	\N	Closed	[DOWN]	True	48	\N	\N	<last4-ok>	1000	False	20	1	300	False	\N	3	5	\N	False	\N	\N	\N	True	True
+<endpoint-id>	Golf draft	fernet([..])	\N	\N	\N	\N	\N	\N	\N	heartbeat.status	0	1	\N	\N	\N	\N	\N	\N	<ts>	\N	True	False	\N	\N	True	0	\N	False	False	False	OK	\N	\N	\N	\N	True	24	\N	\N	<last4-ok>	60	True	5	1	300	True	\N	\N	60	\N	False	\N	\N	\N	False	True
+<endpoint-id>	Hotel imported	fernet([..])	\N	Imported board	\N	\N	\N	\N	\N	heartbeat.status	0	1	\N	{}	\N	\N	\N	\N	<ts>	\N	False	False	\N	\N	False	7	\N	False	True	False	OK	\N	\N	\N	\N	False	12	\N	\N	<last4-ok>	60	False	5	1	300	False	\N	4	60	\N	False	\N	\N	\N	True	True
 cfg-alpha-0000000000000000000000000000000000000000000000000001	Alpha uptime	fernet(alpha-bearer-token-0001)	ACME	Service Board	New	\N	\N	\N	Priority 3	heartbeat.status	0	1	\N	\N	\N	\N	\N	\N	<ts>	\N	True	False	\N	\N	False	1	\N	False	True	False	OK	\N	\N	\N	\N	False	24	\N	\N	\N	60	True	5	1	300	False	\N	\N	60	\N	False	\N	\N	\N	True	True
 cfg-bravo-0000000000000000000000000000000000000000000000000002	Bravo backups	fernet(bravo-bearer-token-0002)	\N	\N	\N	\N	\N	\N	\N	heartbeat.status	0	1	\N	\N	[{"path": "$.monitor.name", "regex": "^db-(?=prod)", "overrides": {"priority": "Priority 1"}, "stop_processing": true}]	\N	10.0.0.0/8	\N	<ts>	\N	False	False	\N	\N	False	2	\N	False	True	False	OK	\N	\N	\N	\N	False	24	\N	\N	\N	60	True	5	1	300	False	\N	\N	60	\N	False	\N	\N	\N	True	True
+cfg-charlie-000000000000000000000000000000000000000000000000003	Charlie heartbeat	fernet(charlie-bearer-token-0003)	Globex	Ops Board	\N	\N	\N	\N	\N	heartbeat.status	0	1	\N	\N	\N	\N	\N	<ts>	<ts>	<ts>	True	True	\N	\N	False	0	\N	False	True	False	WARNING	Token expires soon	198.51.100.4	\N	\N	True	2	\N	<ts>	<last4-ok>	60	True	5	1	300	False	\N	\N	60	\N	False	<ts>	create_failed	ConnectWise unreachable	True	True
+cfg-delta-draft-0000000000000000000000000000000000000000000004	Delta draft	fernet(delta-bearer-token-0004)	\N	\N	\N	\N	\N	\N	\N	heartbeat.status	0	1	\N	\N	\N	\N	\N	\N	<ts>	\N	True	False	\N	\N	True	3	\N	False	True	False	OK	\N	\N	\N	\N	False	24	\N	\N	\N	60	True	5	1	300	False	\N	\N	60	\N	False	\N	\N	\N	True	True
+cfg-echo-archived-00000000000000000000000000000000000000000005	Echo archived	fernet(echo-bearer-token-0005)	\N	\N	\N	\N	\N	\N	\N	heartbeat.status	0	1	\N	\N	\N	\N	\N	\N	<ts>	\N	True	False	\N	\N	False	4	\N	False	True	False	OK	\N	\N	\N	\N	False	24	\N	\N	\N	60	True	5	1	300	False	<ts>	\N	60	\N	False	\N	\N	\N	True	True
+cfg-ep-charlie-0000000000000000000000000000000000000000000000003	Charlie quick	fernet(charlie-bearer-token-0003)	ACME	Bulk board	5	Incident			Priority 3	heartbeat.status	down	1	Fox:	{"summary": "$.title"}	[]		10.0.0.0/8	\N	<ts>	\N	False	False	{{ msg }}	fernet(charlie-hmac-secret)	False	1	Why?	True	False	True	OK	\N	\N	Gelöst ✓ 'q'	[DOWN]	False	168	\N	\N	<last4-ok>	60	False	20	10	10	False	<ts>	\N	5	\N	False	\N	\N	\N	False	True
+cfg-ep-delta-000000000000000000000000000000000000000000000000004	Delta archived	fernet(delta-bearer-token-0004)	\N	Bulk board	\N	\N	\N	\N	\N	heartbeat.status	0	1	\N	\N	\N	\N	\N	\N	<ts>	\N	False	False	\N	\N	False	2	\N	False	True	False	OK	\N	\N	\N	\N	False	24	\N	\N	\N	60	True	5	1	300	False	<ts>	\N	60	\N	False	\N	\N	\N	True	True
+cfg-ep-echo-0000000000000000000000000000000000000000000000000005	Echo rotate	fernet([..])	\N	Bulk board	\N	\N	\N	\N	\N	heartbeat.status	0	1	\N	\N	\N	\N	\N	<ts>	<ts>	\N	False	False	\N	\N	False	0	\N	False	True	False	OK	\N	\N	\N	\N	False	24	\N	\N	<last4-ok>	60	True	5	1	300	False	<ts>	\N	60	\N	False	\N	\N	\N	True	True
+cfg-hist-charlie-00000000000000000000000000000000000000000000003	Charlie paused	fernet(charlie-bearer-token-0003)	\N	\N	\N	\N	\N	\N	\N	heartbeat.status	0	1	\N	\N	\N	\N	\N	\N	<ts>	\N	False	False	\N	\N	True	3	\N	False	True	False	OK	\N	\N	\N	\N	False	24	\N	\N	\N	60	True	5	1	300	False	\N	\N	60	\N	False	\N	\N	\N	True	True
 cfg-legacy-0001	Legacy endpoint	fernet([..])	\N	\N	\N	\N	\N	\N	\N	heartbeat.status	0	1	\N	\N	\N	\N	\N	\N	<ts>	\N	True	False	\N	\N	False	0	\N	False	True	False	OK	\N	\N	\N	\N	False	12	\N	\N	\N	60	True	5	1	300	False	\N	\N	60	\N	False	\N	\N	\N	True	True
 cfg-restored-0001	Restored endpoint	fernet([..])	\N	5	\N	\N	\N	\N	\N	heartbeat.status	0	1	\N	{}	\N	\N	\N	\N	<ts>	\N	True	False	\N	fernet(plain-hmac-secret)	False	0	\N	False	False	False	OK	\N	\N	\N	\N	False	24	\N	\N	\N	60	True	5	10	20	True	\N	\N	30	\N	False	\N	\N	\N	True	True
 ## table webhook_log
-<uuid>	cfg-alpha-0000000000000000000000000000000000000000000000000001	<uuid>	{"heartbeat": {"status": 0}, "monitor": {"name": "web-1"}}	queued	\N	\N	<ts>	\N	{"Host": "127.0.0.1:[..]", "Connection": "close", "Content-Type": "application/json", "User-Agent": "hookwise-harness/1", "Content-Length": "58"}	\N	\N	127.0.0.1	0	<uuid>	<ts>	<ts>	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
-<uuid>	cfg-alpha-0000000000000000000000000000000000000000000000000001	<uuid>	{"rejected_body_sha256": "cb755fc252d5f15a58e660e781a8099fa5e0f3d84fba9d0f0356f6020a2cdf99", "rejected_body_bytes": 28, "preview": "{\"heartbeat\": {\"status\": 0}}", "preview_truncated": false}	failed	Missing Bearer Token	\N	<ts>	\N	{"Host": "127.0.0.1:[..]", "Connection": "close", "Content-Type": "application/json", "User-Agent": "hookwise-harness/1", "Content-Length": "28"}	\N	0.0	127.0.0.1	0	<uuid>	<ts>	<ts>	\N	\N	\N	<ts>	\N	request_rejected	\N	\N	\N	\N	\N
-<uuid>	cfg-alpha-0000000000000000000000000000000000000000000000000001	req-0000	{"heartbeat": {"status": 0}, "monitor": {"name": "web-0"}, "msg": "\u00dcn\u00efc\u00f8d\u00e9 \u2713"}	processed	\N	1000	<ts>	create	{"Content-Type": "application/json"}	\N	\N	203.0.113.7	0	\N	<ts>	<ts>	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
-<uuid>	cfg-alpha-0000000000000000000000000000000000000000000000000001	req-0001	{"heartbeat": {"status": 1}, "monitor": {"name": "web-1"}, "msg": "\u00dcn\u00efc\u00f8d\u00e9 \u2713"}	failed	\N	\N	<ts>	\N	{"Content-Type": "application/json"}	\N	\N	203.0.113.7	0	\N	<ts>	<ts>	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
-<uuid>	cfg-alpha-0000000000000000000000000000000000000000000000000001	req-0002	{"heartbeat": {"status": 0}, "monitor": {"name": "web-2"}, "msg": "\u00dcn\u00efc\u00f8d\u00e9 \u2713"}	dlq	\N	\N	<ts>	\N	{"Content-Type": "application/json"}	\N	\N	203.0.113.7	0	\N	<ts>	<ts>	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
 ## table webhook_retry_attempt
 ## redis
+hookwise:metrics:counter:hookwise_psa_tasks_total:{"result": "success", "type": "close"} string persistent "1"
 hookwise:metrics:counter:hookwise_webhooks_received_total:{"config_name": "Alpha uptime", "status": "queued"} string persistent "1"
 hookwise:metrics:counter:hookwise_webhooks_received_total:{"config_name": "Alpha uptime", "status": "unauthorized"} string persistent "1"
+hookwise:metrics:counter:hookwise_webhooks_total:{"config_id": "cfg \"quoted\" \\ name", "status": "failed"} string persistent "1"
+hookwise:metrics:counter:hookwise_webhooks_total:{"config_id": "cfg-charlie-000000000000000000000000000000000000000000000000003", "status": "processed"} string persistent "3"
 hookwise:rate-limit:cfg-alpha-0000000000000000000000000000000000000000000000000001:[..] string expiring "2"
 hookwise:tenantmap:revision string persistent "2"
 hookwise:tenantmap:undo:harness-undo-token-0001 string persistent "{\"version\":1,\"owner_id\":\"user:[..]\",\"original_mapping_id\":\"map-northwind-0001\",\"tenant_values\":[\"northwind.example\",\"northwind.onmicrosoft.com\"],\"company_id\":\"NORTHWIND\",\"description\":\"Restored by undo\"}"
-hookwise:user-session:<sid> string expiring "{\"id\":\"<sid>\",\"user_id\":\"[..]\",\"username\":\"admin\",\"auth_source\":\"local\",\"created_at\":\"[..]\",\"last_seen_at\":\"[..]\",\"ip_address\":\"127.0.0.1\",\"user_agent\":\"hookwise-harness/1\"}"
 hookwise:user-session:<sid> string expiring "{\"id\":\"<sid>\",\"user_id\":\"[..]\",\"username\":\"viewer\",\"auth_source\":\"local\",\"created_at\":\"[..]\",\"last_seen_at\":\"[..]\",\"ip_address\":\"127.0.0.1\",\"user_agent\":\"hookwise-harness/1\"}"
+hookwise:user-session:<sid> string expiring "{\"id\":\"<sid>\",\"user_id\":\"[..]\",\"username\":\"admin\",\"auth_source\":\"local\",\"created_at\":\"[..]\",\"last_seen_at\":\"[..]\",\"ip_address\":\"127.0.0.1\",\"user_agent\":\"hookwise-harness/1\"}"
 hookwise:user-session:<sid> string expiring "{\"id\":\"<sid>\",\"user_id\":\"[..]\",\"username\":\"operator\",\"auth_source\":\"local\",\"created_at\":\"[..]\",\"last_seen_at\":\"[..]\",\"ip_address\":\"127.0.0.1\",\"user_agent\":\"hookwise-harness/1\"}"
 hookwise:user-session:<sid> string expiring "{\"id\":\"<sid>\",\"user_id\":\"[..]\",\"username\":\"operator\",\"auth_source\":\"local\",\"created_at\":\"[..]\",\"last_seen_at\":\"[..]\",\"ip_address\":\"127.0.0.1\",\"user_agent\":\"hookwise-harness/1\"}"
+hookwise:user-sessions-revoked-at:[..] string expiring "[..]
+hookwise:user-sessions-revoked-at:[..] string expiring "[..]
+hookwise:user-sessions-revoked-at:[..] string expiring "[..]
+hookwise:user-sessions-revoked-by:[..] string expiring "-"
+hookwise:user-sessions-revoked-by:[..] string expiring "-"
+hookwise:user-sessions-revoked-by:[..] string expiring "-"
 hookwise:user-sessions:[..] set expiring ["<sid>"]
 hookwise:user-sessions:[..] set expiring ["<sid>"]
 hookwise:user-sessions:[..] set expiring ["<sid>", "<sid>"]
 hookwise_cipp_app_certificate_exclude_names string persistent "App A\nHornet*"
+hookwise_entra_auto_provision string persistent "true"
+hookwise_entra_operator_app_role string persistent "App.Operator"
+hookwise_entra_viewer_app_role string persistent "App.Viewer"
 hookwise_health_webhook string persistent "https://Discord.com/api/webhooks/1/secret-token"
 hookwise_log_retention_days string persistent "45"
 hookwise_maintenance_mode string persistent "false"
 hookwise_master_api_key_sha256 string persistent "[..]
 ## queued jobs
 {"args": ["cfg-alpha-0000000000000000000000000000000000000000000000000001", {"heartbeat": {"status": 0}, "monitor": {"name": "web-1"}}, "[..]"], "kwargs": {"headers": {"Connection": "close", "Content-Length": "58", "Content-Type": "application/json", "Host": "127.0.0.1:[..]", "User-Agent": "hookwise-harness/1"}, "log_id": "[..]", "source_ip": "127.0.0.1"}, "task": "hookwise.process_webhook"}
+{"args": ["cfg-alpha-0000000000000000000000000000000000000000000000000001", {"api_key": "s3cr3t", "name": "Zo\u00eb", "nested": {"Password": "x", "ok": [1, 2.5]}, "score": 100.0}, "replay_[..]_hist-req-301_retry"], "kwargs": {"log_id": "[..]"}, "task": "hookwise.process_webhook"}
+{"args": ["cfg-alpha-0000000000000000000000000000000000000000000000000001", {"monitor": {"name": "edited", "token": "t"}, "n": 1.0, "u": "\u00fc"}, "replay_[..]_hist-req-304_edited"], "kwargs": {"log_id": "[..]"}, "task": "hookwise.process_webhook"}
+{"args": ["cfg-alpha-0000000000000000000000000000000000000000000000000001", {"heartbeat": {"status": 0}, "monitor": {"name": "db-1"}}, "replay_[..]_hist-req-303_dlq"], "kwargs": {"log_id": "[..]"}, "task": "hookwise.process_webhook"}
+{"args": ["cfg-alpha-0000000000000000000000000000000000000000000000000001", {"monitor": {"name": "web-9"}}, "replay_[..]_hist-req"], "kwargs": {"log_id": "[..]"}, "task": "hookwise.process_webhook"}
+{"args": ["cfg-alpha-0000000000000000000000000000000000000000000000000001", {"api_key": "s3cr3t", "name": "Zo\u00eb", "nested": {"Password": "x", "ok": [1, 2.5]}, "score": 100.0}, "replay_[..]_hist-req"], "kwargs": {"log_id": "[..]"}, "task": "hookwise.process_webhook"}
 {"args": ["Say hi"], "kwargs": {}, "task": "hookwise.run_llm_test"}
 {"args": [], "kwargs": {}, "task": "hookwise.check_webhook_timeouts"}

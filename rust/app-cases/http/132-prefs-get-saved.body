@@ -1,0 +1,1 @@
+{"activity_buffer_size":500,"browser_notifications_enabled":true,"compact":true,"hidden":["stale_endpoints"],"interval":60,"layout":["total_events","success_rate"],"sound_notifications_enabled":false,"timezone":"Europe/Vienna"}

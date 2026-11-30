@@ -1,13 +1,13 @@
 [request]
 method = "POST"
 path = "/endpoint/reorder"
-body = '{"order": ["cfg-echo-0000000000000000000000000000000000000000000000000000005"]}'
+body = '{"order": ["cfg-ep-echo-0000000000000000000000000000000000000000000000000005"]}'
 
 [request.headers]
 Content-Type = "application/json"
-Cookie = "session=.eJyVj8tOwzAQRf_F6wY5iV3HWYIQUkXXvISiiT0hoa0d7EkfIP6dtBCpEqsuz7Xu9ZkvBgO1VfRDMMhKtvYG1mx2Sj__xyaGpiK_QjeGaCDnxkojuBUK6hwzY3JtciikhDoTEi3XWo69HsMmsvKFWYht7SHYMiDY8QWd7X3naOK2i-TDYcKIRJ17ixMTOnC0gf43eP2brrD3pmVlNvHQ2dFQC1VjxtPEchCJaDQkheGQZDnqJitUY9GMo8Gvj0duO9xhOH0aY-ddddpYPrTbp_sPE3UKdJP6wwC3CzF_3Lvd3WJFu27Yk31_buT18qwaCQKhrYBYmSo953OtCnmlcjU6qRkbIobqEsdjwcHmzPP7BxfMj4Y.aw3ZmQ.7UKLN4nd7Wwmbaocvj4p-LYUCKw"
+Cookie = "session=.eJyVj8tOwzAQRf_F6wY5wYnd7KASm4pFQZQKhKKxPW7chx3ZDlVB_DtpSyQkVizPse71nU8CfWqb6PugkNRk5xXsyORsP_5qFYNpkt-iG6S4pkpUQoHRaEqZU6zQCKoZ5yCEpDmTVBoBQ67DsI-kfiUaYis9BF0HBD28oNOdty6N3NqYfDiOGDEl69Zx5IQOXNpDdxFvP9UNdl61pC5G7q0eFhY5nRalYRkruclYwWgmhVAZFUAlK6XUzAylwe9OR75bPGA4fxqj9a65dNwbXrlHaZfzuZ0dbooZ5KuHtd_k29vVs-82ahGWd08v_rj4FY0JQkLdQCJ1zqcV5WXJ8ytGCzGlfEL6iKH5z8ZTwMH-186vb8vajPc.aw3wMw.Fei02sS9Sve-QjWN7kWNUjCQYWA"
 User-Agent = "hookwise-harness/1"
-X-CSRFToken = "ImVjYTMwY2Q1YzQwZDQ3YWIzZTJjYzM5YzNhODU1YWIyNDVlZDA5OTUi.aw3ZmQ.mQqXMyrff7iw6ywm1gDtd6lG-3Y"
+X-CSRFToken = "IjgzMGM4NjhjYWZkZWY1YjEwZTZlZjgwZDQ3N2E4OGIwMTRiMGJmOGEi.aw3wMw.Z2UMfUtlPm1zDUepg9iqshdZWJY"
 
 [response]
 status = 403

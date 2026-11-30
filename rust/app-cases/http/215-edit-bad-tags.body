@@ -20,7 +20,7 @@
     <link href="/static/css/hookwise-console.css?v=5eb33b94e179" rel="stylesheet">
     <meta name="hookwise-logo-url" content="/static/img/logo.png?v=6bac096cb166">
     <meta name="hookwise-ticket-url-template" content="http://127.0.0.1:[..]/v4_6_release/services/system_io/Service/fv_sr100_request.rails?service_recid={ticket_id}">
-    <meta name="csrf-token" content="Ijk3YzliM2Q0ZjBiYWRiMGQzZmExOTI5MjQxMWM3MjUxNWQ1OWQ1MmEi.[..]">
+    <meta name="csrf-token" content="IjE4ODJhODgxNGYyYTgwY2IwNTM2ZWI1NWM0M2MxMTRlMjhiZjVmMjUi.[..]">
     <meta name="hw-account" content="[..]">
     
     <meta name="hw-perms" content="audit:read dashboard:read endpoint:archive endpoint:read endpoint:test endpoint:write history:delete history:read history:retry secret:reveal secret:rotate settings:read settings:write tenantmap:read tenantmap:write user:manage user:read">
@@ -49,7 +49,7 @@
 </head>
 
 <body class="" hx-boost="true"
-    hx-headers='{"X-CSRFToken": "Ijk3YzliM2Q0ZjBiYWRiMGQzZmExOTI5MjQxMWM3MjUxNWQ1OWQ1MmEi.[..]"}'>
+    hx-headers='{"X-CSRFToken": "IjE4ODJhODgxNGYyYTgwY2IwNTM2ZWI1NWM0M2MxMTRlMjhiZjVmMjUi.[..]"}'>
     
     
 <svg xmlns="http://www.w3.org/2000/svg" class="hw-sprite" aria-hidden="true" focusable="false">
@@ -174,7 +174,7 @@
                         <span class="d-lg-none">Notifications</span>
                         <span id="notification-count"
                             class="notification-count badge rounded-pill bg-danger"
-                            aria-live="polite">3</span>
+                            aria-live="polite">6</span>
                     </button>
                     <div class="dropdown-menu dropdown-menu-end notification-menu" aria-labelledby="notificationMenu">
                         <div class="notification-header">
@@ -187,6 +187,16 @@
                             </button>
                         </div>
                         <div class="notification-list">
+                            
+                            <a class="dropdown-item notification-item" href="/endpoint/edit/cfg-charlie-000000000000000000000000000000000000000000000000003"
+                                data-notification-id="endpoint-health:cfg-charlie-000000000000000000000000000000000000000000000000003:WARNING:Token expires soon">
+                                <span class="notification-indicator bg-warning"></span>
+                                <span class="notification-copy">
+                                    <span class="notification-title">Charlie heartbeat needs attention</span>
+                                    <span class="notification-message">Token expires soon</span>
+                                    <span class="notification-time">Endpoint health</span>
+                                </span>
+                            </a>
                             
                             <a class="dropdown-item notification-item" href="/history?status=failed&amp;search=[..]"
                                 data-notification-id="webhook-failure:[..]:failed">
@@ -214,6 +224,26 @@
                                 <span class="notification-copy">
                                     <span class="notification-title">Failed webhook: Alpha uptime</span>
                                     <span class="notification-message">Request req-0001 requires review.</span>
+                                    <span class="notification-time">[..] UTC</span>
+                                </span>
+                            </a>
+                            
+                            <a class="dropdown-item notification-item" href="/history?status=failed&amp;search=hist-req-302"
+                                data-notification-id="webhook-failure:[..]:failed">
+                                <span class="notification-indicator bg-warning"></span>
+                                <span class="notification-copy">
+                                    <span class="notification-title">Failed webhook: Alpha uptime</span>
+                                    <span class="notification-message">Bad payload</span>
+                                    <span class="notification-time">[..] UTC</span>
+                                </span>
+                            </a>
+                            
+                            <a class="dropdown-item notification-item" href="/history?status=dlq&amp;search=hist-req-303"
+                                data-notification-id="webhook-failure:[..]:dlq">
+                                <span class="notification-indicator bg-danger"></span>
+                                <span class="notification-copy">
+                                    <span class="notification-title">Dead-lettered webhook: Alpha uptime</span>
+                                    <span class="notification-message">Request hist-req-303 requires review.</span>
                                     <span class="notification-time">[..] UTC</span>
                                 </span>
                             </a>
@@ -303,7 +333,7 @@
                 </a>
                 
                 <form action="/logout" method="POST" hx-boost="false" style="display: contents">
-                    <input type="hidden" name="csrf_token" value="Ijk3YzliM2Q0ZjBiYWRiMGQzZmExOTI5MjQxMWM3MjUxNWQ1OWQ1MmEi.[..]">
+                    <input type="hidden" name="csrf_token" value="IjE4ODJhODgxNGYyYTgwY2IwNTM2ZWI1NWM0M2MxMTRlMjhiZjVmMjUi.[..]">
                     <button type="submit" class="nav-link nav-logout">
                         
 <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
@@ -510,7 +540,7 @@
             </div>
             <div class="card-body p-4">
                 <form method="POST" id="endpoint-form" hx-boost="false">
-                    <input type="hidden" name="csrf_token" value="Ijk3YzliM2Q0ZjBiYWRiMGQzZmExOTI5MjQxMWM3MjUxNWQ1OWQ1MmEi.[..]"
+                    <input type="hidden" name="csrf_token" value="IjE4ODJhODgxNGYyYTgwY2IwNTM2ZWI1NWM0M2MxMTRlMjhiZjVmMjUi.[..]
                         data-autosave="ignore" />
 
                     
@@ -571,13 +601,13 @@
                                 <div class="input-group input-group-sm">
                                     <input type="text"
                                         class="form-control bg-dark border-secondary text-info font-monospace" readonly
-                                        value="http://127.0.0.1:[..]/w/cfg-charlie-0000000000000000000000000000000000000000000000000003">
+                                        value="http://127.0.0.1:[..]/w/cfg-ep-charlie-0000000000000000000000000000000000000000000000003">
                                     <button class="btn btn-outline-secondary" type="button"
-                                        data-hw-arg="http://127.0.0.1:[..]/w/cfg-charlie-0000000000000000000000000000000000000000000000000003" onclick="copyToClipboard(this.dataset.hwArg)" title="Copy URL">
+                                        data-hw-arg="http://127.0.0.1:[..]/w/cfg-ep-charlie-0000000000000000000000000000000000000000000000003" onclick="copyToClipboard(this.dataset.hwArg)" title="Copy URL">
                                         <svg class="hw-icon" width="14" height="14" aria-hidden="true" focusable="false"><use href="#i-copy"></use></svg>
                                     </button>
                                     <button class="btn btn-primary fw-bold" type="button"
-                                        data-hw-arg="cfg-charlie-0000000000000000000000000000000000000000000000000003" onclick="showSetupGuide(this.dataset.hwArg)">
+                                        data-hw-arg="cfg-ep-charlie-0000000000000000000000000000000000000000000000003" onclick="showSetupGuide(this.dataset.hwArg)">
                                         Setup Guide
                                     </button>
                                 </div>
@@ -1006,7 +1036,7 @@
                                                 </button>
                                             </div>
                                             <button type="button" class="btn btn-sm btn-outline-warning w-100 fw-bold"
-                                                data-hw-arg="cfg-charlie-0000000000000000000000000000000000000000000000000003" onclick="rotateBearerToken(this.dataset.hwArg)" id="rotate-btn">
+                                                data-hw-arg="cfg-ep-charlie-0000000000000000000000000000000000000000000000003" onclick="rotateBearerToken(this.dataset.hwArg)" id="rotate-btn">
                                                 <svg class="hw-icon me-2" width="14" height="14" aria-hidden="true" focusable="false"><use href="#i-arrow-clockwise"></use></svg>Regenerate Bearer Token
                                             </button>
                                             <div class="small text-warning mt-2 hw-t-xs">
@@ -1217,7 +1247,7 @@
                             
                             <button type="button" class="btn btn-outline-warning px-4" id="archive-endpoint-btn"
                                 data-braucht="endpoint:archive"
-                                data-id='"cfg-charlie-0000000000000000000000000000000000000000000000000003"' data-name='"Charlie edit"'
+                                data-id='"cfg-ep-charlie-0000000000000000000000000000000000000000000000003"' data-name='"Charlie edit"'
                                 onclick="const btn=this; confirmArchive(JSON.parse(btn.dataset.id), JSON.parse(btn.dataset.name), btn)">
                                 <svg class="hw-icon me-2" width="14" height="14" aria-hidden="true" focusable="false"><use href="#i-archive"></use></svg>Archive Endpoint
                             </button>
@@ -1301,7 +1331,7 @@
 </div>
 
 
-<meta name="hookwise-endpoint-id" content="cfg-charlie-0000000000000000000000000000000000000000000000000003">
+<meta name="hookwise-endpoint-id" content="cfg-ep-charlie-0000000000000000000000000000000000000000000000003">
 
 <meta name="hookwise-base-url" content="http://127.0.0.1:[..]">
 <script id="endpoint-template-data" type="application/json">{"cipp": {"close_value": "Resolved,Success", "description_template": "{{ cipp_results }}", "global_routing_enabled": true, "label": "CIPP", "open_value": "Failed,Alert", "ticket_prefix": "CIPP:", "trigger_field": "$.Status"}, "datadog": {"close_value": "Recovered", "json_mapping": "{\"summary\":\"$.title\",\"description\":\"$.body\"}", "label": "Datadog", "open_value": "Triggered,Warn", "ticket_prefix": "Datadog:", "trigger_field": "$.alert_transition"}, "grafana": {"close_value": "resolved", "json_mapping": "{\"summary\":\"$.title\",\"description\":\"$.message\"}", "label": "Grafana", "open_value": "firing", "ticket_prefix": "Grafana:", "trigger_field": "$.status"}, "uptime-kuma": {"close_value": "1", "description_template": "{{ msg }}", "label": "Uptime Kuma", "open_value": "0", "ticket_prefix": "Uptime:", "trigger_field": "$.heartbeat.status"}, "zabbix": {"close_value": "0", "json_mapping": "{\"summary\":\"$.event_name\",\"description\":\"$.event_description\"}", "label": "Zabbix", "open_value": "1", "ticket_prefix": "Zabbix:", "trigger_field": "$.event_value"}}</script>

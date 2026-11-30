@@ -5,9 +5,9 @@ body = "payload=%7B%22Tenant%22%3A+%22contoso.example%22%2C+%22TaskInfo%22%3A+%7
 
 [request.headers]
 Content-Type = "application/x-www-form-urlencoded"
-Cookie = "session=.eJyVkc1OwzAQhN8lZ4rSNEntHCkXLlXFjwRCKFrb68YisSN7U1QQ744bCC1w4ub5NLNej98SGKipgxu8xKRKWiehTc5G-voXy-B1Te4ZbYRM5_McQWsmcqXTQmeFYlownnGQSwGCF_NC8kXM9ei7kFSPca4yVHkEFamC0AgHXk0AreqdsVSBl43Z4Sn6bSEMdKpfvKFDoDGBnN9XClv8Ab4GHCX5fdQBZTxGucPxiZN2BGM8IJGx2zDlv_V0IaEFSx30k-MIJssQ0FcdWNh-q9H79NVMjb2TTVJlkx6MOhQMIBYK1CzNFM5ynZYzprSe5VLExkuWFZzHed61hz8C1Rk7LhiCcbYeR9zy2ysUxe461nXpzbPtROva-4uH-_zOrjY34npzudqv18WNO4kGAk-oaqCkmi95mZaMz_l5umRLxhafL6j_s-IhYKE7rvn-AVlb02A.aw3WNw.RQwsod2LqLaOqF8LJKPnsbOGbAE"
+Cookie = "session=.eJyVkc1OwzAQhN8lZ4LsJG7SXBFUQgIViUr8CEUbe9NYJHaxt4WCeHfcQGiBEyf7G82sd9dvEayprbxdO4lRGXVWQhcdDerrX1l611RkH9EEkRdFAkXBsyYcTNZMpBOshZBZKjnPMCnqRjSJCLkVut5H5X2oqzSVDkEFVYFvawtOjQIatbLaUAlOtnqDh9JvC6GnQ352mnaBVnuyblsq7PCH8FVgj-S2gT3KcA24wWHEkS3BEPdIpM3Sj_lvHh8kNGCoh9Xo2AujZe3RlT0YWH7T4H342kyFKyvbqExGXmsVFixYXUxqjnHKJ0mcsYbHwBiPOc9hiqrGrMhDPWe73R-B6rUZGvReW1MNJZY3Z7NF3OXbpL486zcLvzifLeYn87aw5nQpzTZPrm9fxN3F09VB1BM4QlUBRSXPpxOWC5HzYzbNUpZmnxNU_2lxFzDQ79t8_wBwP887.aw3wMw.ykwbEZ5HUvLn2OxJLzmAUKPYcv8"
 User-Agent = "hookwise-harness/1"
-X-CSRFToken = "IjhmNDE0ZWFmZjhiNGRmMDVmMjVkOGZiODkyOWFjN2JhYjk1MTVjOTMi.aw3WNw.sk4uGWOxyFb572Z3Ww5__OLfvX8"
+X-CSRFToken = "IjE4ODJhODgxNGYyYTgwY2IwNTM2ZWI1NWM0M2MxMTRlMjhiZjVmMjUi.aw3wMw.85mT_UYeGAM5PCT-20kgZV5IQCc"
 
 [response]
 status = 400
@@ -19,6 +19,7 @@ content-security-policy = "default-src 'self'; script-src 'self' 'unsafe-inline'
 content-type = "text/html; charset=utf-8"
 expires = "0"
 pragma = "no-cache"
+set-cookie = "session=.[..]; HttpOnly; Path=/; SameSite=Lax"
 strict-transport-security = "max-age=31536000; includeSubDomains"
 vary = "Cookie"
 x-content-type-options = "nosniff"

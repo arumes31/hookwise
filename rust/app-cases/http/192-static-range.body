@@ -1,0 +1,6 @@
+(() => {
+    'use strict';
+
+    const storageKey = 'hookwise.dashboard.layout.v1';
+
+    // Jede

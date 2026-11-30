@@ -20,7 +20,7 @@
     <link href="/static/css/hookwise-console.css?v=5eb33b94e179" rel="stylesheet">
     <meta name="hookwise-logo-url" content="/static/img/logo.png?v=6bac096cb166">
     <meta name="hookwise-ticket-url-template" content="http://127.0.0.1:[..]/v4_6_release/services/system_io/Service/fv_sr100_request.rails?service_recid={ticket_id}">
-    <meta name="csrf-token" content="IjhmNDE0ZWFmZjhiNGRmMDVmMjVkOGZiODkyOWFjN2JhYjk1MTVjOTMi.[..]">
+    <meta name="csrf-token" content="IjE4ODJhODgxNGYyYTgwY2IwNTM2ZWI1NWM0M2MxMTRlMjhiZjVmMjUi.[..]">
     <meta name="hw-account" content="[..]">
     
     <meta name="hw-perms" content="audit:read dashboard:read endpoint:archive endpoint:read endpoint:test endpoint:write history:delete history:read history:retry secret:reveal secret:rotate settings:read settings:write tenantmap:read tenantmap:write user:manage user:read">
@@ -49,7 +49,7 @@
 </head>
 
 <body class="" hx-boost="true"
-    hx-headers='{"X-CSRFToken": "IjhmNDE0ZWFmZjhiNGRmMDVmMjVkOGZiODkyOWFjN2JhYjk1MTVjOTMi.[..]"}'>
+    hx-headers='{"X-CSRFToken": "IjE4ODJhODgxNGYyYTgwY2IwNTM2ZWI1NWM0M2MxMTRlMjhiZjVmMjUi.[..]"}'>
     
     
 <svg xmlns="http://www.w3.org/2000/svg" class="hw-sprite" aria-hidden="true" focusable="false">
@@ -174,7 +174,7 @@
                         <span class="d-lg-none">Notifications</span>
                         <span id="notification-count"
                             class="notification-count badge rounded-pill bg-danger"
-                            aria-live="polite">3</span>
+                            aria-live="polite">1</span>
                     </button>
                     <div class="dropdown-menu dropdown-menu-end notification-menu" aria-labelledby="notificationMenu">
                         <div class="notification-header">
@@ -188,33 +188,13 @@
                         </div>
                         <div class="notification-list">
                             
-                            <a class="dropdown-item notification-item" href="/history?status=failed&amp;search=[..]"
-                                data-notification-id="webhook-failure:[..]:failed">
+                            <a class="dropdown-item notification-item" href="/endpoint/edit/cfg-charlie-000000000000000000000000000000000000000000000000003"
+                                data-notification-id="endpoint-health:cfg-charlie-000000000000000000000000000000000000000000000000003:WARNING:Token expires soon">
                                 <span class="notification-indicator bg-warning"></span>
                                 <span class="notification-copy">
-                                    <span class="notification-title">Failed webhook: Alpha uptime</span>
-                                    <span class="notification-message">Missing Bearer Token</span>
-                                    <span class="notification-time">[..] UTC</span>
-                                </span>
-                            </a>
-                            
-                            <a class="dropdown-item notification-item" href="/history?status=dlq&amp;search=req-0002"
-                                data-notification-id="webhook-failure:[..]:dlq">
-                                <span class="notification-indicator bg-danger"></span>
-                                <span class="notification-copy">
-                                    <span class="notification-title">Dead-lettered webhook: Alpha uptime</span>
-                                    <span class="notification-message">Request req-0002 requires review.</span>
-                                    <span class="notification-time">[..] UTC</span>
-                                </span>
-                            </a>
-                            
-                            <a class="dropdown-item notification-item" href="/history?status=failed&amp;search=req-0001"
-                                data-notification-id="webhook-failure:[..]:failed">
-                                <span class="notification-indicator bg-warning"></span>
-                                <span class="notification-copy">
-                                    <span class="notification-title">Failed webhook: Alpha uptime</span>
-                                    <span class="notification-message">Request req-0001 requires review.</span>
-                                    <span class="notification-time">[..] UTC</span>
+                                    <span class="notification-title">Charlie heartbeat needs attention</span>
+                                    <span class="notification-message">Token expires soon</span>
+                                    <span class="notification-time">Endpoint health</span>
                                 </span>
                             </a>
                             
@@ -303,7 +283,7 @@
                 </a>
                 
                 <form action="/logout" method="POST" hx-boost="false" style="display: contents">
-                    <input type="hidden" name="csrf_token" value="IjhmNDE0ZWFmZjhiNGRmMDVmMjVkOGZiODkyOWFjN2JhYjk1MTVjOTMi.[..]">
+                    <input type="hidden" name="csrf_token" value="IjE4ODJhODgxNGYyYTgwY2IwNTM2ZWI1NWM0M2MxMTRlMjhiZjVmMjUi.[..]">
                     <button type="submit" class="nav-link nav-logout">
                         
 <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
@@ -479,7 +459,7 @@
 <p class="text-secondary">Der Kunde übernimmt die weitere Alarmierung nach Empfang des Webhooks.</p></div>
 <div class="alert alert-danger" role="alert">Bitte einen gültigen Quell-Endpoint auswählen.</div>
 <form method="post" class="glass-card p-4" hx-boost="false">
-  <input type="hidden" name="csrf_token" value="IjhmNDE0ZWFmZjhiNGRmMDVmMjVkOGZiODkyOWFjN2JhYjk1MTVjOTMi.[..]">
+  <input type="hidden" name="csrf_token" value="IjE4ODJhODgxNGYyYTgwY2IwNTM2ZWI1NWM0M2MxMTRlMjhiZjVmMjUi.[..]">
   <input type="hidden" name="severity_filter_present" value="1">
   <input type="hidden" name="status_filter_present" value="1">
   <div class="row g-4">
@@ -488,13 +468,23 @@
     <div class="col-md-6"><label for="company_id" class="form-label">Kunde / CW Company ID</label>
       <input id="company_id" name="company_id" class="form-control" list="companies" maxlength="50" required
          value="ACME" aria-describedby="company-help">
-      <datalist id="companies"></datalist>
+      <datalist id="companies"><option value="ACME">Multi alias</option><option value="CONTOSO2">CONTOSO2</option><option value="NORTHWIND">Restored by undo</option><option value="OP">OP</option><option value="RESTORED">From backup</option><option value="SINGLE">SINGLE</option></datalist>
       <div id="company-help" class="form-text">Muss der Kundenzuordnung des Endpoints bzw. der TenantMap entsprechen.</div></div>
     <div class="col-md-6"><label for="config_id" class="form-label">Quell-Endpoint</label>
       <select id="config_id" name="config_id" class="form-select" required >
         <option value="">Bitte auswählen</option>
+        <option value="[..]" >42</option>
         <option value="cfg-alpha-0000000000000000000000000000000000000000000000000001" >Alpha uptime</option>
         <option value="cfg-bravo-0000000000000000000000000000000000000000000000000002" >Bravo backups</option>
+        <option value="cfg-charlie-000000000000000000000000000000000000000000000000003" >Charlie heartbeat</option>
+        <option value="cfg-hist-charlie-00000000000000000000000000000000000000000000003" >Charlie paused</option>
+        <option value="[..]" >Charlie quick (Copy)</option>
+        <option value="cfg-delta-draft-0000000000000000000000000000000000000000000004" >Delta draft</option>
+        <option value="[..]" >Foxtrot new</option>
+        <option value="[..]" >Golf draft</option>
+        <option value="[..]" >Hotel imported</option>
+        <option value="cfg-legacy-0001" >Legacy endpoint</option>
+        <option value="cfg-restored-0001" >Restored endpoint</option>
       </select>
       <div class="form-text">Wähle z. B. den Endpoint, der Defender-Alerts empfängt.</div></div>
     <div class="col-md-6"><div class="form-label" id="targets-label">Ziel-URLs (HTTPS)</div>

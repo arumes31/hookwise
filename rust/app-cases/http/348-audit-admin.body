@@ -20,7 +20,7 @@
     <link href="/static/css/hookwise-console.css?v=5eb33b94e179" rel="stylesheet">
     <meta name="hookwise-logo-url" content="/static/img/logo.png?v=6bac096cb166">
     <meta name="hookwise-ticket-url-template" content="http://127.0.0.1:[..]/v4_6_release/services/system_io/Service/fv_sr100_request.rails?service_recid={ticket_id}">
-    <meta name="csrf-token" content="IjIxNmQ0N2QxMmIyYTg5ZjFhNmFmZjg2NDdkZjAyMDk3MTcxNjU4ZjIi.[..]">
+    <meta name="csrf-token" content="IjE4ODJhODgxNGYyYTgwY2IwNTM2ZWI1NWM0M2MxMTRlMjhiZjVmMjUi.[..]">
     <meta name="hw-account" content="[..]">
     
     <meta name="hw-perms" content="audit:read dashboard:read endpoint:archive endpoint:read endpoint:test endpoint:write history:delete history:read history:retry secret:reveal secret:rotate settings:read settings:write tenantmap:read tenantmap:write user:manage user:read">
@@ -49,7 +49,7 @@
 </head>
 
 <body class="" hx-boost="true"
-    hx-headers='{"X-CSRFToken": "IjIxNmQ0N2QxMmIyYTg5ZjFhNmFmZjg2NDdkZjAyMDk3MTcxNjU4ZjIi.[..]"}'>
+    hx-headers='{"X-CSRFToken": "IjE4ODJhODgxNGYyYTgwY2IwNTM2ZWI1NWM0M2MxMTRlMjhiZjVmMjUi.[..]"}'>
     
     
 <svg xmlns="http://www.w3.org/2000/svg" class="hw-sprite" aria-hidden="true" focusable="false">
@@ -174,7 +174,7 @@
                         <span class="d-lg-none">Notifications</span>
                         <span id="notification-count"
                             class="notification-count badge rounded-pill bg-danger"
-                            aria-live="polite">5</span>
+                            aria-live="polite">6</span>
                     </button>
                     <div class="dropdown-menu dropdown-menu-end notification-menu" aria-labelledby="notificationMenu">
                         <div class="notification-header">
@@ -187,6 +187,16 @@
                             </button>
                         </div>
                         <div class="notification-list">
+                            
+                            <a class="dropdown-item notification-item" href="/endpoint/edit/cfg-charlie-000000000000000000000000000000000000000000000000003"
+                                data-notification-id="endpoint-health:cfg-charlie-000000000000000000000000000000000000000000000000003:WARNING:Token expires soon">
+                                <span class="notification-indicator bg-warning"></span>
+                                <span class="notification-copy">
+                                    <span class="notification-title">Charlie heartbeat needs attention</span>
+                                    <span class="notification-message">Token expires soon</span>
+                                    <span class="notification-time">Endpoint health</span>
+                                </span>
+                            </a>
                             
                             <a class="dropdown-item notification-item" href="/history?status=failed&amp;search=[..]"
                                 data-notification-id="webhook-failure:[..]:failed">
@@ -323,7 +333,7 @@
                 </a>
                 
                 <form action="/logout" method="POST" hx-boost="false" style="display: contents">
-                    <input type="hidden" name="csrf_token" value="IjIxNmQ0N2QxMmIyYTg5ZjFhNmFmZjg2NDdkZjAyMDk3MTcxNjU4ZjIi.[..]">
+                    <input type="hidden" name="csrf_token" value="IjE4ODJhODgxNGYyYTgwY2IwNTM2ZWI1NWM0M2MxMTRlMjhiZjVmMjUi.[..]">
                     <button type="submit" class="nav-link nav-logout">
                         
 <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
@@ -507,6 +517,708 @@
                     </tr>
                 </thead>
                 <tbody>
+                    
+                    <tr class="border-bottom border-light border-opacity-5">
+                        <td class="ps-4 py-3 text-secondary font-monospace">
+                            <time class="hw-local-datetime" datetime="[..]"
+                                data-utc-label="[..] UTC">
+                                [..] UTC
+                            </time>
+                        </td>
+                        <td class="py-3">
+                            <span
+                                class="badge bg-info bg-opacity-10 text-info border border-opacity-25 uppercase">PERM_DENIED</span>
+                        </td>
+                        <td class="py-3 text-secondary">viewer</td>
+                        <td class="pe-4 py-3">
+                            
+                            viewer lacks endpoint:archive for /endpoint/bulk/archive
+                        </td>
+                    </tr>
+                    
+                    <tr class="border-bottom border-light border-opacity-5">
+                        <td class="ps-4 py-3 text-secondary font-monospace">
+                            <time class="hw-local-datetime" datetime="[..]"
+                                data-utc-label="[..] UTC">
+                                [..] UTC
+                            </time>
+                        </td>
+                        <td class="py-3">
+                            <span
+                                class="badge bg-info bg-opacity-10 text-info border border-opacity-25 uppercase">PERM_DENIED</span>
+                        </td>
+                        <td class="py-3 text-secondary">viewer</td>
+                        <td class="pe-4 py-3">
+                            
+                            viewer lacks endpoint:write for /endpoint/bulk/pause
+                        </td>
+                    </tr>
+                    
+                    <tr class="border-bottom border-light border-opacity-5">
+                        <td class="ps-4 py-3 text-secondary font-monospace">
+                            <time class="hw-local-datetime" datetime="[..]"
+                                data-utc-label="[..] UTC">
+                                [..] UTC
+                            </time>
+                        </td>
+                        <td class="py-3">
+                            <span
+                                class="badge bg-info bg-opacity-10 text-info border border-opacity-25 uppercase">BULK_ARCHIVE</span>
+                        </td>
+                        <td class="py-3 text-secondary">admin</td>
+                        <td class="pe-4 py-3">
+                            
+                            Archived endpoints: cfg-ep-charlie-0000000000000000000000000000000000000000000000003, cfg-ep-delta-000000000000000000000000000000000000000000000000004, cfg-ep-echo-0000000000000000000000000000000000000000000000000005
+                        </td>
+                    </tr>
+                    
+                    <tr class="border-bottom border-light border-opacity-5">
+                        <td class="ps-4 py-3 text-secondary font-monospace">
+                            <time class="hw-local-datetime" datetime="[..]"
+                                data-utc-label="[..] UTC">
+                                [..] UTC
+                            </time>
+                        </td>
+                        <td class="py-3">
+                            <span
+                                class="badge bg-info bg-opacity-10 text-info border border-opacity-25 uppercase">BULK_UPDATE</span>
+                        </td>
+                        <td class="py-3 text-secondary">admin</td>
+                        <td class="pe-4 py-3">
+                            
+                            Set priority=None on 1 endpoints
+                        </td>
+                    </tr>
+                    
+                    <tr class="border-bottom border-light border-opacity-5">
+                        <td class="ps-4 py-3 text-secondary font-monospace">
+                            <time class="hw-local-datetime" datetime="[..]"
+                                data-utc-label="[..] UTC">
+                                [..] UTC
+                            </time>
+                        </td>
+                        <td class="py-3">
+                            <span
+                                class="badge bg-info bg-opacity-10 text-info border border-opacity-25 uppercase">BULK_UPDATE</span>
+                        </td>
+                        <td class="py-3 text-secondary">admin</td>
+                        <td class="pe-4 py-3">
+                            
+                            Set board=&#39;Bulk board&#39; on 3 endpoints
+                        </td>
+                    </tr>
+                    
+                    <tr class="border-bottom border-light border-opacity-5">
+                        <td class="ps-4 py-3 text-secondary font-monospace">
+                            <time class="hw-local-datetime" datetime="[..]"
+                                data-utc-label="[..] UTC">
+                                [..] UTC
+                            </time>
+                        </td>
+                        <td class="py-3">
+                            <span
+                                class="badge bg-info bg-opacity-10 text-info border border-opacity-25 uppercase">BULK_RESUME</span>
+                        </td>
+                        <td class="py-3 text-secondary">operator</td>
+                        <td class="pe-4 py-3">
+                            
+                            Resumed endpoints: cfg-ep-charlie-0000000000000000000000000000000000000000000000003, cfg-ep-echo-0000000000000000000000000000000000000000000000000005
+                        </td>
+                    </tr>
+                    
+                    <tr class="border-bottom border-light border-opacity-5">
+                        <td class="ps-4 py-3 text-secondary font-monospace">
+                            <time class="hw-local-datetime" datetime="[..]"
+                                data-utc-label="[..] UTC">
+                                [..] UTC
+                            </time>
+                        </td>
+                        <td class="py-3">
+                            <span
+                                class="badge bg-info bg-opacity-10 text-info border border-opacity-25 uppercase">BULK_PAUSE</span>
+                        </td>
+                        <td class="py-3 text-secondary">admin</td>
+                        <td class="pe-4 py-3">
+                            
+                            Paused endpoints: cfg-ep-charlie-0000000000000000000000000000000000000000000000003, cfg-ep-delta-000000000000000000000000000000000000000000000000004, cfg-ep-echo-0000000000000000000000000000000000000000000000000005, cfg-missing
+                        </td>
+                    </tr>
+                    
+                    <tr class="border-bottom border-light border-opacity-5">
+                        <td class="ps-4 py-3 text-secondary font-monospace">
+                            <time class="hw-local-datetime" datetime="[..]"
+                                data-utc-label="[..] UTC">
+                                [..] UTC
+                            </time>
+                        </td>
+                        <td class="py-3">
+                            <span
+                                class="badge bg-info bg-opacity-10 text-info border border-opacity-25 uppercase">PERM_DENIED</span>
+                        </td>
+                        <td class="py-3 text-secondary">viewer</td>
+                        <td class="pe-4 py-3">
+                            
+                            viewer lacks endpoint:write for /endpoint/clone/cfg-ep-charlie-0000000000000000000000000000000000000000000000003
+                        </td>
+                    </tr>
+                    
+                    <tr class="border-bottom border-light border-opacity-5">
+                        <td class="ps-4 py-3 text-secondary font-monospace">
+                            <time class="hw-local-datetime" datetime="[..]"
+                                data-utc-label="[..] UTC">
+                                [..] UTC
+                            </time>
+                        </td>
+                        <td class="py-3">
+                            <span
+                                class="badge bg-info bg-opacity-10 text-info border border-opacity-25 uppercase">CLONE</span>
+                        </td>
+                        <td class="py-3 text-secondary">admin</td>
+                        <td class="pe-4 py-3">
+                            
+                            <code class="hw-t-xs me-2">[..]</code>Endpoint Charlie quick (Copy) cloned from cfg-ep-charlie-0000000000000000000000000000000000000000000000003
+                        </td>
+                    </tr>
+                    
+                    <tr class="border-bottom border-light border-opacity-5">
+                        <td class="ps-4 py-3 text-secondary font-monospace">
+                            <time class="hw-local-datetime" datetime="[..]"
+                                data-utc-label="[..] UTC">
+                                [..] UTC
+                            </time>
+                        </td>
+                        <td class="py-3">
+                            <span
+                                class="badge bg-info bg-opacity-10 text-info border border-opacity-25 uppercase">RESTORE</span>
+                        </td>
+                        <td class="py-3 text-secondary">admin</td>
+                        <td class="pe-4 py-3">
+                            
+                            <code class="hw-t-xs me-2">cfg-ep-c</code>Endpoint Charlie quick restored from archive
+                        </td>
+                    </tr>
+                    
+                    <tr class="border-bottom border-light border-opacity-5">
+                        <td class="ps-4 py-3 text-secondary font-monospace">
+                            <time class="hw-local-datetime" datetime="[..]"
+                                data-utc-label="[..] UTC">
+                                [..] UTC
+                            </time>
+                        </td>
+                        <td class="py-3">
+                            <span
+                                class="badge bg-info bg-opacity-10 text-info border border-opacity-25 uppercase">RESTORE</span>
+                        </td>
+                        <td class="py-3 text-secondary">admin</td>
+                        <td class="pe-4 py-3">
+                            
+                            <code class="hw-t-xs me-2">cfg-ep-d</code>Endpoint Delta archived restored from archive
+                        </td>
+                    </tr>
+                    
+                    <tr class="border-bottom border-light border-opacity-5">
+                        <td class="ps-4 py-3 text-secondary font-monospace">
+                            <time class="hw-local-datetime" datetime="[..]"
+                                data-utc-label="[..] UTC">
+                                [..] UTC
+                            </time>
+                        </td>
+                        <td class="py-3">
+                            <span
+                                class="badge bg-info bg-opacity-10 text-info border border-opacity-25 uppercase">PERM_DENIED</span>
+                        </td>
+                        <td class="py-3 text-secondary">viewer</td>
+                        <td class="pe-4 py-3">
+                            
+                            viewer lacks endpoint:archive for /endpoint/archive/cfg-ep-echo-0000000000000000000000000000000000000000000000000005
+                        </td>
+                    </tr>
+                    
+                    <tr class="border-bottom border-light border-opacity-5">
+                        <td class="ps-4 py-3 text-secondary font-monospace">
+                            <time class="hw-local-datetime" datetime="[..]"
+                                data-utc-label="[..] UTC">
+                                [..] UTC
+                            </time>
+                        </td>
+                        <td class="py-3">
+                            <span
+                                class="badge bg-info bg-opacity-10 text-info border border-opacity-25 uppercase">ARCHIVE</span>
+                        </td>
+                        <td class="py-3 text-secondary">operator</td>
+                        <td class="pe-4 py-3">
+                            
+                            <code class="hw-t-xs me-2">cfg-ep-e</code>Endpoint Echo rotate archived
+                        </td>
+                    </tr>
+                    
+                    <tr class="border-bottom border-light border-opacity-5">
+                        <td class="ps-4 py-3 text-secondary font-monospace">
+                            <time class="hw-local-datetime" datetime="[..]"
+                                data-utc-label="[..] UTC">
+                                [..] UTC
+                            </time>
+                        </td>
+                        <td class="py-3">
+                            <span
+                                class="badge bg-info bg-opacity-10 text-info border border-opacity-25 uppercase">PERM_DENIED</span>
+                        </td>
+                        <td class="py-3 text-secondary">viewer</td>
+                        <td class="pe-4 py-3">
+                            
+                            viewer lacks endpoint:write for /endpoint/import
+                        </td>
+                    </tr>
+                    
+                    <tr class="border-bottom border-light border-opacity-5">
+                        <td class="ps-4 py-3 text-secondary font-monospace">
+                            <time class="hw-local-datetime" datetime="[..]"
+                                data-utc-label="[..] UTC">
+                                [..] UTC
+                            </time>
+                        </td>
+                        <td class="py-3">
+                            <span
+                                class="badge bg-info bg-opacity-10 text-info border border-opacity-25 uppercase">IMPORT</span>
+                        </td>
+                        <td class="py-3 text-secondary">admin</td>
+                        <td class="pe-4 py-3">
+                            
+                            <code class="hw-t-xs me-2">[..]</code>Endpoint 42 imported from JSON
+                        </td>
+                    </tr>
+                    
+                    <tr class="border-bottom border-light border-opacity-5">
+                        <td class="ps-4 py-3 text-secondary font-monospace">
+                            <time class="hw-local-datetime" datetime="[..]"
+                                data-utc-label="[..] UTC">
+                                [..] UTC
+                            </time>
+                        </td>
+                        <td class="py-3">
+                            <span
+                                class="badge bg-info bg-opacity-10 text-info border border-opacity-25 uppercase">IMPORT</span>
+                        </td>
+                        <td class="py-3 text-secondary">operator</td>
+                        <td class="pe-4 py-3">
+                            
+                            <code class="hw-t-xs me-2">[..]</code>Endpoint Hotel imported imported from JSON
+                        </td>
+                    </tr>
+                    
+                    <tr class="border-bottom border-light border-opacity-5">
+                        <td class="ps-4 py-3 text-secondary font-monospace">
+                            <time class="hw-local-datetime" datetime="[..]"
+                                data-utc-label="[..] UTC">
+                                [..] UTC
+                            </time>
+                        </td>
+                        <td class="py-3">
+                            <span
+                                class="badge bg-info bg-opacity-10 text-info border border-opacity-25 uppercase">QUICK_UPDATE</span>
+                        </td>
+                        <td class="py-3 text-secondary">admin</td>
+                        <td class="pe-4 py-3">
+                            
+                            <code class="hw-t-xs me-2">cfg-ep-c</code>Endpoint Charlie quick: close_status changed from &#39;Closed&#39; to &#34;Gelöst ✓ &#39;q&#39;&#34;
+                        </td>
+                    </tr>
+                    
+                    <tr class="border-bottom border-light border-opacity-5">
+                        <td class="ps-4 py-3 text-secondary font-monospace">
+                            <time class="hw-local-datetime" datetime="[..]"
+                                data-utc-label="[..] UTC">
+                                [..] UTC
+                            </time>
+                        </td>
+                        <td class="py-3">
+                            <span
+                                class="badge bg-info bg-opacity-10 text-info border border-opacity-25 uppercase">PERM_DENIED</span>
+                        </td>
+                        <td class="py-3 text-secondary">viewer</td>
+                        <td class="pe-4 py-3">
+                            
+                            viewer lacks endpoint:write for /endpoint/quick-update/cfg-ep-charlie-0000000000000000000000000000000000000000000000003
+                        </td>
+                    </tr>
+                    
+                    <tr class="border-bottom border-light border-opacity-5">
+                        <td class="ps-4 py-3 text-secondary font-monospace">
+                            <time class="hw-local-datetime" datetime="[..]"
+                                data-utc-label="[..] UTC">
+                                [..] UTC
+                            </time>
+                        </td>
+                        <td class="py-3">
+                            <span
+                                class="badge bg-info bg-opacity-10 text-info border border-opacity-25 uppercase">QUICK_UPDATE</span>
+                        </td>
+                        <td class="py-3 text-secondary">admin</td>
+                        <td class="pe-4 py-3">
+                            
+                            <code class="hw-t-xs me-2">cfg-ep-c</code>Endpoint Charlie quick: status changed from &#39;New&#39; to 5
+                        </td>
+                    </tr>
+                    
+                    <tr class="border-bottom border-light border-opacity-5">
+                        <td class="ps-4 py-3 text-secondary font-monospace">
+                            <time class="hw-local-datetime" datetime="[..]"
+                                data-utc-label="[..] UTC">
+                                [..] UTC
+                            </time>
+                        </td>
+                        <td class="py-3">
+                            <span
+                                class="badge bg-info bg-opacity-10 text-info border border-opacity-25 uppercase">QUICK_UPDATE</span>
+                        </td>
+                        <td class="py-3 text-secondary">admin</td>
+                        <td class="pe-4 py-3">
+                            
+                            <code class="hw-t-xs me-2">cfg-ep-c</code>Endpoint Charlie quick: priority changed from &#39;Priority 3&#39; to &#39;Priority 3&#39;
+                        </td>
+                    </tr>
+                    
+                    <tr class="border-bottom border-light border-opacity-5">
+                        <td class="ps-4 py-3 text-secondary font-monospace">
+                            <time class="hw-local-datetime" datetime="[..]"
+                                data-utc-label="[..] UTC">
+                                [..] UTC
+                            </time>
+                        </td>
+                        <td class="py-3">
+                            <span
+                                class="badge bg-info bg-opacity-10 text-info border border-opacity-25 uppercase">QUICK_UPDATE</span>
+                        </td>
+                        <td class="py-3 text-secondary">operator</td>
+                        <td class="pe-4 py-3">
+                            
+                            <code class="hw-t-xs me-2">cfg-ep-c</code>Endpoint Charlie quick: board changed from &#39;Service Board&#39; to None
+                        </td>
+                    </tr>
+                    
+                    <tr class="border-bottom border-light border-opacity-5">
+                        <td class="ps-4 py-3 text-secondary font-monospace">
+                            <time class="hw-local-datetime" datetime="[..]"
+                                data-utc-label="[..] UTC">
+                                [..] UTC
+                            </time>
+                        </td>
+                        <td class="py-3">
+                            <span
+                                class="badge bg-info bg-opacity-10 text-info border border-opacity-25 uppercase">QUICK_UPDATE</span>
+                        </td>
+                        <td class="py-3 text-secondary">admin</td>
+                        <td class="pe-4 py-3">
+                            
+                            <code class="hw-t-xs me-2">cfg-ep-c</code>Endpoint Charlie quick: name changed from &#39;Charlie edited&#39; to &#39;Charlie quick&#39;
+                        </td>
+                    </tr>
+                    
+                    <tr class="border-bottom border-light border-opacity-5">
+                        <td class="ps-4 py-3 text-secondary font-monospace">
+                            <time class="hw-local-datetime" datetime="[..]"
+                                data-utc-label="[..] UTC">
+                                [..] UTC
+                            </time>
+                        </td>
+                        <td class="py-3">
+                            <span
+                                class="badge bg-info bg-opacity-10 text-info border border-opacity-25 uppercase">PERM_DENIED</span>
+                        </td>
+                        <td class="py-3 text-secondary">viewer</td>
+                        <td class="pe-4 py-3">
+                            
+                            viewer lacks secret:rotate for /endpoint/rotate-token/cfg-ep-echo-0000000000000000000000000000000000000000000000000005
+                        </td>
+                    </tr>
+                    
+                    <tr class="border-bottom border-light border-opacity-5">
+                        <td class="ps-4 py-3 text-secondary font-monospace">
+                            <time class="hw-local-datetime" datetime="[..]"
+                                data-utc-label="[..] UTC">
+                                [..] UTC
+                            </time>
+                        </td>
+                        <td class="py-3">
+                            <span
+                                class="badge bg-info bg-opacity-10 text-info border border-opacity-25 uppercase">ROTATE_TOKEN</span>
+                        </td>
+                        <td class="py-3 text-secondary">admin</td>
+                        <td class="pe-4 py-3">
+                            
+                            <code class="hw-t-xs me-2">cfg-ep-e</code>Token for Echo rotate rotated
+                        </td>
+                    </tr>
+                    
+                    <tr class="border-bottom border-light border-opacity-5">
+                        <td class="ps-4 py-3 text-secondary font-monospace">
+                            <time class="hw-local-datetime" datetime="[..]"
+                                data-utc-label="[..] UTC">
+                                [..] UTC
+                            </time>
+                        </td>
+                        <td class="py-3">
+                            <span
+                                class="badge bg-info bg-opacity-10 text-info border border-opacity-25 uppercase">ROTATE_TOKEN</span>
+                        </td>
+                        <td class="py-3 text-secondary">operator</td>
+                        <td class="pe-4 py-3">
+                            
+                            <code class="hw-t-xs me-2">cfg-ep-e</code>Token for Echo rotate rotated
+                        </td>
+                    </tr>
+                    
+                    <tr class="border-bottom border-light border-opacity-5">
+                        <td class="ps-4 py-3 text-secondary font-monospace">
+                            <time class="hw-local-datetime" datetime="[..]"
+                                data-utc-label="[..] UTC">
+                                [..] UTC
+                            </time>
+                        </td>
+                        <td class="py-3">
+                            <span
+                                class="badge bg-info bg-opacity-10 text-info border border-opacity-25 uppercase">ROTATE_TOKEN</span>
+                        </td>
+                        <td class="py-3 text-secondary">admin</td>
+                        <td class="pe-4 py-3">
+                            
+                            <code class="hw-t-xs me-2">cfg-ep-e</code>Token for Echo rotate rotated
+                        </td>
+                    </tr>
+                    
+                    <tr class="border-bottom border-light border-opacity-5">
+                        <td class="ps-4 py-3 text-secondary font-monospace">
+                            <time class="hw-local-datetime" datetime="[..]"
+                                data-utc-label="[..] UTC">
+                                [..] UTC
+                            </time>
+                        </td>
+                        <td class="py-3">
+                            <span
+                                class="badge bg-info bg-opacity-10 text-info border border-opacity-25 uppercase">PERM_DENIED</span>
+                        </td>
+                        <td class="py-3 text-secondary">viewer</td>
+                        <td class="pe-4 py-3">
+                            
+                            viewer lacks secret:reveal for /endpoint/token/cfg-ep-echo-0000000000000000000000000000000000000000000000000005
+                        </td>
+                    </tr>
+                    
+                    <tr class="border-bottom border-light border-opacity-5">
+                        <td class="ps-4 py-3 text-secondary font-monospace">
+                            <time class="hw-local-datetime" datetime="[..]"
+                                data-utc-label="[..] UTC">
+                                [..] UTC
+                            </time>
+                        </td>
+                        <td class="py-3">
+                            <span
+                                class="badge bg-info bg-opacity-10 text-info border border-opacity-25 uppercase">PERM_DENIED</span>
+                        </td>
+                        <td class="py-3 text-secondary">viewer</td>
+                        <td class="pe-4 py-3">
+                            
+                            viewer lacks secret:reveal for /endpoint/token/cfg-ep-echo-0000000000000000000000000000000000000000000000000005
+                        </td>
+                    </tr>
+                    
+                    <tr class="border-bottom border-light border-opacity-5">
+                        <td class="ps-4 py-3 text-secondary font-monospace">
+                            <time class="hw-local-datetime" datetime="[..]"
+                                data-utc-label="[..] UTC">
+                                [..] UTC
+                            </time>
+                        </td>
+                        <td class="py-3">
+                            <span
+                                class="badge bg-info bg-opacity-10 text-info border border-opacity-25 uppercase">PERM_DENIED</span>
+                        </td>
+                        <td class="py-3 text-secondary">viewer</td>
+                        <td class="pe-4 py-3">
+                            
+                            viewer lacks endpoint:write for /endpoint/reorder
+                        </td>
+                    </tr>
+                    
+                    <tr class="border-bottom border-light border-opacity-5">
+                        <td class="ps-4 py-3 text-secondary font-monospace">
+                            <time class="hw-local-datetime" datetime="[..]"
+                                data-utc-label="[..] UTC">
+                                [..] UTC
+                            </time>
+                        </td>
+                        <td class="py-3">
+                            <span
+                                class="badge bg-info bg-opacity-10 text-info border border-opacity-25 uppercase">PERM_DENIED</span>
+                        </td>
+                        <td class="py-3 text-secondary">viewer</td>
+                        <td class="pe-4 py-3">
+                            
+                            viewer lacks endpoint:write for /endpoint/toggle-pin/cfg-ep-echo-0000000000000000000000000000000000000000000000000005
+                        </td>
+                    </tr>
+                    
+                    <tr class="border-bottom border-light border-opacity-5">
+                        <td class="ps-4 py-3 text-secondary font-monospace">
+                            <time class="hw-local-datetime" datetime="[..]"
+                                data-utc-label="[..] UTC">
+                                [..] UTC
+                            </time>
+                        </td>
+                        <td class="py-3">
+                            <span
+                                class="badge bg-info bg-opacity-10 text-info border border-opacity-25 uppercase">UNPIN</span>
+                        </td>
+                        <td class="py-3 text-secondary">admin</td>
+                        <td class="pe-4 py-3">
+                            
+                            <code class="hw-t-xs me-2">cfg-ep-e</code>Endpoint Echo rotate unpinned
+                        </td>
+                    </tr>
+                    
+                    <tr class="border-bottom border-light border-opacity-5">
+                        <td class="ps-4 py-3 text-secondary font-monospace">
+                            <time class="hw-local-datetime" datetime="[..]"
+                                data-utc-label="[..] UTC">
+                                [..] UTC
+                            </time>
+                        </td>
+                        <td class="py-3">
+                            <span
+                                class="badge bg-info bg-opacity-10 text-info border border-opacity-25 uppercase">PIN</span>
+                        </td>
+                        <td class="py-3 text-secondary">operator</td>
+                        <td class="pe-4 py-3">
+                            
+                            <code class="hw-t-xs me-2">cfg-ep-e</code>Endpoint Echo rotate pinned
+                        </td>
+                    </tr>
+                    
+                    <tr class="border-bottom border-light border-opacity-5">
+                        <td class="ps-4 py-3 text-secondary font-monospace">
+                            <time class="hw-local-datetime" datetime="[..]"
+                                data-utc-label="[..] UTC">
+                                [..] UTC
+                            </time>
+                        </td>
+                        <td class="py-3">
+                            <span
+                                class="badge bg-info bg-opacity-10 text-info border border-opacity-25 uppercase">PERM_DENIED</span>
+                        </td>
+                        <td class="py-3 text-secondary">viewer</td>
+                        <td class="pe-4 py-3">
+                            
+                            viewer lacks endpoint:write for /endpoint/toggle/cfg-ep-echo-0000000000000000000000000000000000000000000000000005
+                        </td>
+                    </tr>
+                    
+                    <tr class="border-bottom border-light border-opacity-5">
+                        <td class="ps-4 py-3 text-secondary font-monospace">
+                            <time class="hw-local-datetime" datetime="[..]"
+                                data-utc-label="[..] UTC">
+                                [..] UTC
+                            </time>
+                        </td>
+                        <td class="py-3">
+                            <span
+                                class="badge bg-info bg-opacity-10 text-info border border-opacity-25 uppercase">PERM_DENIED</span>
+                        </td>
+                        <td class="py-3 text-secondary">viewer</td>
+                        <td class="pe-4 py-3">
+                            
+                            viewer lacks endpoint:write for /endpoint/edit/cfg-ep-charlie-0000000000000000000000000000000000000000000000003
+                        </td>
+                    </tr>
+                    
+                    <tr class="border-bottom border-light border-opacity-5">
+                        <td class="ps-4 py-3 text-secondary font-monospace">
+                            <time class="hw-local-datetime" datetime="[..]"
+                                data-utc-label="[..] UTC">
+                                [..] UTC
+                            </time>
+                        </td>
+                        <td class="py-3">
+                            <span
+                                class="badge bg-warning bg-opacity-10 text-warning border border-opacity-25 uppercase">UPDATE</span>
+                        </td>
+                        <td class="py-3 text-secondary">admin</td>
+                        <td class="pe-4 py-3">
+                            
+                            <code class="hw-t-xs me-2">cfg-ep-c</code>Endpoint Charlie edited updated
+                        </td>
+                    </tr>
+                    
+                    <tr class="border-bottom border-light border-opacity-5">
+                        <td class="ps-4 py-3 text-secondary font-monospace">
+                            <time class="hw-local-datetime" datetime="[..]"
+                                data-utc-label="[..] UTC">
+                                [..] UTC
+                            </time>
+                        </td>
+                        <td class="py-3">
+                            <span
+                                class="badge bg-info bg-opacity-10 text-info border border-opacity-25 uppercase">PERM_DENIED</span>
+                        </td>
+                        <td class="py-3 text-secondary">viewer</td>
+                        <td class="pe-4 py-3">
+                            
+                            viewer lacks endpoint:write for /endpoint/new
+                        </td>
+                    </tr>
+                    
+                    <tr class="border-bottom border-light border-opacity-5">
+                        <td class="ps-4 py-3 text-secondary font-monospace">
+                            <time class="hw-local-datetime" datetime="[..]"
+                                data-utc-label="[..] UTC">
+                                [..] UTC
+                            </time>
+                        </td>
+                        <td class="py-3">
+                            <span
+                                class="badge bg-primary bg-opacity-10 text-primary border border-opacity-25 uppercase">CREATE</span>
+                        </td>
+                        <td class="py-3 text-secondary">operator</td>
+                        <td class="pe-4 py-3">
+                            
+                            <code class="hw-t-xs me-2">[..]</code>Endpoint Golf draft created
+                        </td>
+                    </tr>
+                    
+                    <tr class="border-bottom border-light border-opacity-5">
+                        <td class="ps-4 py-3 text-secondary font-monospace">
+                            <time class="hw-local-datetime" datetime="[..]"
+                                data-utc-label="[..] UTC">
+                                [..] UTC
+                            </time>
+                        </td>
+                        <td class="py-3">
+                            <span
+                                class="badge bg-primary bg-opacity-10 text-primary border border-opacity-25 uppercase">CREATE</span>
+                        </td>
+                        <td class="py-3 text-secondary">admin</td>
+                        <td class="pe-4 py-3">
+                            
+                            <code class="hw-t-xs me-2">[..]</code>Endpoint Foxtrot new created
+                        </td>
+                    </tr>
+                    
+                    <tr class="border-bottom border-light border-opacity-5">
+                        <td class="ps-4 py-3 text-secondary font-monospace">
+                            <time class="hw-local-datetime" datetime="[..]"
+                                data-utc-label="[..] UTC">
+                                [..] UTC
+                            </time>
+                        </td>
+                        <td class="py-3">
+                            <span
+                                class="badge bg-info bg-opacity-10 text-info border border-opacity-25 uppercase">PERM_DENIED</span>
+                        </td>
+                        <td class="py-3 text-secondary">viewer</td>
+                        <td class="pe-4 py-3">
+                            
+                            viewer lacks endpoint:write for /endpoint/new
+                        </td>
+                    </tr>
                     
                     <tr class="border-bottom border-light border-opacity-5">
                         <td class="ps-4 py-3 text-secondary font-monospace">
@@ -706,42 +1418,6 @@
                         </td>
                     </tr>
                     
-                    <tr class="border-bottom border-light border-opacity-5">
-                        <td class="ps-4 py-3 text-secondary font-monospace">
-                            <time class="hw-local-datetime" datetime="[..]"
-                                data-utc-label="[..] UTC">
-                                [..] UTC
-                            </time>
-                        </td>
-                        <td class="py-3">
-                            <span
-                                class="badge bg-danger bg-opacity-10 text-danger border border-opacity-25 uppercase">DELETE</span>
-                        </td>
-                        <td class="py-3 text-secondary">admin</td>
-                        <td class="pe-4 py-3">
-                            
-                            <code class="hw-t-xs me-2">cfg-alph</code>fixture audit 2 &lt;b&gt;
-                        </td>
-                    </tr>
-                    
-                    <tr class="border-bottom border-light border-opacity-5">
-                        <td class="ps-4 py-3 text-secondary font-monospace">
-                            <time class="hw-local-datetime" datetime="[..]"
-                                data-utc-label="[..] UTC">
-                                [..] UTC
-                            </time>
-                        </td>
-                        <td class="py-3">
-                            <span
-                                class="badge bg-info bg-opacity-10 text-info border border-opacity-25 uppercase">ROTATE_TOKEN</span>
-                        </td>
-                        <td class="py-3 text-secondary">admin</td>
-                        <td class="pe-4 py-3">
-                            
-                            fixture audit 3 &lt;b&gt;
-                        </td>
-                    </tr>
-                    
                 </tbody>
             </table>
         </div>
@@ -750,11 +1426,16 @@
 
 <nav class="mt-4">
     <p class="small text-secondary text-center" aria-live="polite">
-        Showing 13 of 13 audit entries · page 1 of 1
+        Showing 50 of 52 audit entries · page 1 of 2
     </p>
     <ul class="pagination justify-content-center" aria-label="Audit log pages">
         
-        <li class="page-item active"><span class="page-link bg-primary border-primary">1 of 1</span></li>
+        <li class="page-item active"><span class="page-link bg-primary border-primary">1 of 2</span></li>
+        
+        <li class="page-item">
+            <a class="page-link bg-dark border-secondary text-white"
+                href="/audit?page=2">Next</a>
+        </li>
         
     </ul>
 </nav>

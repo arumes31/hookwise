@@ -1,0 +1,1 @@
+{"events":[{"action":"none","annotation":null,"board":"Service Board","config_id":"cfg-alpha-0000000000000000000000000000000000000000000000000001","config_name":"Alpha uptime","id":"[..]","level":"danger","message":"Missing Bearer Token","request_id":"[..]","status":"failed","ticket_id":null,"timestamp":"[..]"}],"generated_at":"[..]","limit":1}

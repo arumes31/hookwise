@@ -1,0 +1,1 @@
+{"celery":"warning","celery_active":0,"database":"up","redis":"up","stale_monitor":"warning","stale_monitor_detail":{"message":"No timeout check has finished yet.","state":"unknown"},"timestamp":[..]

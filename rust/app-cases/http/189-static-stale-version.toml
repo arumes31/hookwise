@@ -1,0 +1,24 @@
+[request]
+method = "GET"
+path = "/static/js/dashboard.js?v=000000000000"
+
+[request.headers]
+Cookie = "session=.eJyVj8tOwzAQRf_F6wY5wYnd7KASm4pFQZQKhKKxPW7chx3ZDlVB_DtpSyQkVizPse71nU8CfWqb6PugkNRk5xXsyORsP_5qFYNpkt-iG6S4pkpUQoHRaEqZU6zQCKoZ5yCEpDmTVBoBQ67DsI-kfiUaYis9BF0HBD28oNOdty6N3NqYfDiOGDEl69Zx5IQOXNpDdxFvP9UNdl61pC5G7q0eFhY5nRalYRkruclYwWgmhVAZFUAlK6XUzAylwe9OR75bPGA4fxqj9a65dNwbXrlHaZfzuZ0dbooZ5KuHtd_k29vVs-82ahGWd08v_rj4FY0JQkLdQCJ1zqcV5WXJ8ytGCzGlfEL6iKH5z8ZTwMH-186vb8vajPc.aw3wMw.Fei02sS9Sve-QjWN7kWNUjCQYWA"
+User-Agent = "hookwise-harness/1"
+
+[response]
+status = 200
+optional_headers = []
+
+[response.headers]
+accept-ranges = "bytes"
+cache-control = "no-cache"
+content-disposition = "inline; filename=dashboard.js"
+content-security-policy = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws: wss:;"
+content-type = "text/javascript; charset=utf-8"
+etag = "[..]"
+last-modified = "[..]"
+strict-transport-security = "max-age=31536000; includeSubDomains"
+x-content-type-options = "nosniff"
+x-frame-options = "SAMEORIGIN"
+x-xss-protection = "1; mode=block"
