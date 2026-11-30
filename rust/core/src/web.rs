@@ -103,6 +103,40 @@ pub struct Ctx {
 }
 
 impl Ctx {
+    /// A request context for a Socket.IO handshake (engine.io answers before Flask routing).
+    pub fn for_socket(app: Arc<App>, parts: &axum::http::request::Parts) -> Ctx {
+        let cookie = cookie_value(&parts.headers, COOKIE_NAME);
+        let session = app.codec.open(cookie.as_deref());
+        let remote_addr = parts
+            .extensions
+            .get::<axum::extract::ConnectInfo<std::net::SocketAddr>>()
+            .map(|c| c.0.ip().to_string())
+            .unwrap_or_else(|| "127.0.0.1".into());
+        let mut cx = Ctx {
+            app,
+            method: parts.method.clone(),
+            path: parts.uri.path().to_string(),
+            raw_query: parts.uri.query().unwrap_or("").to_string(),
+            query: parse_qs(parts.uri.query().unwrap_or("")),
+            headers: parts.headers.clone(),
+            body: bytes::Bytes::new(),
+            remote_addr,
+            host: parts.headers.get("host").and_then(|v| v.to_str().ok()).unwrap_or("localhost").to_string(),
+            scheme: "http".into(),
+            session,
+            endpoint: None,
+            view_args: Vec::new(),
+            request_id: None,
+            csrf_token: None,
+            request_scoped_auth: false,
+            permissions_epoch: None,
+            form_cache: Some(Vec::new()),
+            deductions: Vec::new(),
+        };
+        crate::proxyfix::apply(&mut cx);
+        cx
+    }
+
     pub fn header(&self, name: &str) -> Option<&str> {
         self.headers.get(name).and_then(|v| v.to_str().ok())
     }

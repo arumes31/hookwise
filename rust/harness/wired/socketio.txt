@@ -1,0 +1,3 @@
+# Live feed (Flask-SocketIO middleware, not in url_map).
+/socket.io/
+/socket.io/{*rest}

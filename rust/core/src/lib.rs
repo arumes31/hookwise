@@ -2,6 +2,7 @@
 
 pub mod app;
 pub mod auth;
+pub mod cli;
 pub mod connectwise_urls;
 pub mod context;
 pub mod crypto;
@@ -29,6 +30,9 @@ pub mod qr;
 pub mod rbac;
 pub mod route_table;
 pub mod routes;
+pub mod server;
+pub mod socketio;
+pub mod startup;
 pub mod templates;
 pub mod user_sessions;
 pub mod views;
