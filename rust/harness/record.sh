@@ -27,6 +27,7 @@ rust-anything app record . --http --no-traps \
   --normalize 'python-runtime-metrics=(?s)\A(# HELP python_gc_objects_collected_total .*?\n)?# HELP process_virtual_memory_bytes' \
   --normalize 'process-metric-value=(?m)^process_(virtual_memory_bytes|resident_memory_bytes|start_time_seconds|cpu_seconds_total|open_fds|max_fds) .*$' \
   -- sh rust/harness/run-original.sh "$@"
-# Forwarding test pages put a fresh random token into the (zlib-compressed) session cookie, so how
-# much of the cookie two recordings share is chance: compare only that a session cookie is set.
-sed -i -E 's/^(set-cookie = "session=\.)[^"]*\[\.\.\];/\1[..];/' rust/app-cases/http/62[0-7]-fwd-test-*.toml
+# Some flows put random values (session ids, test tokens, timestamps) into the zlib-compressed
+# session cookie, so how much of it two recordings share is chance. Where the recorder had to
+# wildcard part of a compressed payload, compare only that a session cookie is set.
+sed -i -E 's/^(set-cookie = "session=\.)[^";]*\[\.\.\][^";]*;/\1[..];/' rust/app-cases/http/*.toml

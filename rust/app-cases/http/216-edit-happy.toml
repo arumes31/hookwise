@@ -5,9 +5,9 @@ body = "name=Charlie+edited&customer_id_default=ACME&board=Service+Board&status=
 
 [request.headers]
 Content-Type = "application/x-www-form-urlencoded"
-Cookie = "session=.eJyVkUFOwzAQRe-SNUGxm8RJDoBEEaxAlCJkTeNJY5HYkT1tVRB3xw0NLbBiY_l9_T-eGb9HsKFWertxNUZV1NkauuhiVN_-yrV3jST7iiaILOENAwYrzosEWJ4WTCnBsoyJcCY1Z6JJipyH3ICu91H1HOoqTZVDUEFV4NuVBacmAY0arDZUgatbvcVz6beF0NM575ymQ6DVnqzbVwo7_CEcC5yQ3D6wxzpcA25xHHFiSzDGPRJps_ZT_punBwkNGOphmBwnYbJsPLqqBwPrbxq9L8fNSBxs3UYVn3ijVVgwqrrMACBWLIU4FU0er5IZxDxr0lnaCJGWSajnbHf4I1C9NmOD3mtr5FhieTW_WwKPh1LeeElPXcZzMCxbrGfxIr8vDD6wx-t5Md_dnkU9gSNUEiiqmCjzRBRlWV5mXKRJ8TWA_E-Hh4CB_tTlxycJO85T.aw39lw.-huj83FKVK6gC5lBZ7JfYXtxOg4"
+Cookie = "session=.eJyVkcFOwzAQRP8lZ4JqJ03qXEEKUtUbpyIUbextYzWxI3vT0iL-HTc0tMCJm99oZrxrv0cwUFN5OziJURG1VkIb3Y3q6a8svdtUZHdogshEPuMKE8HyWqZcMbYQ9YIpyGuxqNMkyRkPpEKuR9f5qHgJvUpT4XBUFfimtuDUJKBRvdWGCnCy0Xu8lX5bCD3d8sFpOgca7cm6Y6GwxR_CpeCK5I6BPcpwDLjHccWJLcEY90ikzdZP-W-eLiQ0YKiDfnJchckyeHRFBwa23zR6Xy8vU2FvZRMVfOJBq_DAKCVDTFWsEuBxmqYQCwQRc-RSwmImNnMe-pxtz38EqtNmHNB7bU01VpTl0yNbL_fPmPU6Xh2qfl0KJWp-iN-qplktYY4lnB4yu7uJegJHqCqgqGC5yGa5EILf8zlnaZp9bVD9Z8RzwEB3HfPjE5Nf0Xk.aw4BeA.yZQd3EfP0WmQj7XO_oObg2H-9q8"
 User-Agent = "hookwise-harness/1"
-X-CSRFToken = "IjEwMmYxYTFhYjIyODBhMTY0ODFkZDcxNTUxNzcxNTBjMjE3ZjA4NjIi.aw39lw.Ovs5wxm7CMblFHbPf2uYOasUeIU"
+X-CSRFToken = "IjE5NzAyZGUzOTE3YmM0MmQxMTg5YjgxZGE3Yjk4YjQzMzcxMjFkYWQi.aw4BeA.eHjCd6HYxjDYtFMmGkfGYCEguZE"
 
 [response]
 status = 302
@@ -20,7 +20,7 @@ content-type = "text/html; charset=utf-8"
 expires = "0"
 location = "/webhooks"
 pragma = "no-cache"
-set-cookie = "session=.eJyVUsFunDAQ_RXic6iwFzBwjVqpG7WnVk3TrNCsPSyoYCPbJNpG-ffOskt305xysf2e5o3fG_uZ1U0PvkXPql_PLAq0sQG9hx2ya_bR6NF2JkQP7KYF13cYoe4C6gcWTaMGOkV-UooEzdT3-yu2edlcM5hCW3s7OYWsYr1V0LMj--ctrbxr6mB_oyGSJ6LhwGErRJEAz9OCay15lnFJa6IEl01S5IJ0I7rh4Jr6kqXKIWhiNYXZWnB6IfAUoQKn2u4RL6n_SwL6cImfHGUlou18sG5faezxFXFqcIbB7Ql7VHQk-IhzxAXbALPcYwid2flF_w8vFwY0YMIA41JxJpaSyaOrBjDHh5rRXLs5TabG0aqWVWLBU6dpwKhVmQFArHkKcSqbPN4mK4hF1qSrtJEyLRPq52x_eCPQQ2dmg9531tRzi_tP66_3IOKxrG99HX72mcjB8Oxut4rv8m-Fwe_8x-d1sX76ciH1ARx9lxroi3FZ5oksyrL8kAmZJsUxQP0ehweBgeHs8uUvlLHrZg.[..]; HttpOnly; Path=/; SameSite=Lax"
+set-cookie = "session=.[..]; HttpOnly; Path=/; SameSite=Lax"
 strict-transport-security = "max-age=31536000; includeSubDomains"
 vary = "Cookie"
 x-content-type-options = "nosniff"

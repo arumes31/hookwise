@@ -10,6 +10,8 @@
     "uuids"
   ],
   "normalizers": {
+    "itsdangerous-ts-sig": "\\.[A-Za-z0-9_-]{6}\\.[A-Za-z0-9_-]{27}\\b",
+    "llm-response-ms": "\"response_ms\": ?[0-9]+",
     "method-list": "\\b(?:GET|HEAD|OPTIONS|POST|PUT|PATCH|DELETE)(?:, (?:GET|HEAD|OPTIONS|POST|PUT|PATCH|DELETE))+\\b",
     "minute-key": "\\b20[0-9]{10}\\b",
     "process-metric-value": "(?m)^process_(virtual_memory_bytes|resident_memory_bytes|start_time_seconds|cpu_seconds_total|open_fds|max_fds) .*$",

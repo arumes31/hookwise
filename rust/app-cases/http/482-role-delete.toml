@@ -3,9 +3,9 @@ method = "DELETE"
 path = "/api/roles/40000000-0000-4000-8000-000000000101"
 
 [request.headers]
-Cookie = "session=.eJyVkUFOwzAQRe-SNUGxm8RJDoBEEaxAlCJkTeNJY5HYkT1tVRB3xw0NLbBiY_l9_T-eGb9HsKFWertxNUZV1NkauuhiVN_-yrV3jST7iiaILOENAwYrzosEWJ4WTCnBsoyJcCY1Z6JJipyH3ICu91H1HOoqTZVDUEFV4NuVBacmAY0arDZUgatbvcVz6beF0NM575ymQ6DVnqzbVwo7_CEcC5yQ3D6wxzpcA25xHHFiSzDGPRJps_ZT_punBwkNGOphmBwnYbJsPLqqBwPrbxq9L8fNSBxs3UYVn3ijVVgwqrrMACBWLIU4FU0er5IZxDxr0lnaCJGWSajnbHf4I1C9NmOD3mtr5FhieTW_WwKPh1LeeElPXcZzMCxbrGfxIr8vDD6wx-t5Md_dnkU9gSNUEiiqmCjzRBRlWV5mXKRJ8TWA_E-Hh4CB_tTlxycJO85T.aw39lw.-huj83FKVK6gC5lBZ7JfYXtxOg4"
+Cookie = "session=.eJyVkcFOwzAQRP8lZ4JqJ03qXEEKUtUbpyIUbextYzWxI3vT0iL-HTc0tMCJm99oZrxrv0cwUFN5OziJURG1VkIb3Y3q6a8svdtUZHdogshEPuMKE8HyWqZcMbYQ9YIpyGuxqNMkyRkPpEKuR9f5qHgJvUpT4XBUFfimtuDUJKBRvdWGCnCy0Xu8lX5bCD3d8sFpOgca7cm6Y6GwxR_CpeCK5I6BPcpwDLjHccWJLcEY90ikzdZP-W-eLiQ0YKiDfnJchckyeHRFBwa23zR6Xy8vU2FvZRMVfOJBq_DAKCVDTFWsEuBxmqYQCwQRc-RSwmImNnMe-pxtz38EqtNmHNB7bU01VpTl0yNbL_fPmPU6Xh2qfl0KJWp-iN-qplktYY4lnB4yu7uJegJHqCqgqGC5yGa5EILf8zlnaZp9bVD9Z8RzwEB3HfPjE5Nf0Xk.aw4BeA.yZQd3EfP0WmQj7XO_oObg2H-9q8"
 User-Agent = "hookwise-harness/1"
-X-CSRFToken = "IjEwMmYxYTFhYjIyODBhMTY0ODFkZDcxNTUxNzcxNTBjMjE3ZjA4NjIi.aw39lw.Ovs5wxm7CMblFHbPf2uYOasUeIU"
+X-CSRFToken = "IjE5NzAyZGUzOTE3YmM0MmQxMTg5YjgxZGE3Yjk4YjQzMzcxMjFkYWQi.aw4BeA.eHjCd6HYxjDYtFMmGkfGYCEguZE"
 
 [response]
 status = 200
@@ -17,7 +17,7 @@ content-security-policy = "default-src 'self'; script-src 'self' 'unsafe-inline'
 content-type = "application/json"
 expires = "0"
 pragma = "no-cache"
-set-cookie = "session=.eJyVkdFOgzAUht-FazG0Awo8gIkzeqVxzhhyRg-jEVrSHrZM47tbcLipV940_b-c__Q_p-8BDNSUzgy2wqAIWlNBG1xM9O0vrpytSzKvqD1kEa8ZMNhwnkXA0jhjUgqWJEz4M6o4E3WUpdz7erSdC4pn31cqKiyC9FSCazYGrJwBatkbpakAWzVqh-fodwmho3O9t4pGQ6McGXsoJLb4AxwbnCTZg9cOK3_1cofTiLM2BJPdIZHSWzf7v_X8IKEGTR30c8UJzCWDQ1t0oGH7rabal-NmSuxN1QQFEzMYlPQbRlnlCQCEksUQxqJOw020gJAndbyIayHiPPINrWnHTwLZKT0ldE4ZXU4t1lfLuzXwsM_LG1fSU5vwFDRLVttFuErvM40P7PF6mS33t2dWR2AJZQk0hsrTSGR5nl8mXMRR9jVB-Z-Eo0FDd0r58QnDeM6J.aw3[..]; HttpOnly; Path=/; SameSite=Lax"
+set-cookie = "session=.[..]; HttpOnly; Path=/; SameSite=Lax"
 strict-transport-security = "max-age=31536000; includeSubDomains"
 vary = "Cookie"
 x-content-type-options = "nosniff"

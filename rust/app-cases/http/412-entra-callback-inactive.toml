@@ -3,7 +3,7 @@ method = "GET"
 path = "/auth/entra/callback?code=x&state=y"
 
 [request.headers]
-Cookie = "session=eyJjc3JmX3Rva2VuIjoiNmM5Njk2Y2ExYjQ5NGI2MGJjMzg3Y2Y5YmZiMGEyYTJjYmIwZmIzYiJ9.aw39lw.klsiBUJAJ08ZxWD6ACw-v0uW3F0"
+Cookie = "session=eyJjc3JmX3Rva2VuIjoiODc0Yzg3ZWQ4YjkzOGY2MWU3YmNmMGQzMjU1YTQ2MDIwOTJkNDFkOSJ9.aw4BeA.XPrR2sxIvGVgFNoRJ--yVo7Lo30"
 User-Agent = "hookwise-harness/1"
 
 [response]

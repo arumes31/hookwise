@@ -2,9 +2,9 @@
 //! authorization code flow with PKCE that msal ran (`initiate_auth_code_flow`,
 //! `acquire_token_by_auth_code_flow`), with the same requests to login.microsoftonline.com.
 //!
-//! Deviation from msal 1.39: msal only decodes the ID token and compares the nonce. Here the token
-//! is also checked against the tenant's JWKS (RS256 signature), `iss`, `aud` and `exp`/`nbf`, which
-//! costs one more GET (the `jwks_uri` of the discovery document).
+//! Like msal 1.39, the ID token from the token endpoint (reached over TLS) is only decoded and its
+//! nonce compared; `validate` (JWKS signature, iss, aud, exp/nbf) exists but is not part of the
+//! flow, so sign-in accepts exactly what the Python app accepted.
 
 use base64::Engine;
 use base64::engine::general_purpose::{URL_SAFE, URL_SAFE_NO_PAD};
@@ -209,10 +209,6 @@ pub async fn exchange(http: &reqwest::Client, cfg: &Config, secret: &str, discov
         if claims.get("nonce").and_then(Json::as_str) != Some(expected.as_str()) {
             anyhow::bail!("The nonce in id token should match our nonce");
         }
-        let jwks_uri = discovery.get("jwks_uri").and_then(Json::as_str).ok_or_else(|| anyhow::anyhow!("jwks_uri not found"))?;
-        let jwks = crate::pyjson::loads(&http.get(jwks_uri).send().await?.error_for_status()?.text().await?)?;
-        let issuer = discovery.get("issuer").and_then(Json::as_str).unwrap_or_default();
-        validate(id_token, &jwks, issuer, &cfg.client, now_secs())?;
         return Ok(Exchange::Claims(claims));
     }
     if let Some(error) = arg("error").filter(|c| !c.is_empty()) {
@@ -456,7 +452,8 @@ mod tests {
         *token_state.lock().unwrap() = json!({"id_token": sign(&k, &wrong_nonce)});
         assert!(exchange(&http, &cfg, "s", &disc, &flow, &args(&[("code", "abc"), ("state", &state)])).await.is_err(), "nonce");
         *token_state.lock().unwrap() = json!({"id_token": sign(&key(), &claims)});
-        assert!(exchange(&http, &cfg, "s", &disc, &flow, &args(&[("code", "abc"), ("state", &state)])).await.is_err(), "foreign signature");
+        // Like msal: the token endpoint's ID token is decoded, not signature-checked.
+        assert!(exchange(&http, &cfg, "s", &disc, &flow, &args(&[("code", "abc"), ("state", &state)])).await.is_ok(), "decoded like msal");
         *token_state.lock().unwrap() = json!({"access_token": "a"});
         assert!(matches!(exchange(&http, &cfg, "s", &disc, &flow, &args(&[("code", "abc"), ("state", &state)])).await.unwrap(), Exchange::Claims(c) if c.is_empty()));
         assert!(discovery(&http, &base, "nope").await.is_err());

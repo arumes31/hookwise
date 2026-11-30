@@ -5,9 +5,9 @@ body = "name=Minimal&company_id=ACME&config_id=cfg-alpha-00000000000000000000000
 
 [request.headers]
 Content-Type = "application/x-www-form-urlencoded"
-Cookie = "session=.eJyVkU9PwzAMxb9LzytKaZv-uXGAgrggDTZNCFVu4tBqXVMSt9NAfHeyQsXETtzyfvKzn50PDwaqS6sHI9DLvVYLaL3FRN_PsbBGlaS32DmYZplkIgMRCs5QVVGYhVIlikPEKwVchUJmgeTO16PZWS9_dn1lQ7lBkI5KsHWlwcgZYCd73XSUgxF1M-Ip-ltCaOlU701DR0PdWNLmMNf_SjIHpy0K93RyxGmjWWuCyW6RqOle7ewn7KCjHfTn4Hviy892JfZa1F5-Oeuhke5IjMcQqFj6PA1jP2IM_YxJ5VcqrsKoUoGMYtfV6PZ458GimUJY2-iunDoUd0W7364fMS34La5Gc7VZFhu4X1ar5OnhjY03dO3zdRwn9sRqCQyhLIG8PEgyzhL3XdlFErA05slimlT-J-HR0MHumFK7BcFd1fv8AggIvJo.aw39lw.sWF2hcpohJGsSzJc-ETMlXLHMXs"
+Cookie = "session=.eJyVkNFLwzAQxv-XPm_SNm2a9G0gwtiLMBCnSLmmNxu2JSW5Tqr4v5tWi8M9SV7y_bjvvrv7iKCntvK2dwqjMjpaBcdoMdH3a6y821dkD2gCLEBwlSd7CZID7DnLw0s5xpAzkFle79M0VSwJvg7dyUflc-jbaCodQhNoA76tLbhmBmiazmpDJTjV6jNeor8lhJ4u9ZvTNBpa7cm6Ya7_leSGoD2q8A3yjNNGs7YEk90jkTavfvYTGjB0gu4afCe-_GxXYWdVG5XprHvdhCOlqhEirvMlxkIss1zUS5GlfBnHrI6RSSbEGOvscbxz79FNQ3ivrammDpsNPHqP52S3XeVKAx7WCp_47cPKm-Owvi-GjGda3m3d7sLqCRxhUwFFZVJIHhdSyvQmYxkvGFtMSdV_JhwNBk7jlDYsCOGq0ecXdiW6rg.aw4BeA.i_-AitA0HSy_VuZerquzfaQ_dIY"
 User-Agent = "hookwise-harness/1"
-X-CSRFToken = "Ijg5OWQwYzlhYzNjNjBlZmI0MzkzZGY3ZjZhNDZiZmE2ZjNjZDkxZDYi.aw39lw.KfQU8CFYL8y5yPBkoyTJX-ymmBw"
+X-CSRFToken = "IjdhODZjNTFmOWE5NmFhZjYzNTM1MzI2ZTBhNTNhOTQ1YmYyMjJjMzEi.aw4BeA.O8AFFXElxAFZb7fOSW2i6rsL284"
 
 [response]
 status = 302
@@ -20,7 +20,7 @@ content-type = "text/html; charset=utf-8"
 expires = "0"
 location = "/customer-webhooks"
 pragma = "no-cache"
-set-cookie = "session=.eJyVUsFunDAQ_ZWVz0tkCpiFWw_NtuqlUtpEUbVCgz0OKKxN7WFXaZR_70CCumpOPdnvad7Mm2c_i8YOEDuMov75LDbEh4iT1hij2IprH84QTO8eNto7h5p82DxgHLHXHQa6EoeXw1bARF0T_RQ0iloMXsMgXtnf72kdg23IP6JjcldVRuoKdKaVRNvmWZUZW1oFuWotKJtpU6VGsW7EcJxdcl_TUx0QDLOGzbeePa4EOjP63lENQXf9CS-pf0sII13ic-hpFnR95EWf1vq_kMIT44iarwxPuGy0Yk-wyCMScWRx1RM6cHSE8T3xOvHwtl2Do9edqD-kKzH1hlOSqoDUFiZRu6xIcikxqaSxSWuLNstbm5q84LbBD3PQU8SwuIix965ZOuy_7Ifz49133O3VZ7w9hY_3N_t7-HrT3pY_vv2Sp2v6lKi7oijjhTQSBELTAH-LtKyULPm9qqsylbtCldtlUvM_DmeBg-Ps0vOCwLGKlz_ES9TA.aw3[..]; HttpOnly; Path=/; SameSite=Lax"
+set-cookie = "session=.[..]; HttpOnly; Path=/; SameSite=Lax"
 strict-transport-security = "max-age=31536000; includeSubDomains"
 vary = "Cookie"
 x-content-type-options = "nosniff"

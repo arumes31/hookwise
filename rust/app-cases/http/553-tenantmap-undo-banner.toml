@@ -3,7 +3,7 @@ method = "GET"
 path = "/tenantmap"
 
 [request.headers]
-Cookie = "session=.eJyVkt1u3CAQhd_F1yUCFhvbD1CpWzVXqZKmqtCsGa9RbbBgnJ9WffeybrzZNle9QZxPc4bDwM8CFhpMCkvssGiLMXQwFu9W-uMt7lLsDYXv6DMUXPYCBBykrDmIStXCWi3KUui88k4K3fO6ktk3Y5xS0X7Nfa2jNiLYTC2k4RAg2g2gt3NwnlqI3eAe8BL9W0KY6FI_Rkcnw-AShfjcWhzxL_DS4FVSfM46YZe3WT7gesVNB4LVnpDI-WPa_Ge9HUjowdME81bxCraSJWFsJ_BwPKu19tvLZAzOoRuKVm56cTYPGG3XlADArFDAlO4rduA7YLLs1U71WquG534xjKc3Ajs5vwZMyQVv1hb37_fX9yDZ3JiPydCXsZQVeFHeHXfsrrqpPX4Wtx_29f7x04U1EURCa4CKVuim4rpumuaqlFrx-s8FzP8kPBk8TJcpz0Myi7fh_KcGiD6HYCfIVsg45-KtAZ9mFzGtEVX-iUqpmvMr_us3VKntJA.aw39mQ.ZeCYZoxKkrgnQvUkgk1gS74rlKw"
+Cookie = "session=.eJyVkkFv3CAQhf-LzyUCll0bX1tpK0W59ZSqQmOYxChrsGC8m6Tqfy9L4822OfXG-zRveDPws4GFRpPjkiw2fXOIFg7Np0pfP2Kb04Oh-IShQKFbLh1utGgHq6QTotNDJxy0g-4Gtdm0Qhblim_GNOWm_176Ok99wkod5HGIkNwKMLg5-kA9JDv6I16jf0sIM13rU_J0Now-U0wvvcMD_gXeGrxLSi9FZ7TlWOQR64irjgTVnpHIh8e8-i96vZAwQKAJ5rXiHawlS8bUTxDg8aJq7Y-3zRicox2bXq568a4sGK0ViMoxtwHJlFLANIJmEqW10HH9sJWlX4qH8xuBm3yoAXP2MZjaYr__-kXc3x6_4W727O5k5vu9dnqQJ_ZsxvHuFra4h9fPu_h0Zc0EidAZoKYXrd7xVmstb-RWCqV2fyYw_xPxbAgwXce8bMkswcXLpxohhZKCnSGrkHHOxUcDPs8-Ya4ZleCy3N1xfsN__Qb6OPBK.aw4Beg.H2Jx5AQ8AZqbu0IEIvM0NW_80dc"
 User-Agent = "hookwise-harness/1"
 
 [response]
@@ -16,7 +16,7 @@ content-security-policy = "default-src 'self'; script-src 'self' 'unsafe-inline'
 content-type = "text/html; charset=utf-8"
 expires = "0"
 pragma = "no-cache"
-set-cookie = "session=.eJyVktFu3CAQRf_FzyUCFhvbH1CpW6VPrZqmqtCsGa9RbLBgnDSt-u9lrXV2mzz1BXGP7h2Ygd8FLDSYFJbYYdEWY-hgLN6t9Ndb3KXYGwoP6DMUXPYCBBykrDmIStXCWi3KUui88k4K3fO6kjk3Y5xS0X7Pda2jNiLYTC2k4RAg2g2gt3NwnlqI3eAe8Rq9thAmutZP0dEpMLhEIT63Fkf8B5wLXCTF56wTdnmb5SOuLW46EKzxhETOH9OWf9HbgYQePE0wb44L2CxLwthO4OH4olbvj_NkDM6hG4pWig0szuYJo-2aEgCYFQqY0n3FDnwHTJa92qlea9XwXDCG8fRIYCfn1xum5II3a4n79_tP9yDZ3JiPydC3sZQVeFHeHXfsrvpce_wivn7Y1_un26toIoiE1gAVrdBNxXXdNM1NKbXi9VWHZvE2GPw5u4hpdav8K5RSNec3_I1x-zkDRJ9PYifIVsg45-I8G_M_vZ8CHqZL_3_-Ah6s7VU.aw3[..]; HttpOnly; Path=/; SameSite=Lax"
+set-cookie = "session=.[..]; HttpOnly; Path=/; SameSite=Lax"
 strict-transport-security = "max-age=31536000; includeSubDomains"
 vary = "Cookie"
 x-content-type-options = "nosniff"

@@ -5,9 +5,9 @@ body = "log_retention_days=+45+&health_webhook=https%3A%2F%2FDiscord.com%2Fapi%2
 
 [request.headers]
 Content-Type = "application/x-www-form-urlencoded"
-Cookie = "session=.eJyVkUFOwzAQRe-SNUGxm8RJDoBEEaxAlCJkTeNJY5HYkT1tVRB3xw0NLbBiY_l9_T-eGb9HsKFWertxNUZV1NkauuhiVN_-yrV3jST7iiaILOENAwYrzosEWJ4WTCnBsoyJcCY1Z6JJipyH3ICu91H1HOoqTZVDUEFV4NuVBacmAY0arDZUgatbvcVz6beF0NM575ymQ6DVnqzbVwo7_CEcC5yQ3D6wxzpcA25xHHFiSzDGPRJps_ZT_punBwkNGOphmBwnYbJsPLqqBwPrbxq9L8fNSBxs3UYVn3ijVVgwqrrMACBWLIU4FU0er5IZxDxr0lnaCJGWSajnbHf4I1C9NmOD3mtr5FhieTW_WwKPh1LeeElPXcZzMCxbrGfxIr8vDD6wx-t5Md_dnkU9gSNUEiiqmCjzRBRlWV5mXKRJ8TWA_E-Hh4CB_tTlxycJO85T.aw39lw.-huj83FKVK6gC5lBZ7JfYXtxOg4"
+Cookie = "session=.eJyVkcFOwzAQRP8lZ4JqJ03qXEEKUtUbpyIUbextYzWxI3vT0iL-HTc0tMCJm99oZrxrv0cwUFN5OziJURG1VkIb3Y3q6a8svdtUZHdogshEPuMKE8HyWqZcMbYQ9YIpyGuxqNMkyRkPpEKuR9f5qHgJvUpT4XBUFfimtuDUJKBRvdWGCnCy0Xu8lX5bCD3d8sFpOgca7cm6Y6GwxR_CpeCK5I6BPcpwDLjHccWJLcEY90ikzdZP-W-eLiQ0YKiDfnJchckyeHRFBwa23zR6Xy8vU2FvZRMVfOJBq_DAKCVDTFWsEuBxmqYQCwQRc-RSwmImNnMe-pxtz38EqtNmHNB7bU01VpTl0yNbL_fPmPU6Xh2qfl0KJWp-iN-qplktYY4lnB4yu7uJegJHqCqgqGC5yGa5EILf8zlnaZp9bVD9Z8RzwEB3HfPjE5Nf0Xk.aw4BeA.yZQd3EfP0WmQj7XO_oObg2H-9q8"
 User-Agent = "hookwise-harness/1"
-X-CSRFToken = "IjEwMmYxYTFhYjIyODBhMTY0ODFkZDcxNTUxNzcxNTBjMjE3ZjA4NjIi.aw39lw.Ovs5wxm7CMblFHbPf2uYOasUeIU"
+X-CSRFToken = "IjE5NzAyZGUzOTE3YmM0MmQxMTg5YjgxZGE3Yjk4YjQzMzcxMjFkYWQi.aw4BeA.eHjCd6HYxjDYtFMmGkfGYCEguZE"
 
 [response]
 status = 302
@@ -20,7 +20,7 @@ content-type = "text/html; charset=utf-8"
 expires = "0"
 location = "/settings"
 pragma = "no-cache"
-set-cookie = "session=.eJyVktFumzAUhl8l83WZsAMYeIBJS7XdbNO6ThE6sQ_BKtjIPrTKqr77HBKatLvaDfB_nP_497GfWdP2EDoMrP79zFYUX2zAEGCP7IZ9QyJj92E1jRoI9SpMSsW_7dT3hw9s-7K9YTBR1wQ3eYWsZr1T0LMT_fMvVsG3DbkHtBHyVLQcOOyEKFPgRVZyrSXPcy7jM1WCyzYtCxF9I_rhGDH21YZqj6Aj1TH5zoHXC0CrR2cs1eBVZx7xGr0vIQx0rZ-8oaOhM4GcP9Qae3wDzg0ukvwh6oAqfkb5iPMWF-0IZns4z3Dxv-plQUILlgYYl4oLWEqmgL4ewJ5OZVZz7fY8mQZHpzpWC76Ayeg4YdSqygEg0TyDJJNtkezSNSQib7N11kqZVWls6F1_PCTQg7FzwhCMs83c4v7T5us9iGSsmtvQ0K8-FwVYnt_t18ld8b20-IP__LwpN09frqyBwMf70kC8UFxWRSrLqqo-5kJmaXnaQfM_CY8GC8Ml5ctf5rDlRA.aw3[..]; HttpOnly; Path=/; SameSite=Lax"
+set-cookie = "session=.[..]; HttpOnly; Path=/; SameSite=Lax"
 strict-transport-security = "max-age=31536000; includeSubDomains"
 vary = "Cookie"
 x-content-type-options = "nosniff"
