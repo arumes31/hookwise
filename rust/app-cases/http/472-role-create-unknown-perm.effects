@@ -1,0 +1,142 @@
+db
+## table alembic_version
+c7e9f1a3b5d7
+## table audit_log
+<uuid>	\N	2fa_disable_denied	operator	Failed confirmation disabling 2FA for operator	<ts>
+<uuid>	\N	authorization_override_update	admin	u-entra: override=off entra_role=viewer	<ts>
+<uuid>	\N	authorization_override_update	admin	u-entra: override=operator	<ts>
+<uuid>	\N	entra_binding_reset	admin	Entra binding reset for u-entra	<ts>
+<uuid>	\N	login	admin	User admin logged in	<ts>
+<uuid>	\N	login	operator	User operator logged in	<ts>
+<uuid>	\N	login	operator	User operator logged in	<ts>
+<uuid>	\N	login	viewer	User viewer logged in	<ts>
+<uuid>	\N	login_failed	System	Failed login attempt for username 'ghost'	<ts>
+<uuid>	\N	login_failed	System	Failed login attempt for username 'operator'	<ts>
+<uuid>	\N	perm_denied	operator	operator lacks user:manage for /api/users	<ts>
+<uuid>	\N	perm_denied	operator	operator lacks user:manage for /api/users/<uuid>	<ts>
+<uuid>	\N	perm_denied	operator	operator lacks user:read for /api/permissions	<ts>
+<uuid>	\N	perm_denied	operator	operator lacks user:read for /api/users	<ts>
+<uuid>	\N	perm_denied	viewer	viewer lacks user:manage for /api/users/<uuid>/password	<ts>
+<uuid>	\N	perm_denied	viewer	viewer lacks user:read for /api/roles	<ts>
+<uuid>	\N	perm_denied	viewer	viewer lacks user:read for /api/users	<ts>
+<uuid>	\N	perm_denied	viewer	viewer lacks user:read for /api/users	<ts>
+<uuid>	\N	perm_denied	viewer	viewer lacks user:read for /settings/identity	<ts>
+<uuid>	\N	role_grant	admin	admin -> admin, r-mgr	<ts>
+<uuid>	\N	role_grant	admin	u-local2 -> operator, viewer	<ts>
+<uuid>	\N	role_grant	admin	u-nomfa -> none	<ts>
+<uuid>	\N	role_grant	admin	u-nomfa -> viewer, viewer	<ts>
+<uuid>	\N	user_create	admin	User u-created created (local)	<ts>
+<uuid>	\N	user_create	admin	User u-created2 created (local)	<ts>
+<uuid>	\N	user_create	admin	User u-created3 created (local)	<ts>
+<uuid>	\N	user_mfa_reset	admin	MFA reset for u-local2	<ts>
+<uuid>	\N	user_password_reset	admin	Password reset for u-local2	<ts>
+<uuid>	\N	user_update	admin	User u-local2 updated	<ts>
+<uuid>	\N	user_update	admin	User u-local2 updated	<ts>
+<uuid>	cfg-bravo-0000000000000000000000000000000000000000000000000002	enable	admin	Endpoint Bravo backups enabled	<ts>
+## table cipp_defender_incident_state
+## table customer_webhook
+## table customer_webhook_delivery
+## table delivery_outbox
+<uuid>	<uuid>	hookwise.process_webhook	{"config_id":"cfg-alpha-0000000000000000000000000000000000000000000000000001","data":{"heartbeat":{"status":0},"monitor":{"name":"web-1"}},"request_id":"<uuid>","source_ip":"127.0.0.1","headers":{"Host":"127.0.0.1:[..]","Connection":"close","Content-Type":"application/json","User-Agent":"hookwise-harness/1","Content-Length":"58"},"log_id":"<uuid>"}	dispatched	1	\N	<ts>	<ts>
+## table endpoint_tag
+## table endpoint_tag_association
+## table event_annotation
+## table global_mapping
+## table rbac_meta
+1	14
+## table rbac_role
+<uuid>	admin	Administrator	Full access including secrets, settings and user management.	True	<ts>
+<uuid>	operator	Operator	Runs the platform day to day, including delivery credentials; no user management.	True	<ts>
+<uuid>	r-edit	Editable	Changed by 478	False	<ts>
+<uuid>	r-held	Held	\N	False	<ts>
+<uuid>	r-mgr	Manager	\N	False	<ts>
+<uuid>	viewer	Viewer	Read-only access to dashboard, endpoints and history.	True	<ts>
+## table rbac_role_permission
+<uuid>	audit:read
+<uuid>	audit:read
+<uuid>	dashboard:read
+<uuid>	dashboard:read
+<uuid>	dashboard:read
+<uuid>	dashboard:read
+<uuid>	dashboard:read
+<uuid>	endpoint:archive
+<uuid>	endpoint:archive
+<uuid>	endpoint:read
+<uuid>	endpoint:read
+<uuid>	endpoint:read
+<uuid>	endpoint:test
+<uuid>	endpoint:test
+<uuid>	endpoint:write
+<uuid>	endpoint:write
+<uuid>	history:delete
+<uuid>	history:read
+<uuid>	history:read
+<uuid>	history:read
+<uuid>	history:retry
+<uuid>	history:retry
+<uuid>	secret:reveal
+<uuid>	secret:reveal
+<uuid>	secret:rotate
+<uuid>	secret:rotate
+<uuid>	settings:read
+<uuid>	settings:read
+<uuid>	settings:read
+<uuid>	settings:write
+<uuid>	tenantmap:read
+<uuid>	tenantmap:read
+<uuid>	tenantmap:read
+<uuid>	tenantmap:write
+<uuid>	tenantmap:write
+<uuid>	user:manage
+<uuid>	user:manage
+<uuid>	user:read
+## table rbac_user_role
+<uuid>	<uuid>	<ts>	admin
+<uuid>	<uuid>	<ts>	admin
+<uuid>	<uuid>	<ts>	admin
+<uuid>	<uuid>	<ts>	admin
+<uuid>	<uuid>	<ts>	admin
+<uuid>	<uuid>	<ts>	admin
+<uuid>	<uuid>	<ts>	admin
+<uuid>	<uuid>	<ts>	backfill
+<uuid>	<uuid>	<ts>	backfill
+## table saved_history_search
+## table ticket_operation
+## table user
+<uuid>	admin	scrypt:32768:8:1$Xd5lKsZXWM0ZeBFa$008a59bdfe8212be4077035077f9166aad2a9c38d82f940006ccc30cd14291d6c3d02c55615f1b8a0d04323264a191f88710da5f75df93df1b3ad345e95ce998	\N	False	admin	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
+<uuid>	operator	scrypt:32768:8:1$PO4co2EXz9SvPUv6$4b46293ebd8586fd8d5ae925a2ec83f00ae137a16dd8160e364997fa61ebf5b83110de60e1610dc6f22746b62c2083fe18a2ca40b115e8b4316d9a84be8f7d83	\N	False	user	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
+<uuid>	u-created	scrypt:32768:8:1$[..]	\N	False	viewer	<ts>	local	\N	\N	\N	True	\N	\N	\N	False	\N
+<uuid>	u-created2	scrypt:32768:8:1$[..]	\N	False	operator	<ts>	local	\N	\N	p@x	True	\N	\N	\N	False	\N
+<uuid>	u-created3	scrypt:32768:8:1$[..]	\N	False	custom	<ts>	local	\N	\N	\N	True	\N	\N	\N	False	\N
+<uuid>	u-delete	scrypt:32768:8:1$4dVPP4d2FLXBWXNB$be013f99619ad023a7523348b9ab4599f15eb65a57f1b33c545868f8ae6dd6209016e6571d1f447c45b67c649e6c81a6f341a558d744d2f505ec2171cc4e5b81	\N	False	viewer	<ts>	local	\N	\N	\N	True	\N	\N	\N	False	\N
+<uuid>	u-disable	scrypt:32768:8:1$4dVPP4d2FLXBWXNB$be013f99619ad023a7523348b9ab4599f15eb65a57f1b33c545868f8ae6dd6209016e6571d1f447c45b67c649e6c81a6f341a558d744d2f505ec2171cc4e5b81	\N	False	viewer	<ts>	local	\N	\N	\N	True	\N	\N	\N	False	\N
+<uuid>	u-entra	scrypt:32768:8:1$4dVPP4d2FLXBWXNB$be013f99619ad023a7523348b9ab4599f15eb65a57f1b33c545868f8ae6dd6209016e6571d1f447c45b67c649e6c81a6f341a558d744d2f505ec2171cc4e5b81	\N	False	viewer	<ts>	entra	\N	\N	u-entra@example.test	True	\N	\N	\N	False	operator
+<uuid>	u-local2	scrypt:32768:8:1$[..]	\N	False	operator	<ts>	local	\N	\N	\N	True	\N	\N	\N	False	\N
+<uuid>	u-nomfa	scrypt:32768:8:1$4dVPP4d2FLXBWXNB$be013f99619ad023a7523348b9ab4599f15eb65a57f1b33c545868f8ae6dd6209016e6571d1f447c45b67c649e6c81a6f341a558d744d2f505ec2171cc4e5b81	\N	False	viewer	<ts>	local	\N	\N	\N	True	\N	\N	\N	False	\N
+<uuid>	viewer	scrypt:32768:8:1$jLr1xDaAcEF8mXHD$2dd47482658a0f73c5f99e89f7adcce9c56a3df5203e597fae793c7d753158505346d5890525755c76b732cb196cef6a3fc6bd135d0cd95991139624c37d65f5	\N	False	viewer	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
+## table user_preference
+## table webhook_config
+cfg-alpha-0000000000000000000000000000000000000000000000000001	Alpha uptime	fernet(alpha-bearer-token-0001)	ACME	Service Board	New	\N	\N	\N	Priority 3	heartbeat.status	0	1	\N	\N	\N	\N	\N	\N	<ts>	\N	True	False	\N	\N	False	1	\N	False	True	False	OK	\N	\N	\N	\N	False	24	\N	\N	\N	60	True	5	1	300	False	\N	\N	60	\N	False	\N	\N	\N	True	True
+cfg-bravo-0000000000000000000000000000000000000000000000000002	Bravo backups	fernet(bravo-bearer-token-0002)	\N	\N	\N	\N	\N	\N	\N	heartbeat.status	0	1	\N	\N	[{"path": "$.monitor.name", "regex": "^db-(?=prod)", "overrides": {"priority": "Priority 1"}, "stop_processing": true}]	\N	10.0.0.0/8	\N	<ts>	\N	True	False	\N	\N	False	2	\N	False	True	False	OK	\N	\N	\N	\N	False	24	\N	\N	\N	60	True	5	1	300	False	\N	\N	60	\N	False	\N	\N	\N	True	True
+## table webhook_log
+<uuid>	cfg-alpha-0000000000000000000000000000000000000000000000000001	<uuid>	{"heartbeat": {"status": 0}, "monitor": {"name": "web-1"}}	queued	\N	\N	<ts>	\N	{"Host": "127.0.0.1:[..]", "Connection": "close", "Content-Type": "application/json", "User-Agent": "hookwise-harness/1", "Content-Length": "58"}	\N	\N	127.0.0.1	0	<uuid>	<ts>	<ts>	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+<uuid>	cfg-alpha-0000000000000000000000000000000000000000000000000001	<uuid>	{"rejected_body_sha256": "cb755fc252d5f15a58e660e781a8099fa5e0f3d84fba9d0f0356f6020a2cdf99", "rejected_body_bytes": 28, "preview": "{\"heartbeat\": {\"status\": 0}}", "preview_truncated": false}	failed	Missing Bearer Token	\N	<ts>	\N	{"Host": "127.0.0.1:[..]", "Connection": "close", "Content-Type": "application/json", "User-Agent": "hookwise-harness/1", "Content-Length": "28"}	\N	0.0	127.0.0.1	0	<uuid>	<ts>	<ts>	\N	\N	\N	<ts>	\N	request_rejected	\N	\N	\N	\N	\N
+<uuid>	cfg-alpha-0000000000000000000000000000000000000000000000000001	req-0000	{"heartbeat": {"status": 0}, "monitor": {"name": "web-0"}, "msg": "\u00dcn\u00efc\u00f8d\u00e9 \u2713"}	processed	\N	1000	<ts>	create	{"Content-Type": "application/json"}	\N	\N	203.0.113.7	0	\N	<ts>	<ts>	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+<uuid>	cfg-alpha-0000000000000000000000000000000000000000000000000001	req-0001	{"heartbeat": {"status": 1}, "monitor": {"name": "web-1"}, "msg": "\u00dcn\u00efc\u00f8d\u00e9 \u2713"}	failed	\N	\N	<ts>	\N	{"Content-Type": "application/json"}	\N	\N	203.0.113.7	0	\N	<ts>	<ts>	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+<uuid>	cfg-alpha-0000000000000000000000000000000000000000000000000001	req-0002	{"heartbeat": {"status": 0}, "monitor": {"name": "web-2"}, "msg": "\u00dcn\u00efc\u00f8d\u00e9 \u2713"}	dlq	\N	\N	<ts>	\N	{"Content-Type": "application/json"}	\N	\N	203.0.113.7	0	\N	<ts>	<ts>	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+## table webhook_retry_attempt
+## redis
+hookwise:metrics:counter:hookwise_webhooks_received_total:{"config_name": "Alpha uptime", "status": "queued"} string persistent "1"
+hookwise:metrics:counter:hookwise_webhooks_received_total:{"config_name": "Alpha uptime", "status": "unauthorized"} string persistent "1"
+hookwise:rate-limit:cfg-alpha-0000000000000000000000000000000000000000000000000001:[..] string expiring "2"
+hookwise:user-session:<sid> string expiring "{\"id\":\"<sid>\",\"user_id\":\"[..]\",\"username\":\"viewer\",\"auth_source\":\"local\",\"created_at\":\"[..]\",\"last_seen_at\":\"[..]\",\"ip_address\":\"127.0.0.1\",\"user_agent\":\"hookwise-harness/1\"}"
+hookwise:user-session:<sid> string expiring "{\"id\":\"<sid>\",\"user_id\":\"[..]\",\"username\":\"operator\",\"auth_source\":\"local\",\"created_at\":\"[..]\",\"last_seen_at\":\"[..]\",\"ip_address\":\"127.0.0.1\",\"user_agent\":\"hookwise-harness/1\"}"
+hookwise:user-session:<sid> string expiring "{\"id\":\"<sid>\",\"user_id\":\"[..]\",\"username\":\"operator\",\"auth_source\":\"local\",\"created_at\":\"[..]\",\"last_seen_at\":\"[..]\",\"ip_address\":\"127.0.0.1\",\"user_agent\":\"hookwise-harness/1\"}"
+hookwise:user-session:<sid> string expiring "{\"id\":\"<sid>\",\"user_id\":\"[..]\",\"username\":\"admin\",\"auth_source\":\"local\",\"created_at\":\"[..]\",\"last_seen_at\":\"[..]\",\"ip_address\":\"127.0.0.1\",\"user_agent\":\"hookwise-harness/1\"}"
+hookwise:user-sessions-revoked-at:[..] string expiring "[..]
+hookwise:user-sessions-revoked-by:[..] string expiring "-"
+hookwise:user-sessions:[..] set expiring ["<sid>"]
+hookwise:user-sessions:[..] set expiring ["<sid>", "<sid>"]
+hookwise:user-sessions:[..] set expiring ["<sid>"]
+## queued jobs
+{"args": ["cfg-alpha-0000000000000000000000000000000000000000000000000001", {"heartbeat": {"status": 0}, "monitor": {"name": "web-1"}}, "[..]"], "kwargs": {"headers": {"Connection": "close", "Content-Length": "58", "Content-Type": "application/json", "Host": "127.0.0.1:[..]", "User-Agent": "hookwise-harness/1"}, "log_id": "[..]", "source_ip": "127.0.0.1"}, "task": "hookwise.process_webhook"}
