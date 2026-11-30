@@ -4,6 +4,7 @@ pub mod dashboard;
 pub mod endpoints;
 pub mod forwarding;
 pub mod history;
+pub mod history_ops;
 pub mod ingest;
 pub mod settings;
 pub mod tenantmap;

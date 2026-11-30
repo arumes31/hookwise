@@ -31,6 +31,7 @@ USERS = {  # username: (password, legacy role)
     "viewer": ("harness-viewer-pass", "viewer"),
 }
 CONFIG_IDS = ["cfg-alpha-0000000000000000000000000000000000000000000000000001", "cfg-bravo-0000000000000000000000000000000000000000000000000002"]
+HISTORY_CONFIG = "cfg-charlie-000000000000000000000000000000000000000000000000003"
 
 
 def sh(*cmd: str, **kw) -> None:
@@ -75,6 +76,51 @@ def migrate_and_seed() -> None:
                                       status=status, action=action, ticket_id=1000 + i if action else None,
                                       source_ip="203.0.113.7", received_at=now - timedelta(hours=i + 1)))
         db.session.commit()
+        seed_history(db, now)
+
+
+def seed_history(db, now) -> None:
+    """History/audit fixture (cases 300-399): fixed ids, a paused draft endpoint, saved searches."""
+    from hookwise.models import AuditLog, SavedHistorySearch, User, WebhookConfig, WebhookLog, WebhookRetryAttempt
+
+    a, c = CONFIG_IDS[0], HISTORY_CONFIG
+    db.session.add(WebhookConfig(id=c, name="Charlie paused", bearer_token="charlie-bearer-token-0003",
+                                 is_enabled=False, is_draft=True, display_order=3))
+    db.session.flush()
+    secret_payload = '{"api_key": "s3cr3t", "score": 1e2, "nested": {"Password": "x", "ok": [1, 2.50]}, "name": "Zoë"}'
+    rows = [  # id suffix, config, status, payload, extra columns
+        ("301", a, "retrying", secret_payload, dict(
+            headers='{"Authorization": "Bearer abc", "X-Trace": "t1"}', retry_count=2, correlation_id="corr-0301",
+            error_type="cw_timeout", error_message="HTTP 502 from ConnectWise", processing_time=1.25, matched_rule="rule-a",
+            error_chain='[{"stage": "connectwise", "token": "zzz", "detail": {"status": 502}}]',
+            queued_at=now - timedelta(minutes=59), processing_started_at=now - timedelta(minutes=58),
+            connectwise_started_at=now - timedelta(minutes=58), connectwise_responded_at=now - timedelta(minutes=57),
+            retry_exhausted_at=now - timedelta(minutes=30), source_ip="198.51.100.4")),
+        ("302", a, "failed", "not json{", dict(error_chain="broken", error_message="Bad payload", error_type="parse_error")),
+        ("303", a, "dlq", '{"monitor": {"name": "db-1"}, "heartbeat": {"status": 0}}', dict(retry_count=5)),
+        ("304", a, "processed", '{"monitor": {"name": "web-9"}}', dict(action="close", ticket_id=2001, processing_time=0.5)),
+        ("305", c, "failed", '{"monitor": {"name": "c-1"}}', {}),
+        ("306", c, "dlq", '{"monitor": {"name": "c-2"}}', {}),
+        ("307", a, "skipped", '{"monitor": {"name": "bulk-victim"}}', {}),
+        ("308", a, "processed", '{"monitor": {"name": "single-victim"}}', dict(action="create")),
+    ]
+    for n, (suffix, cfg, status, payload, extra) in enumerate(rows):
+        db.session.add(WebhookLog(id=f"00000000-0000-4000-8000-000000000{suffix}", config_id=cfg, request_id=f"hist-req-{suffix}",
+                                  payload=payload, status=status, received_at=now - timedelta(hours=1),
+                                  created_at=now - timedelta(minutes=10 + n), **extra))
+    db.session.flush()
+    for k in (1, 2):
+        db.session.add(WebhookRetryAttempt(id=f"00000000-0000-4000-8000-00000000031{k}", log_id="00000000-0000-4000-8000-000000000301",
+                                           attempt_number=k, scheduled_at=now - timedelta(minutes=50 - k),
+                                           started_at=now - timedelta(minutes=49 - k), retry_interval_seconds=2.5 * k,
+                                           status="failed", error_message=f"attempt {k} failed"))
+    operator = User.query.filter_by(username="operator").one()
+    db.session.add(SavedHistorySearch(id="00000000-0000-4000-8000-000000000391", user_id=operator.id, name="Failed alpha",
+                                      filters=json.dumps({"status": "failed", "endpoint_id": a})))
+    for n, action in enumerate(["create", "update", "delete", "rotate_token"]):
+        db.session.add(AuditLog(config_id=a if n % 2 == 0 else None, action=action, user="admin" if n else None,
+                                details=f"fixture audit {n} <b>", created_at=now - timedelta(days=1, minutes=n)))
+    db.session.commit()
 
 
 def login_all() -> dict:
