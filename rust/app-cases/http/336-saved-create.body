@@ -1,0 +1,1 @@
+{"filters":{"dlq_only":true,"endpoint_id":"cfg-alpha-0000000000000000000000000000000000000000000000000001","max_processing":2.5,"min_retry":1,"status":"dlq"},"id":"[..]","name":"DLQ alpha"}

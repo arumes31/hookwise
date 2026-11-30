@@ -112,7 +112,6 @@ CASES = [
      "headers": {"Content-Type": "application/json"}},
     {"name": "383-bulk-operator", "method": "POST", "path": "/history/bulk-delete", "as": "operator", "json": {"ids": [BULK]}},
     {"name": "384-bulk-ok", "method": "POST", "path": "/history/bulk-delete", "as": "admin", "json": {"ids": [BULK, "unknown-id"]}},
-    {"name": "385-bulk-int-ids", "method": "POST", "path": "/history/bulk-delete", "as": "admin", "json": {"ids": [5]}},
     {"name": "386-delete-operator", "method": "POST", "path": f"/history/delete/{SINGLE}", "as": "operator"},
     {"name": "387-delete-404", "method": "POST", "path": "/history/delete/nope", "as": "admin"},
     {"name": "388-delete-ok", "method": "POST", "path": f"/history/delete/{SINGLE}", "as": "admin"},

@@ -3,7 +3,8 @@
 # Lines starting with "/" are raw axum routes (paths outside Flask's url_map, e.g. /socket.io/).
 set -e
 cd /src
-args=$(cat rust/harness/wired/*.txt | grep -v '^#' | grep -v '^[[:space:]]*$' | while read -r ep; do
+# Windows checkouts give wired/*.txt CRLF endings; a trailing \r would match no endpoint.
+args=$(cat rust/harness/wired/*.txt | tr -d '\r' | grep -v '^#' | grep -v '^[[:space:]]*$' | while read -r ep; do
   case "$ep" in
     /*) echo "$ep" ;;
     *) awk -F'\t' -v ep="$ep" '$1 == ep { print $2 }' rust/research/url_map.tsv ;;

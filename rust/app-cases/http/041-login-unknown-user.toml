@@ -5,9 +5,9 @@ body = "username=ghost&password=x"
 
 [request.headers]
 Content-Type = "application/x-www-form-urlencoded"
-Cookie = "session=eyJjc3JmX3Rva2VuIjoiNTZmOGFjMTMwNDM0YWM4MTM0ZWJkMWUwOWNkYjYzZTRlMDIyMTI2ZSJ9.aw3RjA.sOPgORV_0gXP-DPVsOO9ktcVJHw"
+Cookie = "session=eyJjc3JmX3Rva2VuIjoiODdhNTU1NzgyYmMwNTQxZGJlNDY3M2RhNGJmMzE2MTE5MWRmMWMxOCJ9.aw3cYg.JUxsmzb5uDaeOaPxGTTLjtxgtMw"
 User-Agent = "hookwise-harness/1"
-X-CSRFToken = "IjU2ZjhhYzEzMDQzNGFjODEzNGViZDFlMDljZGI2M2U0ZTAyMjEyNmUi.aw3RjA.JxfF2hO8SH7Ek4osntrPi7lAPE4"
+X-CSRFToken = "Ijg3YTU1NTc4MmJjMDU0MWRiZTQ2NzNkYTRiZjMxNjExOTFkZjFjMTgi.aw3cYg.HyGwLQOi-Z2C1fGRLVeCiRhtDYw"
 
 [response]
 status = 200
@@ -19,7 +19,7 @@ content-security-policy = "default-src 'self'; script-src 'self' 'unsafe-inline'
 content-type = "text/html; charset=utf-8"
 expires = "0"
 pragma = "no-cache"
-set-cookie = "session=eyJjc3JmX3Rva2VuIjoiNTZmOGFjMTMwNDM0YWM4MTM0ZWJkMWUwOWNkYjYzZTRlMDIyMTI2ZSJ9.[..]; HttpOnly; Path=/; SameSite=Lax"
+set-cookie = "session=eyJjc3JmX3Rva2VuIjoiODdhNTU1NzgyYmMwNTQxZGJlNDY3M2RhNGJmMzE2MTE5MWRmMWMxOCJ9.[..]; HttpOnly; Path=/; SameSite=Lax"
 strict-transport-security = "max-age=31536000; includeSubDomains"
 vary = "Cookie"
 x-content-type-options = "nosniff"

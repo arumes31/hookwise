@@ -196,7 +196,7 @@ fn error_chain(log: &Rec) -> Json {
 /// GET /api/history/<id>/diagnostics: metadata without payload or headers.
 async fn history_diagnostics(cx: &mut Ctx) -> Result<Resp> {
     crate::auth_required!(cx);
-    let log = get_log(cx, &cx.view_arg("log_id").to_string()).await?;
+    let log = get_log(cx, cx.view_arg("log_id")).await?;
     let mut metadata = log_to_dict(&log);
     metadata.shift_remove("payload");
     metadata.shift_remove("headers");
@@ -278,7 +278,7 @@ async fn retry_history_log(cx: &mut Ctx) -> Result<Resp> {
     if let Some(r) = missing_permission(cx).await? {
         return Ok(r);
     }
-    let log = get_log(cx, &cx.view_arg("log_id").to_string()).await?;
+    let log = get_log(cx, cx.view_arg("log_id")).await?;
     if !["failed", "dlq", "retrying"].contains(&log.s("status").unwrap_or("")) {
         return Ok(err(409, "Only failed or dead-lettered logs can be retried."));
     }
@@ -299,7 +299,7 @@ async fn replay_with_edits(cx: &mut Ctx) -> Result<Resp> {
     if let Some(r) = missing_permission(cx).await? {
         return Ok(r);
     }
-    let log = get_log(cx, &cx.view_arg("log_id").to_string()).await?;
+    let log = get_log(cx, cx.view_arg("log_id")).await?;
     let body = json_body(cx)?;
     let payload = body.get("payload").cloned().unwrap_or(Json::Null);
     if !(payload.is_object() || payload.is_array()) {

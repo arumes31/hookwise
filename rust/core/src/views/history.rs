@@ -265,7 +265,7 @@ pub fn masked_json(value: Option<&str>) -> Option<String> {
 }
 
 pub fn masked_payload(rec: &Rec) -> String {
-    masked_json(rec.s("payload")).unwrap_or_else(|| "{}".into())
+    masked_json(rec.s("payload")).filter(|s| !s.is_empty()).unwrap_or_else(|| "{}".into())
 }
 
 fn json_or_null(rec: &Rec, k: &str) -> Json {
@@ -385,16 +385,18 @@ impl Page {
     fn value(&self) -> Value {
         let pages = if self.total == 0 { 0 } else { (self.total + self.per_page - 1) / self.per_page };
         let (has_prev, has_next) = (self.page > 1, self.page < pages);
-        Value::from_serialize(json!({
-            "page": self.page,
-            "per_page": self.per_page,
-            "total": self.total,
-            "pages": pages,
-            "has_prev": has_prev,
-            "prev_num": if has_prev { Some(self.page - 1) } else { None },
-            "has_next": has_next,
-            "next_num": if has_next { Some(self.page + 1) } else { None },
-        }))
+        // Built from Values: from_serialize(json!) would expose arbitrary_precision number maps.
+        let opt = |cond: bool, n: i64| if cond { Value::from(n) } else { Value::from(()) };
+        Value::from_iter([
+            ("page", Value::from(self.page)),
+            ("per_page", Value::from(self.per_page)),
+            ("total", Value::from(self.total)),
+            ("pages", Value::from(pages)),
+            ("has_prev", Value::from(has_prev)),
+            ("prev_num", opt(has_prev, self.page - 1)),
+            ("has_next", Value::from(has_next)),
+            ("next_num", opt(has_next, self.page + 1)),
+        ])
     }
 }
 
@@ -459,7 +461,7 @@ pub async fn replay_webhook(cx: &mut Ctx) -> Result<Resp> {
     if let Some(r) = missing_permission(cx).await? {
         return Ok(r);
     }
-    let log = get_log(cx, &cx.view_arg("log_id").to_string()).await?;
+    let log = get_log(cx, cx.view_arg("log_id")).await?;
     if !endpoint_accepts_replay(cx, log.s("config_id").unwrap_or("")).await? {
         return Ok(Resp::json(409, &json!({"status": "error", "message": "The endpoint is paused or archived; resume it before replaying."})));
     }
@@ -503,7 +505,7 @@ async fn delete_logs(cx: &Ctx, ids: Option<&[String]>) -> Result<()> {
 
 pub async fn delete_log(cx: &mut Ctx) -> Result<Resp> {
     crate::auth_required!(cx);
-    let log = get_log(cx, &cx.view_arg("log_id").to_string()).await?;
+    let log = get_log(cx, cx.view_arg("log_id")).await?;
     delete_logs(cx, Some(&[log.id()])).await?;
     Ok(Resp::json(200, &json!({"status": "success"})))
 }
