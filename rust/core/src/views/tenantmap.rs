@@ -63,9 +63,9 @@ fn urlsplit_fails(url: &str) -> bool {
     if open {
         let host = netloc.split_once('[').map_or("", |(_, r)| r);
         let host = host.split_once(']').map_or(host, |(h, _)| h);
-        if host.starts_with('v') {
+        if let Some(future) = host.strip_prefix('v') {
             // IPvFuture: v<hex>.<chars>
-            let ok = host[1..].split_once('.').is_some_and(|(h, rest)| {
+            let ok = future.split_once('.').is_some_and(|(h, rest)| {
                 !h.is_empty() && h.chars().all(|c| c.is_ascii_hexdigit()) && !rest.is_empty()
                     && rest.chars().all(|c| c.is_ascii_alphanumeric() || "-._~!$&'()*+,;=:".contains(c))
             });
