@@ -14,6 +14,8 @@ from cryptography.fernet import Fernet, InvalidToken
 
 UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 TS = re.compile(r"\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(\.\d+)?([+-]\d{2}(:?\d{2})?|Z)?")
+# Replayed request ids embed the epoch and 8 random hex digits: replay_<epoch>_<hex>_<original>.
+REPLAY_ID = re.compile(r"\breplay_\d{9,11}_[0-9a-f]{8}")
 FERNET_TOKEN = re.compile(r"^gAAAAA[A-Za-z0-9_\-=]+$")
 ENDPOINT_ID = re.compile(r"^[A-Za-z0-9_-]{64}$")
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
@@ -31,7 +33,7 @@ def show(value: object) -> str:
             text = "fernet(" + fernet.decrypt(text.encode()).decode("utf-8", "backslashreplace") + ")"
         except InvalidToken:
             text = "fernet(<undecryptable>)"
-    return TS.sub("<ts>", UUID.sub("<uuid>", text)).replace("\t", r"\t").replace("\n", r"\n")
+    return TS.sub("<ts>", UUID.sub("<uuid>", REPLAY_ID.sub("replay_<epoch>_<hex>", text))).replace("\t", r"\t").replace("\n", r"\n")
 
 
 def main() -> None:

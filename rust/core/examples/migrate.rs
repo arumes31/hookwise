@@ -7,6 +7,11 @@ async fn main() -> anyhow::Result<()> {
     let db = sqlx::PgPool::connect(&url).await?;
     hookwise_core::migrate::upgrade(&db).await?;
     hookwise_core::migrate::ensure_head(&db).await?;
-    println!("{}", hookwise_core::migrate::current(&db).await?.unwrap_or_default());
+    println!(
+        "{}",
+        hookwise_core::migrate::current(&db)
+            .await?
+            .unwrap_or_default()
+    );
     Ok(())
 }

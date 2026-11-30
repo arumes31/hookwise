@@ -55,9 +55,16 @@ pub fn request_headers(cx: &Ctx) -> Map<String, Json> {
         if lower.contains('_') {
             continue;
         }
-        let values: Vec<String> = cx.headers.get_all(name).iter().map(|v| String::from_utf8_lossy(v.as_bytes()).into_owned()).collect();
+        let values: Vec<String> = cx
+            .headers
+            .get_all(name)
+            .iter()
+            .map(|v| String::from_utf8_lossy(v.as_bytes()).into_owned())
+            .collect();
         let value = if lower == "content-type" || lower == "content-length" {
-            let Some(v) = values.last().cloned() else { continue };
+            let Some(v) = values.last().cloned() else {
+                continue;
+            };
             if v.is_empty() {
                 continue;
             }
@@ -73,7 +80,11 @@ pub fn request_headers(cx: &Ctx) -> Map<String, Json> {
 /// `limits.parse` for the forms the app's settings use: "N per unit", "N/unit", "N per M units".
 pub fn parse_limit(s: &str) -> Option<Limit> {
     let s = s.trim().to_lowercase();
-    let (amount, rest) = if let Some((a, r)) = s.split_once(" per ") { (a.trim(), r.trim()) } else { s.split_once('/').map(|(a, r)| (a.trim(), r.trim()))? };
+    let (amount, rest) = if let Some((a, r)) = s.split_once(" per ") {
+        (a.trim(), r.trim())
+    } else {
+        s.split_once('/').map(|(a, r)| (a.trim(), r.trim()))?
+    };
     let amount: u64 = amount.parse().ok()?;
     let (multiples, unit) = match rest.split_once(' ') {
         Some((m, u)) => (m.parse().ok()?, u.trim()),
@@ -89,12 +100,20 @@ pub fn parse_limit(s: &str) -> Option<Limit> {
         "year" => "year",
         _ => return None,
     };
-    Some(Limit { amount, multiples, granularity })
+    Some(Limit {
+        amount,
+        multiples,
+        granularity,
+    })
 }
 
 fn rejection_limit() -> Limit {
     let raw = std::env::var("WEBHOOK_REJECTION_LIMIT").unwrap_or_default();
-    let raw = if raw.trim().is_empty() { "30 per minute".to_string() } else { raw.trim().to_string() };
+    let raw = if raw.trim().is_empty() {
+        "30 per minute".to_string()
+    } else {
+        raw.trim().to_string()
+    };
     parse_limit(&raw).unwrap_or(Limit::per(30, "minute"))
 }
 
@@ -104,12 +123,30 @@ pub async fn check_limits(cx: &mut Ctx) -> Result<bool> {
     let configured: Option<i32> = if config_id.is_empty() {
         None
     } else {
-        sqlx::query_scalar("SELECT rate_limit_per_minute FROM webhook_config WHERE id = $1").bind(&config_id).fetch_optional(&cx.app.db).await?
+        sqlx::query_scalar("SELECT rate_limit_per_minute FROM webhook_config WHERE id = $1")
+            .bind(&config_id)
+            .fetch_optional(&cx.app.db)
+            .await?
     };
     let per_minute = i64::from(configured.unwrap_or(60)).clamp(1, 10000) as u64;
-    let endpoint_key = if config_id.is_empty() { "unknown-endpoint".to_string() } else { config_id };
-    let rejection = (rejection_limit(), vec![cx.remote_addr.clone(), "main.dynamic_webhook:webhook-rejections".to_string()], true);
-    let budget = (Limit::per(per_minute, "minute"), vec![endpoint_key, "main.dynamic_webhook".to_string()], false);
+    let endpoint_key = if config_id.is_empty() {
+        "unknown-endpoint".to_string()
+    } else {
+        config_id
+    };
+    let rejection = (
+        rejection_limit(),
+        vec![
+            cx.remote_addr.clone(),
+            "main.dynamic_webhook:webhook-rejections".to_string(),
+        ],
+        true,
+    );
+    let budget = (
+        Limit::per(per_minute, "minute"),
+        vec![endpoint_key, "main.dynamic_webhook".to_string()],
+        false,
+    );
     let mut ok = true;
     for (limit, parts, _) in [&rejection, &budget] {
         let p: Vec<&str> = parts.iter().map(String::as_str).collect();
@@ -144,18 +181,36 @@ async fn record_rate_limit_usage(cx: &Ctx, config_id: &str) {
 }
 
 fn correlation_id(cx: &Ctx, request_id: &str) -> String {
-    cx.header("x-correlation-id").unwrap_or(request_id).chars().take(100).collect()
+    cx.header("x-correlation-id")
+        .unwrap_or(request_id)
+        .chars()
+        .take(100)
+        .collect()
 }
 
 fn rejected_body_summary(cx: &Ctx) -> String {
     let mut summary = Map::new();
-    summary.insert("rejected_body_sha256".into(), json!(hex::encode(Sha256::digest(&cx.body))));
+    summary.insert(
+        "rejected_body_sha256".into(),
+        json!(hex::encode(Sha256::digest(&cx.body))),
+    );
     summary.insert("rejected_body_bytes".into(), json!(cx.body.len()));
     if let Some(data) = cx.json_silent() {
         let preview = pyjson::dumps(&mask_secrets(&data), pyjson::DUMPS);
         let chars: Vec<char> = preview.chars().collect();
-        summary.insert("preview".into(), json!(chars.iter().take(REJECTION_PREVIEW_CHARS).collect::<String>()));
-        summary.insert("preview_truncated".into(), json!(chars.len() > REJECTION_PREVIEW_CHARS));
+        summary.insert(
+            "preview".into(),
+            json!(
+                chars
+                    .iter()
+                    .take(REJECTION_PREVIEW_CHARS)
+                    .collect::<String>()
+            ),
+        );
+        summary.insert(
+            "preview_truncated".into(),
+            json!(chars.len() > REJECTION_PREVIEW_CHARS),
+        );
     }
     pyjson::dumps(&Json::Object(summary), pyjson::DUMPS)
 }
@@ -168,10 +223,19 @@ fn stored_headers(cx: &Ctx) -> Map<String, Json> {
 }
 
 async fn log_rejection(cx: &Ctx, config_id: &str, request_id: &str, error: &str) {
-    if !limiter::hit(cx, Limit::per(10, "minute"), &["webhook-rejection-log", config_id]).await {
+    if !limiter::hit(
+        cx,
+        Limit::per(10, "minute"),
+        &["webhook-rejection-log", config_id],
+    )
+    .await
+    {
         return;
     }
-    let headers = pyjson::dumps(&mask_secrets(&Json::Object(stored_headers(cx))), pyjson::DUMPS);
+    let headers = pyjson::dumps(
+        &mask_secrets(&Json::Object(stored_headers(cx))),
+        pyjson::DUMPS,
+    );
     let now = now_naive();
     let res = sqlx::query(
         "INSERT INTO webhook_log (id, config_id, request_id, payload, headers, source_ip, status, error_message, processing_time, \
@@ -198,7 +262,10 @@ async fn log_rejection(cx: &Ctx, config_id: &str, request_id: &str, error: &str)
 async fn validate_auth(cx: &Ctx, config: &Rec) -> (bool, String, u16) {
     let fail = |m: &str, s: u16| (false, m.to_string(), s);
     if config.b("bearer_auth_enabled") {
-        let Some(header) = cx.header("authorization").filter(|h| h.starts_with("Bearer ")) else {
+        let Some(header) = cx
+            .header("authorization")
+            .filter(|h| h.starts_with("Bearer "))
+        else {
             return fail("Missing Bearer Token", 401);
         };
         // Python: auth_header.split(" ")[1]
@@ -219,13 +286,18 @@ async fn validate_auth(cx: &Ctx, config: &Rec) -> (bool, String, u16) {
         ) else {
             return fail("Missing HMAC signature, timestamp, or nonce", 401);
         };
-        let Some(signed_at) = crate::pyint::parse_int(timestamp) else { return fail("Invalid HMAC timestamp", 401) };
+        let Some(signed_at) = crate::pyint::parse_int(timestamp) else {
+            return fail("Invalid HMAC timestamp", 401);
+        };
         if (Utc::now().timestamp() as i128 - signed_at).abs() > i128::from(HMAC_MAX_SKEW_SECONDS) {
             return fail("Expired HMAC timestamp", 401);
         }
         let stripped: String = nonce.replace(['-', '_'], "");
         let n = nonce.chars().count();
-        if !(16..=128).contains(&n) || stripped.is_empty() || !stripped.chars().all(char::is_alphanumeric) {
+        if !(16..=128).contains(&n)
+            || stripped.is_empty()
+            || !stripped.chars().all(char::is_alphanumeric)
+        {
             return fail("Invalid HMAC nonce", 401);
         }
         let secret = match crate::crypto::decrypt_string(secret_enc) {
@@ -244,24 +316,45 @@ async fn validate_auth(cx: &Ctx, config: &Rec) -> (bool, String, u16) {
         }
         let key = format!("hookwise:hmac-nonce:{}:{nonce}", config.id());
         let mut r = cx.app.redis.clone();
-        let set: redis::RedisResult<Option<String>> = redis::cmd("SET").arg(&key).arg("1").arg("NX").arg("EX").arg(HMAC_NONCE_TTL_SECONDS).query_async(&mut r).await;
+        let set: redis::RedisResult<Option<String>> = redis::cmd("SET")
+            .arg(&key)
+            .arg("1")
+            .arg("NX")
+            .arg("EX")
+            .arg(HMAC_NONCE_TTL_SECONDS)
+            .query_async(&mut r)
+            .await;
         match set {
             Ok(Some(_)) => {}
             Ok(None) => return fail("Replayed HMAC request", 409),
             Err(_) => return fail("HMAC replay protection unavailable", 503),
         }
     }
-    if !config.b("bearer_auth_enabled") && !config.s("hmac_secret").is_some_and(|s| !s.is_empty()) && !config.b("allow_unauthenticated") {
+    if !config.b("bearer_auth_enabled")
+        && !config.s("hmac_secret").is_some_and(|s| !s.is_empty())
+        && !config.b("allow_unauthenticated")
+    {
         return fail("Endpoint has no approved authentication mode", 403);
     }
     (true, String::new(), 200)
 }
 
 fn validate_ip(cx: &Ctx, config: &Rec) -> (bool, String, u16) {
-    let Some(trusted) = config.s("trusted_ips").filter(|s| !s.is_empty()) else { return (true, String::new(), 200) };
+    let Some(trusted) = config.s("trusted_ips").filter(|s| !s.is_empty()) else {
+        return (true, String::new(), 200);
+    };
     let ip = cx.remote_addr.parse::<std::net::IpAddr>().ok();
-    let ok = ip.is_some_and(|a| trusted.split(',').map(str::trim).any(|range| crate::netutil::ip_in_network(a, range).unwrap_or(false)));
-    if ok { (true, String::new(), 200) } else { (false, format!("IP {} not allowed", cx.remote_addr), 403) }
+    let ok = ip.is_some_and(|a| {
+        trusted
+            .split(',')
+            .map(str::trim)
+            .any(|range| crate::netutil::ip_in_network(a, range).unwrap_or(false))
+    });
+    if ok {
+        (true, String::new(), 200)
+    } else {
+        (false, format!("IP {} not allowed", cx.remote_addr), 403)
+    }
 }
 
 /// werkzeug `request.is_json`.
@@ -274,7 +367,12 @@ fn is_json(cx: &Ctx) -> bool {
 pub async fn dynamic_webhook(cx: &mut Ctx) -> Result<Resp> {
     let request_id = cx.request_id.clone().unwrap_or_default();
     let config_id = cx.view_arg("config_id").to_string();
-    let Some(config) = db::one(&cx.app.db, sqlx::query("SELECT * FROM webhook_config WHERE id = $1").bind(&config_id)).await? else {
+    let Some(config) = db::one(
+        &cx.app.db,
+        sqlx::query("SELECT * FROM webhook_config WHERE id = $1").bind(&config_id),
+    )
+    .await?
+    else {
         return Ok(err(404, "Endpoint not found"));
     };
     let name = config.str_or("name", "");
@@ -303,11 +401,23 @@ pub async fn dynamic_webhook(cx: &mut Ctx) -> Result<Resp> {
     }
     let Some(data) = cx.json_silent() else {
         metrics::log_webhook_received(&cx.app.redis, "bad_request", &name).await;
-        log_rejection(cx, &config_id, &request_id, "Malformed or missing JSON payload").await;
-        return Ok(Resp::json(400, &json!({"status": "error", "message": "Malformed JSON payload", "request_id": request_id})));
+        log_rejection(
+            cx,
+            &config_id,
+            &request_id,
+            "Malformed or missing JSON payload",
+        )
+        .await;
+        return Ok(Resp::json(
+            400,
+            &json!({"status": "error", "message": "Malformed JSON payload", "request_id": request_id}),
+        ));
     };
     if !data.is_object() {
-        return Ok(Resp::json(400, &json!({"status": "error", "message": "JSON payload must be an object", "request_id": request_id})));
+        return Ok(Resp::json(
+            400,
+            &json!({"status": "error", "message": "JSON payload must be an object", "request_id": request_id}),
+        ));
     }
     let headers = Json::Object(stored_headers(cx));
     let log_id = new_id();
@@ -328,16 +438,39 @@ pub async fn dynamic_webhook(cx: &mut Ctx) -> Result<Resp> {
     .bind(now_naive())
     .execute(&mut *tx)
     .await?;
-    let staged = crate::outbox::stage_delivery(&mut tx, &log_id, &config_id, &request_id, &data, Some(&cx.remote_addr), Some(&headers)).await?;
+    let staged = crate::outbox::stage_delivery(
+        &mut tx,
+        &log_id,
+        &config_id,
+        &request_id,
+        &data,
+        Some(&cx.remote_addr),
+        Some(&headers),
+    )
+    .await?;
     tx.commit().await?;
     if let Some(outbox_id) = staged.outbox_id
         && !crate::outbox::dispatch_outbox(&cx.app, &outbox_id).await?
     {
-        return Ok(Resp::json(503, &json!({"status": "enqueue_failed", "message": "Task broker unavailable; delivery retained for retry", "request_id": request_id})));
+        return Ok(Resp::json(
+            503,
+            &json!({"status": "enqueue_failed", "message": "Task broker unavailable; delivery retained for retry", "request_id": request_id}),
+        ));
     }
     metrics::log_webhook_received(&cx.app.redis, "queued", &name).await;
-    crate::live::log_to_web(&cx.app.redis, &format!("Webhook received and queued (ID: {request_id})"), "info", &name, Some(&data), None).await;
-    Ok(Resp::json(202, &json!({"status": "queued", "message": "Webhook received", "request_id": request_id})))
+    crate::live::log_to_web(
+        &cx.app.redis,
+        &format!("Webhook received and queued (ID: {request_id})"),
+        "info",
+        &name,
+        Some(&data),
+        None,
+    )
+    .await;
+    Ok(Resp::json(
+        202,
+        &json!({"status": "queued", "message": "Webhook received", "request_id": request_id}),
+    ))
 }
 
 #[cfg(test)]

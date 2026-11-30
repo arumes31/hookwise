@@ -39,7 +39,10 @@ pub async fn dispatch(endpoint: &str, cx: &mut Ctx) -> Option<Result<Resp>> {
 }
 
 /// `_get_aggregated_counts`: per config, per status (dlq counted as failed), in row order.
-async fn aggregated_counts(cx: &Ctx, since: Option<DateTime<Utc>>) -> Result<HashMap<String, Vec<(String, i64)>>> {
+async fn aggregated_counts(
+    cx: &Ctx,
+    since: Option<DateTime<Utc>>,
+) -> Result<HashMap<String, Vec<(String, i64)>>> {
     let rows = match since {
         Some(t) => {
             db::all(
@@ -66,7 +69,11 @@ async fn aggregated_counts(cx: &Ctx, since: Option<DateTime<Utc>>) -> Result<Has
     let mut counts: HashMap<String, Vec<(String, i64)>> = HashMap::new();
     for r in rows {
         let status = r.str_or("status", "");
-        let status = if status == "dlq" { "failed".to_string() } else { status };
+        let status = if status == "dlq" {
+            "failed".to_string()
+        } else {
+            status
+        };
         let entry = counts.entry(r.str_or("config_id", "")).or_default();
         let n = r.i("n").unwrap_or(0);
         match entry.iter_mut().find(|(s, _)| *s == status) {
@@ -80,13 +87,20 @@ async fn aggregated_counts(cx: &Ctx, since: Option<DateTime<Utc>>) -> Result<Has
 fn counts_value(counts: &HashMap<String, Vec<(String, i64)>>) -> Value {
     let map: BTreeMap<String, Value> = counts
         .iter()
-        .map(|(k, v)| (k.clone(), Value::from_iter(v.iter().map(|(s, n)| (s.clone(), Value::from(*n))))))
+        .map(|(k, v)| {
+            (
+                k.clone(),
+                Value::from_iter(v.iter().map(|(s, n)| (s.clone(), Value::from(*n)))),
+            )
+        })
         .collect();
     Value::from(map)
 }
 
 /// `_get_latest_log_info`: last status and error per config (later rows overwrite earlier).
-async fn latest_log_info(cx: &Ctx) -> Result<(HashMap<String, String>, HashMap<String, Option<String>>)> {
+async fn latest_log_info(
+    cx: &Ctx,
+) -> Result<(HashMap<String, String>, HashMap<String, Option<String>>)> {
     let rows = db::all(
         &cx.app.db,
         sqlx::query(
@@ -100,9 +114,20 @@ async fn latest_log_info(cx: &Ctx) -> Result<(HashMap<String, String>, HashMap<S
     let (mut statuses, mut errors) = (HashMap::new(), HashMap::new());
     for r in rows {
         let status = r.str_or("status", "");
-        let status = if status == "dlq" { "failed".to_string() } else { status };
+        let status = if status == "dlq" {
+            "failed".to_string()
+        } else {
+            status
+        };
         let cid = r.str_or("config_id", "");
-        errors.insert(cid.clone(), if status == "failed" { r.s("error_message").map(str::to_string) } else { None });
+        errors.insert(
+            cid.clone(),
+            if status == "failed" {
+                r.s("error_message").map(str::to_string)
+            } else {
+                None
+            },
+        );
         statuses.insert(cid, status);
     }
     Ok((statuses, errors))
@@ -122,7 +147,10 @@ async fn sparklines(cx: &Ctx, configs: &[Rec]) -> Result<BTreeMap<String, Vec<i6
     .await?;
     let mut spark: HashMap<(String, String), i64> = HashMap::new();
     for r in rows {
-        spark.insert((r.str_or("config_id", ""), r.str_or("day", "")), r.i("n").unwrap_or(0));
+        spark.insert(
+            (r.str_or("config_id", ""), r.str_or("day", "")),
+            r.i("n").unwrap_or(0),
+        );
     }
     let mut out = BTreeMap::new();
     for c in configs {
@@ -145,7 +173,9 @@ fn next_stale_times(configs: &[Rec]) -> BTreeMap<String, DateTime<Utc>> {
         if !c.b("timeout_alerts_enabled") {
             continue;
         }
-        let Some(last) = c.ts("last_seen_at").or_else(|| c.ts("created_at")) else { continue };
+        let Some(last) = c.ts("last_seen_at").or_else(|| c.ts("created_at")) else {
+            continue;
+        };
         let delta = Duration::hours(c.i("timeout_hours").filter(|h| *h != 0).unwrap_or(24));
         let from_seen = last + delta;
         let at = match c.ts("last_stale_alert_at") {
@@ -164,13 +194,21 @@ async fn dashboard_context(cx: &mut Ctx) -> Result<Vec<(&'static str, Value)>> {
         sqlx::query("SELECT * FROM webhook_config ORDER BY webhook_config.is_pinned DESC, webhook_config.display_order ASC, webhook_config.created_at DESC"),
     )
     .await?;
-    let (configs, archived): (Vec<Rec>, Vec<Rec>) = all.into_iter().partition(|c| c.get("archived_at").is_null());
+    let (configs, archived): (Vec<Rec>, Vec<Rec>) = all
+        .into_iter()
+        .partition(|c| c.get("archived_at").is_null());
     let mut counts = aggregated_counts(cx, Some(Utc::now() - Duration::hours(24))).await?;
     let mut total_counts = aggregated_counts(cx, None).await?;
     let (mut last_statuses, mut last_errors) = latest_log_info(cx).await?;
     let spark = sparklines(cx, &configs).await?;
     let stale = next_stale_times(&configs);
-    let zero = || vec![("processed".to_string(), 0), ("failed".to_string(), 0), ("skipped".to_string(), 0)];
+    let zero = || {
+        vec![
+            ("processed".to_string(), 0),
+            ("failed".to_string(), 0),
+            ("skipped".to_string(), 0),
+        ]
+    };
     for c in &configs {
         counts.entry(c.id()).or_insert_with(zero);
         total_counts.entry(c.id()).or_insert_with(zero);
@@ -178,15 +216,36 @@ async fn dashboard_context(cx: &mut Ctx) -> Result<Vec<(&'static str, Value)>> {
         last_errors.entry(c.id()).or_insert(None);
     }
     let live: Vec<&Rec> = configs.iter().filter(|c| !c.b("is_draft")).collect();
-    let events_24h: i64 = live.iter().map(|c| counts.get(&c.id()).map_or(0, |v| v.iter().map(|(_, n)| n).sum())).sum();
-    let failed_24h: i64 = live.iter().map(|c| counts.get(&c.id()).and_then(|v| v.iter().find(|(s, _)| s == "failed")).map_or(0, |(_, n)| *n)).sum();
+    let events_24h: i64 = live
+        .iter()
+        .map(|c| {
+            counts
+                .get(&c.id())
+                .map_or(0, |v| v.iter().map(|(_, n)| n).sum())
+        })
+        .sum();
+    let failed_24h: i64 = live
+        .iter()
+        .map(|c| {
+            counts
+                .get(&c.id())
+                .and_then(|v| v.iter().find(|(s, _)| s == "failed"))
+                .map_or(0, |(_, n)| *n)
+        })
+        .sum();
     let kpis = Value::from_iter([
         ("total_endpoints", Value::from(live.len())),
-        ("active_endpoints", Value::from(live.iter().filter(|c| c.b("is_enabled")).count())),
+        (
+            "active_endpoints",
+            Value::from(live.iter().filter(|c| c.b("is_enabled")).count()),
+        ),
         ("events_24h", Value::from(events_24h)),
         ("failed_24h", Value::from(failed_24h)),
     ]);
-    let stale_value: BTreeMap<String, Value> = stale.into_iter().map(|(k, v)| (k, PyDateTime::utc(v))).collect();
+    let stale_value: BTreeMap<String, Value> = stale
+        .into_iter()
+        .map(|(k, v)| (k, PyDateTime::utc(v)))
+        .collect();
     Ok(vec![
         ("configs", db::values(&configs)),
         ("counts", counts_value(&counts)),
@@ -197,7 +256,15 @@ async fn dashboard_context(cx: &mut Ctx) -> Result<Vec<(&'static str, Value)>> {
         ("next_stale_times", Value::from(stale_value)),
         ("dashboard_kpis", kpis),
         ("base_url", Value::from(cx.base_url())),
-        ("debug_mode", Value::from(std::env::var("DEBUG_MODE").unwrap_or_else(|_| "false".into()).to_lowercase() == "true")),
+        (
+            "debug_mode",
+            Value::from(
+                std::env::var("DEBUG_MODE")
+                    .unwrap_or_else(|_| "false".into())
+                    .to_lowercase()
+                    == "true",
+            ),
+        ),
         ("archived_configs", db::values(&archived)),
     ])
 }
@@ -215,14 +282,22 @@ pub async fn webhooks(cx: &mut Ctx) -> Result<Resp> {
 }
 
 async fn config_or_404(cx: &Ctx, id: &str) -> Result<Rec> {
-    db::one(&cx.app.db, sqlx::query("SELECT * FROM webhook_config WHERE webhook_config.id = $1").bind(id)).await?.ok_or(Fail::Abort(404))
+    db::one(
+        &cx.app.db,
+        sqlx::query("SELECT * FROM webhook_config WHERE webhook_config.id = $1").bind(id),
+    )
+    .await?
+    .ok_or(Fail::Abort(404))
 }
 
 pub async fn webhook_detail(cx: &mut Ctx) -> Result<Resp> {
     crate::auth_required!(cx);
     let id = cx.view_arg("config_id").to_string();
     config_or_404(cx, &id).await?;
-    Ok(Resp::redirect(&crate::routes::url("main.webhooks", &[("detail", &id)]), 302))
+    Ok(Resp::redirect(
+        &crate::routes::url("main.webhooks", &[("detail", &id)]),
+        302,
+    ))
 }
 
 /// Python `round(x)` to an int (ties to even).
@@ -241,7 +316,10 @@ pub async fn webhook_detail_json(cx: &mut Ctx) -> Result<Resp> {
     )
     .await?;
     logs.reverse();
-    let ms: Vec<i64> = logs.iter().map(|l| round_int(l.f("processing_time").unwrap_or(0.0) * 1000.0)).collect();
+    let ms: Vec<i64> = logs
+        .iter()
+        .map(|l| round_int(l.f("processing_time").unwrap_or(0.0) * 1000.0))
+        .collect();
     let since = (Utc::now() - Duration::hours(24)).naive_utc();
     let count = |statuses: &'static [&'static str]| {
         let id = id.clone();
@@ -266,9 +344,17 @@ pub async fn webhook_detail_json(cx: &mut Ctx) -> Result<Resp> {
         sorted.push(0);
     }
     let p95 = sorted[(sorted.len() - 1).min((sorted.len() as f64 * 0.95) as usize)];
-    let avg = if ms.is_empty() { 0 } else { round_int(ms.iter().sum::<i64>() as f64 / ms.len() as f64) };
+    let avg = if ms.is_empty() {
+        0
+    } else {
+        round_int(ms.iter().sum::<i64>() as f64 / ms.len() as f64)
+    };
     let bad = |l: &Rec| matches!(l.s("status"), Some("failed") | Some("dlq"));
-    let latencies: Vec<Json> = ms.iter().zip(&logs).map(|(m, l)| json!({"ms": m, "ok": !bad(l)})).collect();
+    let latencies: Vec<Json> = ms
+        .iter()
+        .zip(&logs)
+        .map(|(m, l)| json!({"ms": m, "ok": !bad(l)}))
+        .collect();
     let deliveries: Vec<Json> = logs
         .iter()
         .rev()

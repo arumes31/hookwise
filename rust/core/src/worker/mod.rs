@@ -33,12 +33,22 @@ pub struct TaskErr {
 
 impl TaskErr {
     pub fn new(type_name: &str, message: impl Into<String>) -> TaskErr {
-        TaskErr { type_name: type_name.into(), message: message.into(), retryable: None, retry_after_seconds: None }
+        TaskErr {
+            type_name: type_name.into(),
+            message: message.into(),
+            retryable: None,
+            retry_after_seconds: None,
+        }
     }
     pub fn is_connectwise(&self) -> bool {
         matches!(
             self.type_name.as_str(),
-            "ConnectWiseError" | "TicketNotFoundError" | "TicketRequestError" | "TicketCreationRejected" | "TicketCreationOutcomeUnknown" | "ConfigurationRequestError"
+            "ConnectWiseError"
+                | "TicketNotFoundError"
+                | "TicketRequestError"
+                | "TicketCreationRejected"
+                | "TicketCreationOutcomeUnknown"
+                | "ConfigurationRequestError"
         )
     }
 }
@@ -51,14 +61,24 @@ impl std::fmt::Display for TaskErr {
 
 impl From<CwError> for TaskErr {
     fn from(e: CwError) -> TaskErr {
-        TaskErr { type_name: e.type_name.into(), message: e.message, retryable: e.retryable, retry_after_seconds: e.retry_after_seconds }
+        TaskErr {
+            type_name: e.type_name.into(),
+            message: e.message,
+            retryable: e.retryable,
+            retry_after_seconds: e.retry_after_seconds,
+        }
     }
 }
 
 impl From<sqlx::Error> for TaskErr {
     fn from(e: sqlx::Error) -> TaskErr {
         let name = match e.as_database_error().map(|d| d.kind()) {
-            Some(sqlx::error::ErrorKind::UniqueViolation | sqlx::error::ErrorKind::ForeignKeyViolation | sqlx::error::ErrorKind::NotNullViolation | sqlx::error::ErrorKind::CheckViolation) => "IntegrityError",
+            Some(
+                sqlx::error::ErrorKind::UniqueViolation
+                | sqlx::error::ErrorKind::ForeignKeyViolation
+                | sqlx::error::ErrorKind::NotNullViolation
+                | sqlx::error::ErrorKind::CheckViolation,
+            ) => "IntegrityError",
             Some(_) => "DataError",
             None => "OperationalError",
         };
@@ -95,7 +115,10 @@ pub enum Outcome {
 const RESULT_TASKS: [&str; 2] = ["hookwise.run_llm_rca", "hookwise.run_llm_test"];
 
 fn arg(args: &[Json], kwargs: &Map<String, Json>, i: usize, name: &str) -> Json {
-    args.get(i).cloned().or_else(|| kwargs.get(name).cloned()).unwrap_or(Json::Null)
+    args.get(i)
+        .cloned()
+        .or_else(|| kwargs.get(name).cloned())
+        .unwrap_or(Json::Null)
 }
 
 fn opt_str(v: Json) -> Option<String> {
@@ -107,7 +130,13 @@ fn opt_str(v: Json) -> Option<String> {
 }
 
 /// Run one task by its Celery name.
-pub async fn run_task(app: &App, name: &str, args: &[Json], kwargs: &Map<String, Json>, retries: i64) -> Outcome {
+pub async fn run_task(
+    app: &App,
+    name: &str,
+    args: &[Json],
+    kwargs: &Map<String, Json>,
+    retries: i64,
+) -> Outcome {
     let done = |r: Result<Json, TaskErr>| match r {
         Ok(v) => Outcome::Done(v),
         Err(e) => Outcome::Failed(e),
@@ -120,31 +149,58 @@ pub async fn run_task(app: &App, name: &str, args: &[Json], kwargs: &Map<String,
             let source_ip = opt_str(arg(args, kwargs, 3, "source_ip"));
             let headers = Some(arg(args, kwargs, 4, "headers")).filter(|h| !h.is_null());
             let log_id = opt_str(arg(args, kwargs, 5, "log_id"));
-            tasks::process_webhook(app, &config_id, &data, &request_id, source_ip.as_deref(), headers.as_ref(), log_id.as_deref(), retries).await
+            tasks::process_webhook(
+                app,
+                &config_id,
+                &data,
+                &request_id,
+                source_ip.as_deref(),
+                headers.as_ref(),
+                log_id.as_deref(),
+                retries,
+            )
+            .await
         }
         "hookwise.run_llm_rca" => {
             let payload = arg(args, kwargs, 1, "payload");
             let template = opt_str(arg(args, kwargs, 2, "ai_prompt_template"));
             Outcome::Done(tasks::run_llm_rca(&payload, template.as_deref()).await)
         }
-        "hookwise.run_llm_test" => Outcome::Done(tasks::run_llm_test(&opt_str(arg(args, kwargs, 0, "prompt")).unwrap_or_default()).await),
-        "hookwise.dispatch_delivery_outbox" => done(
-            crate::outbox::dispatch_pending(app, 100).await.map(|(d, f)| json!({"dispatched": d, "failed": f})).map_err(TaskErr::from),
+        "hookwise.run_llm_test" => Outcome::Done(
+            tasks::run_llm_test(&opt_str(arg(args, kwargs, 0, "prompt")).unwrap_or_default()).await,
         ),
-        "hookwise.dispatch_customer_webhooks" => done(crate::forwarding::dispatch_customer_deliveries(app, 10).await.map_err(TaskErr::from)),
+        "hookwise.dispatch_delivery_outbox" => done(
+            crate::outbox::dispatch_pending(app, 100)
+                .await
+                .map(|(d, f)| json!({"dispatched": d, "failed": f}))
+                .map_err(TaskErr::from),
+        ),
+        "hookwise.dispatch_customer_webhooks" => done(
+            crate::forwarding::dispatch_customer_deliveries(app, 10)
+                .await
+                .map_err(TaskErr::from),
+        ),
         "hookwise.cleanup_logs" => done(periodic::cleanup_logs(app).await.map(|_| Json::Null)),
         "hookwise.verify_endpoint_health" => {
             periodic::verify_endpoint_health(app).await;
             Outcome::Done(Json::Null)
         }
-        "hookwise.check_webhook_timeouts" => Outcome::Done(periodic::check_webhook_timeouts(app).await),
+        "hookwise.check_webhook_timeouts" => {
+            Outcome::Done(periodic::check_webhook_timeouts(app).await)
+        }
         other => Outcome::Failed(TaskErr::new("NotRegistered", format!("'{other}'"))),
     }
 }
 
 /// Celery's task time limits (CELERY_TASK_TIME_LIMIT, LLM_TIMEOUT + 30 for the LLM tasks).
 fn time_limit(name: &str) -> Duration {
-    let env_int = |k: &str, d: u64| std::env::var(k).ok().filter(|v| !v.is_empty() && v.bytes().all(|b| b.is_ascii_digit())).and_then(|v| v.parse::<u64>().ok()).map_or(d, |v| v.max(1));
+    let env_int = |k: &str, d: u64| {
+        std::env::var(k)
+            .ok()
+            .filter(|v| !v.is_empty() && v.bytes().all(|b| b.is_ascii_digit()))
+            .and_then(|v| v.parse::<u64>().ok())
+            .map_or(d, |v| v.max(1))
+    };
     if RESULT_TASKS.contains(&name) {
         Duration::from_secs(env_int("LLM_TIMEOUT", 900) + 30)
     } else {
@@ -159,9 +215,17 @@ pub async fn execute(app: &App, job: &Json) {
     let args: Vec<Json> = job["args"].as_array().cloned().unwrap_or_default();
     let kwargs: Map<String, Json> = job["kwargs"].as_object().cloned().unwrap_or_default();
     let retries = job["retries"].as_i64().unwrap_or(0);
-    let outcome = match tokio::time::timeout(time_limit(&name), run_task(app, &name, &args, &kwargs, retries)).await {
+    let outcome = match tokio::time::timeout(
+        time_limit(&name),
+        run_task(app, &name, &args, &kwargs, retries),
+    )
+    .await
+    {
         Ok(o) => o,
-        Err(_) => Outcome::Failed(TaskErr::new("TimeLimitExceeded", format!("TimeLimitExceeded({})", time_limit(&name).as_secs()))),
+        Err(_) => Outcome::Failed(TaskErr::new(
+            "TimeLimitExceeded",
+            format!("TimeLimitExceeded({})", time_limit(&name).as_secs()),
+        )),
     };
     match outcome {
         Outcome::Done(v) => {
@@ -179,9 +243,19 @@ pub async fn execute(app: &App, job: &Json) {
             }
         }
         Outcome::Failed(e) => {
-            tracing::error!("Task {name}[{id}] raised unexpected: {}: {}", e.type_name, e.message);
+            tracing::error!(
+                "Task {name}[{id}] raised unexpected: {}: {}",
+                e.type_name,
+                e.message
+            );
             if RESULT_TASKS.contains(&name.as_str()) {
-                let _ = jobs::set_result(&app.redis, &id, "FAILURE", &json!({"exc_type": e.type_name, "exc_message": e.message})).await;
+                let _ = jobs::set_result(
+                    &app.redis,
+                    &id,
+                    "FAILURE",
+                    &json!({"exc_type": e.type_name, "exc_message": e.message}),
+                )
+                .await;
             }
         }
     }
@@ -190,7 +264,9 @@ pub async fn execute(app: &App, job: &Json) {
 /// Move every due job from the scheduled set to the queue (each claimed once by ZREM).
 pub async fn promote_due(redis: &redis::aio::ConnectionManager) -> redis::RedisResult<usize> {
     let mut r = redis.clone();
-    let due: Vec<String> = r.zrangebyscore(jobs::SCHEDULED, "-inf", jobs::now_f64()).await?;
+    let due: Vec<String> = r
+        .zrangebyscore(jobs::SCHEDULED, "-inf", jobs::now_f64())
+        .await?;
     let mut moved = 0;
     for raw in due {
         let removed: i64 = r.zrem(jobs::SCHEDULED, &raw).await?;
@@ -205,9 +281,15 @@ pub async fn promote_due(redis: &redis::aio::ConnectionManager) -> redis::RedisR
 async fn heartbeat(redis: redis::aio::ConnectionManager) {
     let host = std::env::var("HOSTNAME").unwrap_or_else(|_| "worker".into());
     loop {
-        let value = crate::pyjson::dumps(&json!({"hostname": host, "pid": std::process::id(), "at": crate::user_sessions::now_iso()}), crate::pyjson::COMPACT);
+        let value = crate::pyjson::dumps(
+            &json!({"hostname": host, "pid": std::process::id(), "at": crate::user_sessions::now_iso()}),
+            crate::pyjson::COMPACT,
+        );
         let mut r = redis.clone();
-        if let Err(e) = r.set_ex::<_, _, ()>(HEARTBEAT_KEY, value, HEARTBEAT_TTL).await {
+        if let Err(e) = r
+            .set_ex::<_, _, ()>(HEARTBEAT_KEY, value, HEARTBEAT_TTL)
+            .await
+        {
             tracing::warn!("worker heartbeat not written: {e}");
         }
         tokio::time::sleep(HEARTBEAT_EVERY).await;
@@ -217,7 +299,11 @@ async fn heartbeat(redis: redis::aio::ConnectionManager) {
 /// `celery worker`: run queued jobs until the process stops (WORKER_CONCURRENCY at a time).
 pub async fn run_worker() -> anyhow::Result<()> {
     let app = App::start().await?;
-    let concurrency = std::env::var("WORKER_CONCURRENCY").ok().and_then(|v| v.parse::<usize>().ok()).filter(|n| *n > 0).unwrap_or_else(|| std::thread::available_parallelism().map_or(2, |n| n.get()));
+    let concurrency = std::env::var("WORKER_CONCURRENCY")
+        .ok()
+        .and_then(|v| v.parse::<usize>().ok())
+        .filter(|n| *n > 0)
+        .unwrap_or_else(|| std::thread::available_parallelism().map_or(2, |n| n.get()));
     let slots = Arc::new(tokio::sync::Semaphore::new(concurrency));
     tokio::spawn(heartbeat(app.redis.clone()));
     // BRPOP blocks its connection, so it gets one of its own.
@@ -229,7 +315,8 @@ pub async fn run_worker() -> anyhow::Result<()> {
             tracing::warn!("scheduled jobs not promoted: {e}");
         }
         let permit = slots.clone().acquire_owned().await?;
-        let popped: redis::RedisResult<Option<(String, String)>> = blocking.brpop(jobs::QUEUE, 1.0).await;
+        let popped: redis::RedisResult<Option<(String, String)>> =
+            blocking.brpop(jobs::QUEUE, 1.0).await;
         let raw = match popped {
             Ok(Some((_, raw))) => raw,
             Ok(None) => continue,
@@ -259,7 +346,10 @@ pub async fn run_worker() -> anyhow::Result<()> {
 pub const BEAT_SCHEDULE: [(&str, f64); 5] = [
     ("hookwise.cleanup_logs", 86400.0),
     ("hookwise.verify_endpoint_health", 900.0),
-    ("hookwise.check_webhook_timeouts", periodic::CHECK_INTERVAL_SECONDS as f64),
+    (
+        "hookwise.check_webhook_timeouts",
+        periodic::CHECK_INTERVAL_SECONDS as f64,
+    ),
     ("hookwise.dispatch_delivery_outbox", 10.0),
     ("hookwise.dispatch_customer_webhooks", 10.0),
 ];
@@ -273,14 +363,28 @@ pub async fn run_beat() -> anyhow::Result<()> {
     tokio::spawn(async move {
         loop {
             let mut r = hb.clone();
-            let _ = redis::AsyncCommands::set_ex::<_, _, ()>(&mut r, "hookwise:beat:heartbeat", "1", 60).await;
+            let _ = redis::AsyncCommands::set_ex::<_, _, ()>(
+                &mut r,
+                "hookwise:beat:heartbeat",
+                "1",
+                60,
+            )
+            .await;
             tokio::time::sleep(Duration::from_secs(10)).await;
         }
     });
     let start = tokio::time::Instant::now();
-    let mut next: Vec<tokio::time::Instant> = BEAT_SCHEDULE.iter().map(|(_, every)| start + Duration::from_secs_f64(*every)).collect();
+    let mut next: Vec<tokio::time::Instant> = BEAT_SCHEDULE
+        .iter()
+        .map(|(_, every)| start + Duration::from_secs_f64(*every))
+        .collect();
     loop {
-        let (i, due) = next.iter().enumerate().min_by_key(|(_, t)| **t).map(|(i, t)| (i, *t)).expect("schedule");
+        let (i, due) = next
+            .iter()
+            .enumerate()
+            .min_by_key(|(_, t)| **t)
+            .map(|(i, t)| (i, *t))
+            .expect("schedule");
         tokio::time::sleep_until(due).await;
         let (task, every) = BEAT_SCHEDULE[i];
         match jobs::enqueue(&app.redis, task, vec![], Map::new()).await {

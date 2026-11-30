@@ -56,9 +56,20 @@ const DEFENDER_SUMMARY_FIELDS: [&str; 13] = [
     "MitreTechniques",
     "AssignedTo",
 ];
-const DEFENDER_TIMESTAMP_FIELDS: [&str; 3] = ["FirstActivityDateTime", "LastActivityDateTime", "CreatedAt"];
+const DEFENDER_TIMESTAMP_FIELDS: [&str; 3] =
+    ["FirstActivityDateTime", "LastActivityDateTime", "CreatedAt"];
 const DEFENDER_REFERENCE_FIELDS: [&str; 4] = ["AlertId", "IncidentId", "AlertUrl", "IncidentUrl"];
-const APPLICATION_FIELDS: [&str; 9] = ["AppName", "DisplayName", "AppId", "SecretName", "SecretID", "Type", "ServicePrincipalId", "Expires", "Tenant"];
+const APPLICATION_FIELDS: [&str; 9] = [
+    "AppName",
+    "DisplayName",
+    "AppId",
+    "SecretName",
+    "SecretID",
+    "Type",
+    "ServicePrincipalId",
+    "Expires",
+    "Tenant",
+];
 
 /// Python `str.splitlines()`.
 pub fn splitlines(s: &str) -> Vec<String> {
@@ -73,7 +84,8 @@ pub fn splitlines(s: &str) -> Vec<String> {
                 }
                 out.push(std::mem::take(&mut cur));
             }
-            '\n' | '\x0b' | '\x0c' | '\x1c' | '\x1d' | '\x1e' | '\u{85}' | '\u{2028}' | '\u{2029}' => out.push(std::mem::take(&mut cur)),
+            '\n' | '\x0b' | '\x0c' | '\x1c' | '\x1d' | '\x1e' | '\u{85}' | '\u{2028}'
+            | '\u{2029}' => out.push(std::mem::take(&mut cur)),
             c => cur.push(c),
         }
     }
@@ -100,11 +112,15 @@ pub fn parse_exclude_patterns(raw: &str) -> Vec<String> {
 
 /// `filter_cipp_app_certificate_expiry_results(data, patterns)`: (data, excluded names).
 pub fn filter_app_certificate_results(data: &Json, patterns: &[String]) -> (Json, Vec<String>) {
-    let command = get(data, "TaskInfo").filter(|t| t.is_object()).and_then(|t| get(t, "Command"));
+    let command = get(data, "TaskInfo")
+        .filter(|t| t.is_object())
+        .and_then(|t| get(t, "Command"));
     if command.and_then(Json::as_str) != Some(APP_CERTIFICATE_EXPIRY_COMMAND) {
         return (data.clone(), Vec::new());
     }
-    let Some(Json::Array(results)) = get(data, "Results") else { return (data.clone(), Vec::new()) };
+    let Some(Json::Array(results)) = get(data, "Results") else {
+        return (data.clone(), Vec::new());
+    };
     if patterns.is_empty() {
         return (data.clone(), Vec::new());
     }
@@ -112,7 +128,11 @@ pub fn filter_app_certificate_results(data: &Json, patterns: &[String]) -> (Json
     let mut included = Vec::new();
     let mut excluded = Vec::new();
     for item in results {
-        let raw = item.as_object().and_then(|m| m.get("DisplayName").filter(|v| crate::jsonpath::truthy(v)).or_else(|| m.get("AppName")));
+        let raw = item.as_object().and_then(|m| {
+            m.get("DisplayName")
+                .filter(|v| crate::jsonpath::truthy(v))
+                .or_else(|| m.get("AppName"))
+        });
         let name = match raw {
             Some(Json::Null) | None => String::new(),
             Some(v) => py_strip(&py_str(v)),
@@ -132,7 +152,9 @@ pub fn filter_app_certificate_results(data: &Json, patterns: &[String]) -> (Json
 }
 
 fn normalize_escapes(s: &str) -> String {
-    s.replace("\\r\\n", "\n").replace("\\n", "\n").replace("\\t", "\t")
+    s.replace("\\r\\n", "\n")
+        .replace("\\n", "\n")
+        .replace("\\t", "\t")
 }
 
 fn has_value(v: &Json) -> bool {
@@ -146,7 +168,14 @@ fn has_value(v: &Json) -> bool {
 }
 
 fn pretty(v: &Json) -> String {
-    crate::pyjson::dumps(v, crate::pyjson::Opts { ensure_ascii: false, indent: Some(2), ..crate::pyjson::DUMPS })
+    crate::pyjson::dumps(
+        v,
+        crate::pyjson::Opts {
+            ensure_ascii: false,
+            indent: Some(2),
+            ..crate::pyjson::DUMPS
+        },
+    )
 }
 
 fn format_value(v: &Json) -> String {
@@ -172,7 +201,10 @@ fn humanize_key(key: &str) -> String {
     let cs: Vec<char> = key.chars().collect();
     let mut spaced = String::new();
     for (i, c) in cs.iter().enumerate() {
-        if i > 0 && c.is_ascii_uppercase() && (cs[i - 1].is_ascii_lowercase() || cs[i - 1].is_ascii_digit()) {
+        if i > 0
+            && c.is_ascii_uppercase()
+            && (cs[i - 1].is_ascii_lowercase() || cs[i - 1].is_ascii_digit())
+        {
             spaced.push(' ');
         }
         spaced.push(*c);
@@ -183,10 +215,20 @@ fn humanize_key(key: &str) -> String {
 fn labeled(key: &str, v: &Json) -> Vec<String> {
     let f = format_value(v);
     let label = humanize_key(key);
-    if f.contains('\n') { vec![format!("{label}:"), f] } else { vec![format!("{label}: {f}")] }
+    if f.contains('\n') {
+        vec![format!("{label}:"), f]
+    } else {
+        vec![format!("{label}: {f}")]
+    }
 }
 
-fn field_section(out: &mut Vec<String>, title: &str, item: &Map<String, Json>, fields: &[String], consumed: &mut Vec<String>) {
+fn field_section(
+    out: &mut Vec<String>,
+    title: &str,
+    item: &Map<String, Json>,
+    fields: &[String],
+    consumed: &mut Vec<String>,
+) {
     let mut lines = Vec::new();
     for k in fields {
         consumed.push(k.clone());
@@ -204,13 +246,36 @@ fn field_section(out: &mut Vec<String>, title: &str, item: &Map<String, Json>, f
     }
 }
 
-fn body_section(out: &mut Vec<String>, title: &str, item: &Map<String, Json>, key: &str, consumed: &mut Vec<String>, bullets: bool) {
+fn body_section(
+    out: &mut Vec<String>,
+    title: &str,
+    item: &Map<String, Json>,
+    key: &str,
+    consumed: &mut Vec<String>,
+    bullets: bool,
+) {
     consumed.push(key.into());
-    let Some(v) = item.get(key).filter(|v| has_value(v)) else { return };
+    let Some(v) = item.get(key).filter(|v| has_value(v)) else {
+        return;
+    };
     let mut body = format_value(v);
     if bullets {
-        let lines: Vec<String> = splitlines(&body).iter().map(|l| py_strip(l)).filter(|l| !l.is_empty()).collect();
-        body = lines.iter().map(|l| if is_bullet(l) { l.clone() } else { format!("- {l}") }).collect::<Vec<_>>().join("\n");
+        let lines: Vec<String> = splitlines(&body)
+            .iter()
+            .map(|l| py_strip(l))
+            .filter(|l| !l.is_empty())
+            .collect();
+        body = lines
+            .iter()
+            .map(|l| {
+                if is_bullet(l) {
+                    l.clone()
+                } else {
+                    format!("- {l}")
+                }
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
     }
     if !out.is_empty() {
         out.push(String::new());
@@ -258,15 +323,57 @@ fn format_item(item: &Json, index: usize, command: &str) -> String {
     };
     let mut consumed: Vec<String> = Vec::new();
     if is_def {
-        field_section(&mut out, "ALERT DETAILS", m, &strs(&DEFENDER_SUMMARY_FIELDS), &mut consumed);
-        field_section(&mut out, "TIMESTAMPS", m, &strs(&DEFENDER_TIMESTAMP_FIELDS), &mut consumed);
-        body_section(&mut out, "DESCRIPTION", m, "Description", &mut consumed, false);
-        body_section(&mut out, "RECOMMENDED ACTIONS", m, "RecommendedActions", &mut consumed, true);
-        field_section(&mut out, "REFERENCES", m, &strs(&DEFENDER_REFERENCE_FIELDS), &mut consumed);
+        field_section(
+            &mut out,
+            "ALERT DETAILS",
+            m,
+            &strs(&DEFENDER_SUMMARY_FIELDS),
+            &mut consumed,
+        );
+        field_section(
+            &mut out,
+            "TIMESTAMPS",
+            m,
+            &strs(&DEFENDER_TIMESTAMP_FIELDS),
+            &mut consumed,
+        );
+        body_section(
+            &mut out,
+            "DESCRIPTION",
+            m,
+            "Description",
+            &mut consumed,
+            false,
+        );
+        body_section(
+            &mut out,
+            "RECOMMENDED ACTIONS",
+            m,
+            "RecommendedActions",
+            &mut consumed,
+            true,
+        );
+        field_section(
+            &mut out,
+            "REFERENCES",
+            m,
+            &strs(&DEFENDER_REFERENCE_FIELDS),
+            &mut consumed,
+        );
     } else if is_app {
-        field_section(&mut out, "APPLICATION DETAILS", m, &strs(&APPLICATION_FIELDS), &mut consumed);
+        field_section(
+            &mut out,
+            "APPLICATION DETAILS",
+            m,
+            &strs(&APPLICATION_FIELDS),
+            &mut consumed,
+        );
     }
-    let remaining: Vec<String> = m.iter().filter(|(k, v)| !consumed.contains(k) && has_value(v)).map(|(k, _)| k.clone()).collect();
+    let remaining: Vec<String> = m
+        .iter()
+        .filter(|(k, v)| !consumed.contains(k) && has_value(v))
+        .map(|(k, _)| k.clone())
+        .collect();
     if !remaining.is_empty() {
         field_section(&mut out, "DETAILS", m, &remaining, &mut consumed);
     }
@@ -280,12 +387,21 @@ pub fn format_results(data: &Json) -> String {
         return "No alert results were returned.".into();
     }
     let results = results.expect("checked");
-    let command = get(data, "TaskInfo").filter(|t| t.is_object()).and_then(|t| get(t, "Command")).map_or(String::new(), py_str);
+    let command = get(data, "TaskInfo")
+        .filter(|t| t.is_object())
+        .and_then(|t| get(t, "Command"))
+        .map_or(String::new(), py_str);
     let items: Vec<Json> = match results {
         Json::Array(a) => a.clone(),
         other => vec![other.clone()],
     };
-    items.iter().enumerate().map(|(i, it)| format_item(it, i + 1, &command)).filter(|b| !b.is_empty()).collect::<Vec<_>>().join("\n\n")
+    items
+        .iter()
+        .enumerate()
+        .map(|(i, it)| format_item(it, i + 1, &command))
+        .filter(|b| !b.is_empty())
+        .collect::<Vec<_>>()
+        .join("\n\n")
 }
 
 #[cfg(test)]
@@ -301,7 +417,8 @@ mod tests {
             "INCIDENT 1\n\nALERT DETAILS\n\nTitle: Bad\n\nRECOMMENDED ACTIONS\n\n- Do x\n2. y\n\nREFERENCES\n\nIncident ID: 7\n\nDETAILS\n\nCustom Field X: z"
         );
         let app = json!({"TaskInfo": {"Command": "Get-CIPPAlertAppCertificateExpiry"}, "Results": [{"DisplayName": "Old App"}, {"AppName": "Keep"}]});
-        let (f, ex) = filter_app_certificate_results(&app, &parse_exclude_patterns("old *\n\nOLD *"));
+        let (f, ex) =
+            filter_app_certificate_results(&app, &parse_exclude_patterns("old *\n\nOLD *"));
         assert_eq!(ex, vec!["Old App".to_string()]);
         assert_eq!(f["Results"], json!([{"AppName": "Keep"}]));
     }

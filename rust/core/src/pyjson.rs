@@ -16,13 +16,37 @@ pub struct Opts {
 }
 
 /// `json.dumps(v)`: `", "` and `": "`, ensure_ascii, insertion order.
-pub const DUMPS: Opts = Opts { sort_keys: false, ensure_ascii: true, item_sep: ", ", key_sep: ": ", indent: None };
+pub const DUMPS: Opts = Opts {
+    sort_keys: false,
+    ensure_ascii: true,
+    item_sep: ", ",
+    key_sep: ": ",
+    indent: None,
+};
 /// Flask `jsonify` outside debug: compact, sorted keys, ensure_ascii.
-pub const JSONIFY: Opts = Opts { sort_keys: true, ensure_ascii: true, item_sep: ",", key_sep: ":", indent: None };
+pub const JSONIFY: Opts = Opts {
+    sort_keys: true,
+    ensure_ascii: true,
+    item_sep: ",",
+    key_sep: ":",
+    indent: None,
+};
 /// Flask `app.json.dumps` (the `tojson` filter, session serializer): sorted keys, default separators.
-pub const FLASK_DUMPS: Opts = Opts { sort_keys: true, ensure_ascii: true, item_sep: ", ", key_sep: ": ", indent: None };
+pub const FLASK_DUMPS: Opts = Opts {
+    sort_keys: true,
+    ensure_ascii: true,
+    item_sep: ", ",
+    key_sep: ": ",
+    indent: None,
+};
 /// `json.dumps(v, separators=(",", ":"))`.
-pub const COMPACT: Opts = Opts { sort_keys: false, ensure_ascii: true, item_sep: ",", key_sep: ":", indent: None };
+pub const COMPACT: Opts = Opts {
+    sort_keys: false,
+    ensure_ascii: true,
+    item_sep: ",",
+    key_sep: ":",
+    indent: None,
+};
 
 pub fn dumps(v: &Value, o: Opts) -> String {
     let mut out = String::new();
@@ -63,7 +87,11 @@ fn write(out: &mut String, v: &Value, o: Opts, level: usize) {
 
 fn item_sep(o: Opts) -> &'static str {
     // With an indent Python drops the trailing space of the default item separator.
-    if o.indent.is_some() && o.item_sep == ", " { "," } else { o.item_sep }
+    if o.indent.is_some() && o.item_sep == ", " {
+        ","
+    } else {
+        o.item_sep
+    }
 }
 
 fn newline(out: &mut String, o: Opts, level: usize) {
@@ -144,21 +172,35 @@ pub fn float_repr(f: f64) -> String {
         return "NaN".into();
     }
     if f.is_infinite() {
-        return if f > 0.0 { "Infinity".into() } else { "-Infinity".into() };
+        return if f > 0.0 {
+            "Infinity".into()
+        } else {
+            "-Infinity".into()
+        };
     }
     if f == 0.0 {
-        return if f.is_sign_negative() { "-0.0".into() } else { "0.0".into() };
+        return if f.is_sign_negative() {
+            "-0.0".into()
+        } else {
+            "0.0".into()
+        };
     }
     // Rust's `{:e}` gives the shortest round-trip digits, as Python's repr does.
     let sci = format!("{f:e}");
     let (mantissa, exp) = sci.split_once('e').expect("exponent");
     let exp: i32 = exp.parse().expect("exponent digits");
-    let (sign, mantissa) = mantissa.strip_prefix('-').map_or(("", mantissa), |m| ("-", m));
+    let (sign, mantissa) = mantissa
+        .strip_prefix('-')
+        .map_or(("", mantissa), |m| ("-", m));
     let digits: String = mantissa.chars().filter(|c| *c != '.').collect();
     let decpt = exp + 1;
     if decpt <= -4 || decpt > 16 {
         let rest = &digits[1..];
-        let frac = if rest.is_empty() { String::new() } else { format!(".{rest}") };
+        let frac = if rest.is_empty() {
+            String::new()
+        } else {
+            format!(".{rest}")
+        };
         let esign = if exp < 0 { '-' } else { '+' };
         return format!("{sign}{}{frac}e{esign}{:02}", &digits[..1], exp.abs());
     }
@@ -167,7 +209,11 @@ pub fn float_repr(f: f64) -> String {
     } else if decpt as usize >= digits.len() {
         format!("{}{}.0", digits, "0".repeat(decpt as usize - digits.len()))
     } else {
-        format!("{}.{}", &digits[..decpt as usize], &digits[decpt as usize..])
+        format!(
+            "{}.{}",
+            &digits[..decpt as usize],
+            &digits[decpt as usize..]
+        )
     };
     format!("{sign}{s}")
 }
@@ -203,10 +249,26 @@ mod tests {
     #[test]
     fn dumps_matches_python() {
         let v: Value = loads(r#"{"b": 1.50, "a": [1, "é✓", null, true], "c": {}}"#).unwrap();
-        assert_eq!(dumps(&v, DUMPS), "{\"b\": 1.5, \"a\": [1, \"\\u00e9\\u2713\", null, true], \"c\": {}}");
-        assert_eq!(dumps(&v, JSONIFY), "{\"a\":[1,\"\\u00e9\\u2713\",null,true],\"b\":1.5,\"c\":{}}");
-        let o = Opts { ensure_ascii: false, indent: Some(2), ..DUMPS };
-        assert_eq!(dumps(&json!({"x": [1, 2]}), o), "{\n  \"x\": [\n    1,\n    2\n  ]\n}");
-        assert_eq!(dumps(&json!("\u{1f600}\u{7f}"), DUMPS), "\"\\ud83d\\ude00\\u007f\"");
+        assert_eq!(
+            dumps(&v, DUMPS),
+            "{\"b\": 1.5, \"a\": [1, \"\\u00e9\\u2713\", null, true], \"c\": {}}"
+        );
+        assert_eq!(
+            dumps(&v, JSONIFY),
+            "{\"a\":[1,\"\\u00e9\\u2713\",null,true],\"b\":1.5,\"c\":{}}"
+        );
+        let o = Opts {
+            ensure_ascii: false,
+            indent: Some(2),
+            ..DUMPS
+        };
+        assert_eq!(
+            dumps(&json!({"x": [1, 2]}), o),
+            "{\n  \"x\": [\n    1,\n    2\n  ]\n}"
+        );
+        assert_eq!(
+            dumps(&json!("\u{1f600}\u{7f}"), DUMPS),
+            "\"\\ud83d\\ude00\\u007f\""
+        );
     }
 }

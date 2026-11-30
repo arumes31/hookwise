@@ -28,24 +28,56 @@ pub fn now_iso() -> String {
 
 /// `time.time()` as the JSON number Python stores.
 pub fn time_number() -> Json {
-    let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs_f64();
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs_f64();
     float_json(secs)
 }
 
 pub fn float_json(f: f64) -> Json {
-    Json::Number(serde_json::Number::from_string_unchecked(pyjson::float_repr(f)))
+    Json::Number(serde_json::Number::from_string_unchecked(
+        pyjson::float_repr(f),
+    ))
 }
 
 fn request_metadata(cx: &Ctx) -> (String, String) {
-    let forwarded = cx.header("x-forwarded-for").unwrap_or("").split(',').next().unwrap_or("").trim().to_string();
-    let ip = if !forwarded.is_empty() { forwarded } else if cx.remote_addr.is_empty() { "Unknown".into() } else { cx.remote_addr.clone() };
-    let ua = cx.header("user-agent").filter(|u| !u.is_empty()).unwrap_or("Unknown browser");
-    (ip.chars().take(64).collect(), ua.chars().take(300).collect())
+    let forwarded = cx
+        .header("x-forwarded-for")
+        .unwrap_or("")
+        .split(',')
+        .next()
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    let ip = if !forwarded.is_empty() {
+        forwarded
+    } else if cx.remote_addr.is_empty() {
+        "Unknown".into()
+    } else {
+        cx.remote_addr.clone()
+    };
+    let ua = cx
+        .header("user-agent")
+        .filter(|u| !u.is_empty())
+        .unwrap_or("Unknown browser");
+    (
+        ip.chars().take(64).collect(),
+        ua.chars().take(300).collect(),
+    )
 }
 
 async fn write(cx: &Ctx, record: &Map<String, Json>) -> redis::RedisResult<()> {
-    let id = record.get("id").and_then(Json::as_str).unwrap_or_default().to_string();
-    let user_id = record.get("user_id").and_then(Json::as_str).unwrap_or_default().to_string();
+    let id = record
+        .get("id")
+        .and_then(Json::as_str)
+        .unwrap_or_default()
+        .to_string();
+    let user_id = record
+        .get("user_id")
+        .and_then(Json::as_str)
+        .unwrap_or_default()
+        .to_string();
     let payload = pyjson::dumps(&Json::Object(record.clone()), pyjson::COMPACT);
     let mut r = cx.app.redis.clone();
     redis::pipe()
@@ -53,7 +85,10 @@ async fn write(cx: &Ctx, record: &Map<String, Json>) -> redis::RedisResult<()> {
         .ignore()
         .sadd(format!("{USER_SET_PREFIX}{user_id}"), &id)
         .ignore()
-        .expire(format!("{USER_SET_PREFIX}{user_id}"), RETENTION_SECONDS as i64)
+        .expire(
+            format!("{USER_SET_PREFIX}{user_id}"),
+            RETENTION_SECONDS as i64,
+        )
         .ignore()
         .query_async::<()>(&mut r)
         .await
@@ -71,7 +106,10 @@ pub async fn start(cx: &mut Ctx, user: &User) -> String {
     let session_id = token_urlsafe(32);
     let ts = now_iso();
     let (ip, ua) = request_metadata(cx);
-    let source = { let q = user.quelle(); if q.is_empty() { "local".to_string() } else { q } };
+    let source = {
+        let q = user.quelle();
+        if q.is_empty() { "local".to_string() } else { q }
+    };
     let mut record = Map::new();
     record.insert("id".into(), json!(session_id));
     record.insert("user_id".into(), json!(user.id));
@@ -86,7 +124,8 @@ pub async fn start(cx: &mut Ctx, user: &User) -> String {
     cx.session.set(SESSION_STARTED_AT, time_number());
     let mut r = cx.app.redis.clone();
     let res: redis::RedisResult<()> = async {
-        r.del::<_, ()>(format!("{REVOKED_PREFIX}{session_id}")).await?;
+        r.del::<_, ()>(format!("{REVOKED_PREFIX}{session_id}"))
+            .await?;
         write(cx, &record).await
     }
     .await;
@@ -119,13 +158,26 @@ fn as_id(v: &Json) -> String {
 
 /// `ensure_user_session()`.
 pub async fn ensure(cx: &mut Ctx) -> bool {
-    let Some(user_id) = cx.session.get("user_id").filter(|v| crate::rbac::truthy(v)).cloned() else { return false };
+    let Some(user_id) = cx
+        .session
+        .get("user_id")
+        .filter(|v| crate::rbac::truthy(v))
+        .cloned()
+    else {
+        return false;
+    };
     let user_id = as_id(&user_id);
-    let session_id = cx.session.get("session_id").filter(|v| crate::rbac::truthy(v)).map(as_id);
+    let session_id = cx
+        .session
+        .get("session_id")
+        .filter(|v| crate::rbac::truthy(v))
+        .map(as_id);
     let user = User::get(&cx.app.db, &user_id).await.ok().flatten();
     match &user {
         None => {
-            if session_id.is_some() || cx.session.get("perms_uid").and_then(Json::as_str) == Some(user_id.as_str()) {
+            if session_id.is_some()
+                || cx.session.get("perms_uid").and_then(Json::as_str) == Some(user_id.as_str())
+            {
                 return false;
             }
         }
@@ -170,9 +222,15 @@ pub async fn ensure(cx: &mut Ctx) -> bool {
         if record.get("user_id").map(as_id).as_deref() != Some(user_id.as_str()) {
             return Ok(false);
         }
-        let last_seen = record.get("last_seen_at").and_then(Json::as_str).unwrap_or_default().to_string();
+        let last_seen = record
+            .get("last_seen_at")
+            .and_then(Json::as_str)
+            .unwrap_or_default()
+            .to_string();
         let last_seen = DateTime::parse_from_rfc3339(&last_seen)?;
-        if (Utc::now() - last_seen.with_timezone(&Utc)).num_milliseconds() >= TOUCH_INTERVAL_SECONDS * 1000 {
+        if (Utc::now() - last_seen.with_timezone(&Utc)).num_milliseconds()
+            >= TOUCH_INTERVAL_SECONDS * 1000
+        {
             let (ip, ua) = request_metadata(cx);
             record.insert("last_seen_at".into(), json!(now_iso()));
             record.insert("ip_address".into(), json!(ip));
@@ -193,7 +251,12 @@ pub async fn ensure(cx: &mut Ctx) -> bool {
 
 /// `list_user_sessions(user_id)`.
 pub async fn list(cx: &mut Ctx, user_id: &str) -> Vec<Map<String, Json>> {
-    let current = cx.session.get("session_id").filter(|v| crate::rbac::truthy(v)).map(as_id).unwrap_or_default();
+    let current = cx
+        .session
+        .get("session_id")
+        .filter(|v| crate::rbac::truthy(v))
+        .map(as_id)
+        .unwrap_or_default();
     let mut records: Vec<Map<String, Json>> = Vec::new();
     let res: anyhow::Result<()> = async {
         let mut r = cx.app.redis.clone();
@@ -201,10 +264,13 @@ pub async fn list(cx: &mut Ctx, user_id: &str) -> Vec<Map<String, Json>> {
         for sid in members {
             let raw: Option<String> = r.get(format!("{SESSION_PREFIX}{sid}")).await?;
             let Some(raw) = raw else {
-                r.srem::<_, _, ()>(format!("{USER_SET_PREFIX}{user_id}"), &sid).await?;
+                r.srem::<_, _, ()>(format!("{USER_SET_PREFIX}{user_id}"), &sid)
+                    .await?;
                 continue;
             };
-            let Json::Object(mut rec) = pyjson::loads(&raw)? else { continue };
+            let Json::Object(mut rec) = pyjson::loads(&raw)? else {
+                continue;
+            };
             if rec.get("user_id").map(as_id).as_deref() != Some(user_id) {
                 continue;
             }
@@ -217,11 +283,25 @@ pub async fn list(cx: &mut Ctx, user_id: &str) -> Vec<Map<String, Json>> {
     if let Err(e) = res {
         tracing::error!("Unable to list active user sessions: {e:#}");
     }
-    if !current.is_empty() && !records.iter().any(|r| r.get("current") == Some(&json!(true))) {
+    if !current.is_empty()
+        && !records
+            .iter()
+            .any(|r| r.get("current") == Some(&json!(true)))
+    {
         let ts = now_iso();
         let (ip, ua) = request_metadata(cx);
-        let username = cx.session.get("username").filter(|v| crate::rbac::truthy(v)).map(as_id).unwrap_or_default();
-        let source = cx.session.get("auth_source").filter(|v| crate::rbac::truthy(v)).map(as_id).unwrap_or_else(|| "local".into());
+        let username = cx
+            .session
+            .get("username")
+            .filter(|v| crate::rbac::truthy(v))
+            .map(as_id)
+            .unwrap_or_default();
+        let source = cx
+            .session
+            .get("auth_source")
+            .filter(|v| crate::rbac::truthy(v))
+            .map(as_id)
+            .unwrap_or_else(|| "local".into());
         let mut rec = Map::new();
         rec.insert("id".into(), json!(current));
         rec.insert("user_id".into(), json!(user_id));
@@ -236,7 +316,15 @@ pub async fn list(cx: &mut Ctx, user_id: &str) -> Vec<Map<String, Json>> {
     }
     // Python sorts by (not current, str(created_at)); smembers order breaks ties, as there.
     records.sort_by(|a, b| {
-        let key = |r: &Map<String, Json>| (r.get("current") != Some(&json!(true)), r.get("created_at").and_then(Json::as_str).unwrap_or("").to_string());
+        let key = |r: &Map<String, Json>| {
+            (
+                r.get("current") != Some(&json!(true)),
+                r.get("created_at")
+                    .and_then(Json::as_str)
+                    .unwrap_or("")
+                    .to_string(),
+            )
+        };
         key(a).cmp(&key(b))
     });
     records
@@ -253,7 +341,11 @@ pub async fn revoke(cx: &Ctx, user_id: &str, session_id: &str) -> bool {
             return Ok(false);
         }
         redis::pipe()
-            .set_ex(format!("{REVOKED_PREFIX}{session_id}"), "1", RETENTION_SECONDS)
+            .set_ex(
+                format!("{REVOKED_PREFIX}{session_id}"),
+                "1",
+                RETENTION_SECONDS,
+            )
             .ignore()
             .del(format!("{SESSION_PREFIX}{session_id}"))
             .ignore()
@@ -271,7 +363,11 @@ pub async fn revoke(cx: &Ctx, user_id: &str, session_id: &str) -> bool {
 }
 
 /// `revoke_other_sessions(user_id, current_session_id)`; Err is SessionRevocationError.
-pub async fn revoke_others(cx: &mut Ctx, user_id: &str, current: &str) -> Result<usize, RevocationError> {
+pub async fn revoke_others(
+    cx: &mut Ctx,
+    user_id: &str,
+    current: &str,
+) -> Result<usize, RevocationError> {
     let res: anyhow::Result<std::result::Result<usize, RevocationError>> = async {
         let mut r = cx.app.redis.clone();
         let user_key = format!("{USER_SET_PREFIX}{user_id}");
@@ -288,19 +384,38 @@ pub async fn revoke_others(cx: &mut Ctx, user_id: &str, current: &str) -> Result
             };
             let rec = pyjson::loads(&raw)?;
             if rec.get("user_id").map(as_id).as_deref() != Some(user_id) {
-                return Ok(Err(RevocationError("Session registry ownership mismatch".into())));
+                return Ok(Err(RevocationError(
+                    "Session registry ownership mismatch".into(),
+                )));
             }
             targets.push(sid);
         }
-        let revoked_at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs_f64();
-        r.set_ex::<_, _, ()>(format!("{ACCOUNT_REVOKED_PREFIX}{user_id}"), pyjson::float_repr(revoked_at), RETENTION_SECONDS).await?;
-        r.set_ex::<_, _, ()>(format!("{ACCOUNT_REVOKED_BY_PREFIX}{user_id}"), if current.is_empty() { "-" } else { current }, RETENTION_SECONDS).await?;
-        if !current.is_empty() && cx.session.get("session_id").map(as_id).as_deref() == Some(current) {
+        let revoked_at = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs_f64();
+        r.set_ex::<_, _, ()>(
+            format!("{ACCOUNT_REVOKED_PREFIX}{user_id}"),
+            pyjson::float_repr(revoked_at),
+            RETENTION_SECONDS,
+        )
+        .await?;
+        r.set_ex::<_, _, ()>(
+            format!("{ACCOUNT_REVOKED_BY_PREFIX}{user_id}"),
+            if current.is_empty() { "-" } else { current },
+            RETENTION_SECONDS,
+        )
+        .await?;
+        if !current.is_empty()
+            && cx.session.get("session_id").map(as_id).as_deref() == Some(current)
+        {
             cx.session.set(SESSION_STARTED_AT, float_json(revoked_at));
         }
         let marker: Option<String> = r.get(format!("{ACCOUNT_REVOKED_PREFIX}{user_id}")).await?;
         if marker.is_none_or(|m| m.is_empty()) {
-            return Ok(Err(RevocationError("Account-wide session revocation could not be verified".into())));
+            return Ok(Err(RevocationError(
+                "Account-wide session revocation could not be verified".into(),
+            )));
         }
         if targets.is_empty() && stale.is_empty() {
             return Ok(Ok(0));
@@ -310,7 +425,8 @@ pub async fn revoke_others(cx: &mut Ctx, user_id: &str, current: &str) -> Result
             pipe.srem(&user_key, sid).ignore();
         }
         for sid in &targets {
-            pipe.set_ex(format!("{REVOKED_PREFIX}{sid}"), "1", RETENTION_SECONDS).ignore();
+            pipe.set_ex(format!("{REVOKED_PREFIX}{sid}"), "1", RETENTION_SECONDS)
+                .ignore();
             pipe.del(format!("{SESSION_PREFIX}{sid}")).ignore();
             pipe.srem(&user_key, sid).ignore();
         }
@@ -320,11 +436,15 @@ pub async fn revoke_others(cx: &mut Ctx, user_id: &str, current: &str) -> Result
             let still: Option<String> = r.get(format!("{SESSION_PREFIX}{sid}")).await?;
             let marked: Option<String> = r.get(format!("{REVOKED_PREFIX}{sid}")).await?;
             if still.is_some() || marked.is_none_or(|m| m.is_empty()) || remaining.contains(sid) {
-                return Ok(Err(RevocationError("Session revocation could not be verified".into())));
+                return Ok(Err(RevocationError(
+                    "Session revocation could not be verified".into(),
+                )));
             }
         }
         if stale.iter().any(|s| remaining.contains(s)) {
-            return Ok(Err(RevocationError("Stale session registry entries could not be removed".into())));
+            return Ok(Err(RevocationError(
+                "Stale session registry entries could not be removed".into(),
+            )));
         }
         Ok(Ok(targets.len()))
     }
@@ -344,26 +464,51 @@ pub async fn revoke_others(cx: &mut Ctx, user_id: &str, current: &str) -> Result
 
 /// `revoke_current_session()` during logout.
 pub async fn revoke_current(cx: &mut Ctx) {
-    let uid = cx.session.get("user_id").filter(|v| crate::rbac::truthy(v)).map(as_id);
-    let sid = cx.session.get("session_id").filter(|v| crate::rbac::truthy(v)).map(as_id);
+    let uid = cx
+        .session
+        .get("user_id")
+        .filter(|v| crate::rbac::truthy(v))
+        .map(as_id);
+    let sid = cx
+        .session
+        .get("session_id")
+        .filter(|v| crate::rbac::truthy(v))
+        .map(as_id);
     if let (Some(u), Some(s)) = (uid, sid) {
         revoke(cx, &u, &s).await;
     }
 }
 
 /// `session_revoked(session_id)` for Socket.IO.
-pub async fn session_revoked(cx_redis: &mut redis::aio::ConnectionManager, session_id: &str) -> bool {
-    let v: Option<String> = cx_redis.get(format!("{REVOKED_PREFIX}{session_id}")).await.unwrap_or(None);
+pub async fn session_revoked(
+    cx_redis: &mut redis::aio::ConnectionManager,
+    session_id: &str,
+) -> bool {
+    let v: Option<String> = cx_redis
+        .get(format!("{REVOKED_PREFIX}{session_id}"))
+        .await
+        .unwrap_or(None);
     v.is_some_and(|s| !s.is_empty())
 }
 
 /// `session_superseded(user_id, session_id, started_at)`.
-pub async fn session_superseded(r: &mut redis::aio::ConnectionManager, user_id: &str, session_id: Option<&str>, started_at: Option<f64>) -> bool {
-    let raw: Option<String> = r.get(format!("{ACCOUNT_REVOKED_PREFIX}{user_id}")).await.unwrap_or(None);
+pub async fn session_superseded(
+    r: &mut redis::aio::ConnectionManager,
+    user_id: &str,
+    session_id: Option<&str>,
+    started_at: Option<f64>,
+) -> bool {
+    let raw: Option<String> = r
+        .get(format!("{ACCOUNT_REVOKED_PREFIX}{user_id}"))
+        .await
+        .unwrap_or(None);
     let Some(raw) = raw else { return false };
     let at = raw.parse::<f64>().unwrap_or(f64::INFINITY);
     if let Some(sid) = session_id.filter(|s| !s.is_empty()) {
-        let by: Option<String> = r.get(format!("{ACCOUNT_REVOKED_BY_PREFIX}{user_id}")).await.unwrap_or(None);
+        let by: Option<String> = r
+            .get(format!("{ACCOUNT_REVOKED_BY_PREFIX}{user_id}"))
+            .await
+            .unwrap_or(None);
         if by.as_deref() == Some(sid) {
             return false;
         }

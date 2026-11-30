@@ -37,9 +37,16 @@ fn page_title(endpoint: &str) -> &'static str {
 
 /// Run the app's context processors into `ctx` (template variables override them later).
 pub async fn processors(cx: &mut Ctx, ctx: &mut BTreeMap<String, Value>) -> Result<()> {
-    ctx.insert("page_title".into(), Value::from(page_title(cx.endpoint.unwrap_or(""))));
-    let partial = cx.header("hx-request").unwrap_or("").to_lowercase() == "true" || cx.arg("partial") == Some("true");
-    let signed_in = cx.session.get("user_id").is_some_and(|v| !v.is_null() && v != &json!("") && v != &json!(0) && v != &json!(false));
+    ctx.insert(
+        "page_title".into(),
+        Value::from(page_title(cx.endpoint.unwrap_or(""))),
+    );
+    let partial = cx.header("hx-request").unwrap_or("").to_lowercase() == "true"
+        || cx.arg("partial") == Some("true");
+    let signed_in = cx
+        .session
+        .get("user_id")
+        .is_some_and(|v| !v.is_null() && v != &json!("") && v != &json!(0) && v != &json!(false));
     let mut notifications = Vec::new();
     if signed_in && !partial {
         match navigation_notifications(cx).await {
@@ -47,14 +54,33 @@ pub async fn processors(cx: &mut Ctx, ctx: &mut BTreeMap<String, Value>) -> Resu
             Err(e) => tracing::error!("Unable to load navigation notifications: {e:?}"),
         }
     }
-    ctx.insert("navigation_notifications".into(), Value::from_serialize(&notifications));
+    ctx.insert(
+        "navigation_notifications".into(),
+        Value::from_serialize(&notifications),
+    );
     let all = cx.app.rbac_mode() == "off";
-    let perms: Vec<String> = if all { crate::rbac::ALL_PERMISSIONS.iter().map(|s| s.to_string()).collect() } else { crate::rbac::current_permissions(cx).await?.into_iter().collect() };
+    let perms: Vec<String> = if all {
+        crate::rbac::ALL_PERMISSIONS
+            .iter()
+            .map(|s| s.to_string())
+            .collect()
+    } else {
+        crate::rbac::current_permissions(cx)
+            .await?
+            .into_iter()
+            .collect()
+    };
     let mut sorted = perms.clone();
     sorted.sort();
     let joined = sorted.join(" ");
-    ctx.insert("hw_rechte".into(), Value::from_function(move || joined.clone()));
-    ctx.insert("hw_kann".into(), Value::from_function(move |p: String| all || perms.contains(&p)));
+    ctx.insert(
+        "hw_rechte".into(),
+        Value::from_function(move || joined.clone()),
+    );
+    ctx.insert(
+        "hw_kann".into(),
+        Value::from_function(move |p: String| all || perms.contains(&p)),
+    );
     Ok(())
 }
 

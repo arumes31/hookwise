@@ -25,7 +25,11 @@ pub async fn stage_delivery(
     headers: Option<&Json>,
 ) -> anyhow::Result<Staged> {
     crate::forwarding::stage_customer_deliveries(tx, log_id, config_id, request_id, data).await?;
-    let cw_enabled: Option<bool> = sqlx::query_scalar("SELECT connectwise_delivery_enabled FROM webhook_config WHERE id = $1").bind(config_id).fetch_optional(&mut *tx).await?;
+    let cw_enabled: Option<bool> =
+        sqlx::query_scalar("SELECT connectwise_delivery_enabled FROM webhook_config WHERE id = $1")
+            .bind(config_id)
+            .fetch_optional(&mut *tx)
+            .await?;
     if cw_enabled == Some(false) {
         let now = now_naive();
         sqlx::query("UPDATE webhook_config SET last_seen_at = $1, last_ip = COALESCE($2, last_ip) WHERE id = $3")
@@ -48,7 +52,10 @@ pub async fn stage_delivery(
     args.insert("config_id".into(), json!(config_id));
     args.insert("data".into(), data.clone());
     args.insert("request_id".into(), json!(request_id));
-    args.insert("source_ip".into(), source_ip.map_or(Json::Null, |s| json!(s)));
+    args.insert(
+        "source_ip".into(),
+        source_ip.map_or(Json::Null, |s| json!(s)),
+    );
     args.insert("headers".into(), headers.cloned().unwrap_or(Json::Null));
     args.insert("log_id".into(), json!(log_id));
     let id = new_id();
@@ -63,21 +70,33 @@ pub async fn stage_delivery(
     .bind(now_naive())
     .execute(&mut *tx)
     .await?;
-    Ok(Staged { outbox_id: Some(id) })
+    Ok(Staged {
+        outbox_id: Some(id),
+    })
 }
 
 /// `dispatch_outbox`: push one committed outbox row to the queue and record the result.
 pub async fn dispatch_outbox(app: &App, outbox_id: &str) -> anyhow::Result<bool> {
     let db = &app.db;
-    let row = sqlx::query("SELECT log_id, arguments, attempts FROM delivery_outbox WHERE id = $1").bind(outbox_id).fetch_optional(db).await?;
+    let row = sqlx::query("SELECT log_id, arguments, attempts FROM delivery_outbox WHERE id = $1")
+        .bind(outbox_id)
+        .fetch_optional(db)
+        .await?;
     let Some(row) = row else { return Ok(false) };
     let log_id: String = row.get("log_id");
     let arguments: String = row.get("arguments");
     let attempts: i32 = row.get("attempts");
     let attempts = attempts + 1;
-    let config_id: Option<String> = sqlx::query_scalar("SELECT config_id FROM webhook_log WHERE id = $1").bind(&log_id).fetch_optional(db).await?;
+    let config_id: Option<String> =
+        sqlx::query_scalar("SELECT config_id FROM webhook_log WHERE id = $1")
+            .bind(&log_id)
+            .fetch_optional(db)
+            .await?;
     let Some(config_id) = config_id else {
-        sqlx::query("DELETE FROM delivery_outbox WHERE id = $1").bind(outbox_id).execute(db).await?;
+        sqlx::query("DELETE FROM delivery_outbox WHERE id = $1")
+            .bind(outbox_id)
+            .execute(db)
+            .await?;
         return Ok(false);
     };
     let cfg = sqlx::query("SELECT is_enabled, archived_at IS NOT NULL AS archived, connectwise_delivery_enabled FROM webhook_config WHERE id = $1")
@@ -85,7 +104,11 @@ pub async fn dispatch_outbox(app: &App, outbox_id: &str) -> anyhow::Result<bool>
         .fetch_optional(db)
         .await?;
     let cancel = cfg.and_then(|c| {
-        let (enabled, archived, cw): (bool, bool, bool) = (c.get("is_enabled"), c.get("archived"), c.get("connectwise_delivery_enabled"));
+        let (enabled, archived, cw): (bool, bool, bool) = (
+            c.get("is_enabled"),
+            c.get("archived"),
+            c.get("connectwise_delivery_enabled"),
+        );
         if !enabled || archived {
             Some("Endpoint paused or archived before dispatch.")
         } else if !cw {
@@ -102,12 +125,26 @@ pub async fn dispatch_outbox(app: &App, outbox_id: &str) -> anyhow::Result<bool>
         return Ok(true);
     }
     let pushed: anyhow::Result<()> = async {
-        let Json::Object(mut args) = crate::pyjson::loads(&arguments)? else { anyhow::bail!("TypeError: arguments are not an object") };
-        let config = args.shift_remove("config_id").ok_or_else(|| anyhow::anyhow!("KeyError: 'config_id'"))?;
-        let data = args.shift_remove("data").ok_or_else(|| anyhow::anyhow!("KeyError: 'data'"))?;
-        let request_id = args.shift_remove("request_id").ok_or_else(|| anyhow::anyhow!("KeyError: 'request_id'"))?;
+        let Json::Object(mut args) = crate::pyjson::loads(&arguments)? else {
+            anyhow::bail!("TypeError: arguments are not an object")
+        };
+        let config = args
+            .shift_remove("config_id")
+            .ok_or_else(|| anyhow::anyhow!("KeyError: 'config_id'"))?;
+        let data = args
+            .shift_remove("data")
+            .ok_or_else(|| anyhow::anyhow!("KeyError: 'data'"))?;
+        let request_id = args
+            .shift_remove("request_id")
+            .ok_or_else(|| anyhow::anyhow!("KeyError: 'request_id'"))?;
         let kwargs: Map<String, Json> = args.into_iter().filter(|(_, v)| !v.is_null()).collect();
-        crate::jobs::enqueue(&app.redis, "hookwise.process_webhook", vec![config, data, request_id], kwargs).await?;
+        crate::jobs::enqueue(
+            &app.redis,
+            "hookwise.process_webhook",
+            vec![config, data, request_id],
+            kwargs,
+        )
+        .await?;
         Ok(())
     }
     .await;
@@ -144,7 +181,13 @@ pub async fn dispatch_pending(app: &App, limit: i64) -> anyhow::Result<(usize, u
     if ids.is_empty() {
         return Ok((0, 0));
     }
-    sqlx::query("UPDATE delivery_outbox SET status = 'dispatching', dispatched_at = $1 WHERE id = ANY($2)").bind(now_naive()).bind(&ids).execute(&mut *tx).await?;
+    sqlx::query(
+        "UPDATE delivery_outbox SET status = 'dispatching', dispatched_at = $1 WHERE id = ANY($2)",
+    )
+    .bind(now_naive())
+    .bind(&ids)
+    .execute(&mut *tx)
+    .await?;
     tx.commit().await?;
     let mut ok = 0;
     for id in &ids {

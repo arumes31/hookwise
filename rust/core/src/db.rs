@@ -137,7 +137,10 @@ impl Rec {
     }
     /// The row plus extra attributes (relationships, properties) for templates.
     pub fn value_with(&self, extra: Vec<(&str, Value)>) -> Value {
-        Value::from_object(RecObject(Arc::new(self.clone()), extra.into_iter().map(|(k, v)| (k.to_string(), v)).collect()))
+        Value::from_object(RecObject(
+            Arc::new(self.clone()),
+            extra.into_iter().map(|(k, v)| (k.to_string(), v)).collect(),
+        ))
     }
 }
 
@@ -156,7 +159,13 @@ impl Object for RecObject {
         self.0.0.get(k).map(Cell::to_value)
     }
     fn enumerate(self: &Arc<Self>) -> Enumerator {
-        let keys: Vec<Value> = self.0.0.keys().chain(self.1.keys()).map(|k| Value::from(k.clone())).collect();
+        let keys: Vec<Value> = self
+            .0
+            .0
+            .keys()
+            .chain(self.1.keys())
+            .map(|k| Value::from(k.clone()))
+            .collect();
         Enumerator::Values(keys)
     }
 }
@@ -178,7 +187,9 @@ pub fn cell_from(row: &PgRow, idx: usize) -> Cell {
         "FLOAT8" | "NUMERIC" => get!(f64).map_or(Cell::Null, Cell::Float),
         "TIMESTAMP" => get!(NaiveDateTime).map_or(Cell::Null, Cell::Ts),
         "TIMESTAMPTZ" => get!(DateTime<Utc>).map_or(Cell::Null, Cell::Tstz),
-        "JSON" | "JSONB" => get!(Json).map_or(Cell::Null, |v| Cell::Str(crate::pyjson::dumps(&v, crate::pyjson::DUMPS))),
+        "JSON" | "JSONB" => get!(Json).map_or(Cell::Null, |v| {
+            Cell::Str(crate::pyjson::dumps(&v, crate::pyjson::DUMPS))
+        }),
         "DATE" => get!(chrono::NaiveDate).map_or(Cell::Null, |d| Cell::Str(d.to_string())),
         _ => get!(String).map_or(Cell::Null, Cell::Str),
     }

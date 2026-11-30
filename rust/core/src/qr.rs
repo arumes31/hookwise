@@ -15,7 +15,10 @@ pub fn png_data_uri(text: &str) -> String {
     for y in 0..size {
         raw.push(0u8);
         for x in 0..size {
-            let (mx, my) = ((x / scale) as isize - border as isize, (y / scale) as isize - border as isize);
+            let (mx, my) = (
+                (x / scale) as isize - border as isize,
+                (y / scale) as isize - border as isize,
+            );
             let dark = mx >= 0
                 && my >= 0
                 && (mx as usize) < width
@@ -35,7 +38,10 @@ pub fn png_data_uri(text: &str) -> String {
     z.write_all(&raw).expect("in-memory zlib");
     chunk(&mut png, b"IDAT", &z.finish().expect("in-memory zlib"));
     chunk(&mut png, b"IEND", &[]);
-    format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(png))
+    format!(
+        "data:image/png;base64,{}",
+        base64::engine::general_purpose::STANDARD.encode(png)
+    )
 }
 
 fn chunk(out: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) {
@@ -50,7 +56,11 @@ fn crc32(data: &[u8], mut crc: u32) -> u32 {
     for b in data {
         crc ^= u32::from(*b);
         for _ in 0..8 {
-            crc = if crc & 1 != 0 { 0xEDB8_8320 ^ (crc >> 1) } else { crc >> 1 };
+            crc = if crc & 1 != 0 {
+                0xEDB8_8320 ^ (crc >> 1)
+            } else {
+                crc >> 1
+            };
         }
     }
     crc

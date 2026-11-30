@@ -131,7 +131,11 @@ pub(super) fn put(f: &mut Fields, k: &'static str, v: V) {
 pub(super) async fn insert_config(tx: &mut PgConnection, f: &Fields) -> Result<()> {
     let cols: Vec<&str> = f.keys().copied().collect();
     let marks: Vec<String> = (1..=cols.len()).map(|i| format!("${i}")).collect();
-    let sql = format!("INSERT INTO webhook_config ({}) VALUES ({})", cols.join(", "), marks.join(", "));
+    let sql = format!(
+        "INSERT INTO webhook_config ({}) VALUES ({})",
+        cols.join(", "),
+        marks.join(", ")
+    );
     let mut q = sqlx::query(&sql);
     for v in f.values() {
         q = bind(q, v);
@@ -141,8 +145,16 @@ pub(super) async fn insert_config(tx: &mut PgConnection, f: &Fields) -> Result<(
 }
 
 async fn update_config(tx: &mut PgConnection, id: &str, f: &Fields) -> Result<()> {
-    let sets: Vec<String> = f.keys().enumerate().map(|(i, k)| format!("{k}=${}", i + 1)).collect();
-    let sql = format!("UPDATE webhook_config SET {} WHERE webhook_config.id = ${}", sets.join(", "), f.len() + 1);
+    let sets: Vec<String> = f
+        .keys()
+        .enumerate()
+        .map(|(i, k)| format!("{k}=${}", i + 1))
+        .collect();
+    let sql = format!(
+        "UPDATE webhook_config SET {} WHERE webhook_config.id = ${}",
+        sets.join(", "),
+        f.len() + 1
+    );
     let mut q = sqlx::query(&sql);
     for v in f.values() {
         q = bind(q, v);
@@ -153,9 +165,12 @@ async fn update_config(tx: &mut PgConnection, id: &str, f: &Fields) -> Result<()
 
 /// `WebhookConfig.query.get_or_404(config_id)`.
 pub(super) async fn load(cx: &Ctx, id: &str) -> Result<Rec> {
-    db::one(&cx.app.db, sqlx::query("SELECT * FROM webhook_config WHERE webhook_config.id = $1").bind(id))
-        .await?
-        .ok_or(Fail::Abort(404))
+    db::one(
+        &cx.app.db,
+        sqlx::query("SELECT * FROM webhook_config WHERE webhook_config.id = $1").bind(id),
+    )
+    .await?
+    .ok_or(Fail::Abort(404))
 }
 
 /// The lazy `config.tags` relationship load.
@@ -172,11 +187,20 @@ pub(super) async fn tags_of(db: impl sqlx::PgExecutor<'_>, config_id: &str) -> R
 }
 
 /// `config.tags = [...]`: link these tags (creating unknown names), unlink the others.
-pub(super) async fn save_tags(tx: &mut PgConnection, config_id: &str, names: &[String], current: &[Rec]) -> Result<()> {
+pub(super) async fn save_tags(
+    tx: &mut PgConnection,
+    config_id: &str,
+    names: &[String],
+    current: &[Rec],
+) -> Result<()> {
     let existing = if names.is_empty() {
         Vec::new()
     } else {
-        db::all(&mut *tx, sqlx::query("SELECT * FROM endpoint_tag WHERE endpoint_tag.name = ANY($1)").bind(names)).await?
+        db::all(
+            &mut *tx,
+            sqlx::query("SELECT * FROM endpoint_tag WHERE endpoint_tag.name = ANY($1)").bind(names),
+        )
+        .await?
     };
     let mut wanted = Vec::new();
     for name in names {
@@ -201,7 +225,10 @@ pub(super) async fn save_tags(tx: &mut PgConnection, config_id: &str, names: &[S
             .execute(&mut *tx)
             .await?;
     }
-    for id in wanted.iter().filter(|id| !current.iter().any(|t| &t.id() == *id)) {
+    for id in wanted
+        .iter()
+        .filter(|id| !current.iter().any(|t| &t.id() == *id))
+    {
         sqlx::query("INSERT INTO endpoint_tag_association (config_id, tag_id) VALUES ($1, $2)")
             .bind(config_id)
             .bind(id)
@@ -211,7 +238,8 @@ pub(super) async fn save_tags(tx: &mut PgConnection, config_id: &str, names: &[S
     Ok(())
 }
 
-const TAG_ERROR: &str = "Use at most 12 tags; each tag may contain 1-32 letters, numbers, spaces, . : / or -.";
+const TAG_ERROR: &str =
+    "Use at most 12 tags; each tag may contain 1-32 letters, numbers, spaces, . : / or -.";
 
 /// The name check of `_set_tags`: deduplicated names, or the form error.
 fn tag_names(raw: Option<&str>) -> std::result::Result<Vec<String>, &'static str> {
@@ -223,7 +251,11 @@ fn tag_names(raw: Option<&str>) -> std::result::Result<Vec<String>, &'static str
         }
     }
     // `^[\w .:/-]{1,32}$`; Python's \w is isalnum() or "_".
-    let ok = |n: &str| (1..=32).contains(&n.chars().count()) && n.chars().all(|c| c.is_alphanumeric() || " _.:/-".contains(c));
+    let ok = |n: &str| {
+        (1..=32).contains(&n.chars().count())
+            && n.chars()
+                .all(|c| c.is_alphanumeric() || " _.:/-".contains(c))
+    };
     if names.len() > 12 || !names.iter().all(|n| ok(n)) {
         return Err(TAG_ERROR);
     }
@@ -234,7 +266,12 @@ fn tag_names(raw: Option<&str>) -> std::result::Result<Vec<String>, &'static str
 fn py_int(s: &str) -> Option<i64> {
     let t = s.trim();
     let d = t.strip_prefix(['-', '+']).unwrap_or(t);
-    if d.is_empty() || d.starts_with('_') || d.ends_with('_') || d.contains("__") || !d.chars().all(|c| c.is_ascii_digit() || c == '_') {
+    if d.is_empty()
+        || d.starts_with('_')
+        || d.ends_with('_')
+        || d.contains("__")
+        || !d.chars().all(|c| c.is_ascii_digit() || c == '_')
+    {
         return None;
     }
     let digits: String = d.chars().filter(|c| *c != '_').collect();
@@ -255,15 +292,39 @@ fn form_int(cx: &mut Ctx, key: &str, default: i64, min: i64, max: i64) -> i64 {
 fn form_fields(cx: &mut Ctx, existing: Option<&Rec>) -> Result<Fields> {
     let mut f = Fields::new();
     let text = |cx: &mut Ctx, k: &str| V::S(cx.form_get(k));
-    let or = |cx: &mut Ctx, k: &str, d: &str| V::S(Some(cx.form_get(k).filter(|v| !v.is_empty()).unwrap_or_else(|| d.into())));
+    let or = |cx: &mut Ctx, k: &str, d: &str| {
+        V::S(Some(
+            cx.form_get(k)
+                .filter(|v| !v.is_empty())
+                .unwrap_or_else(|| d.into()),
+        ))
+    };
     let is_true = |cx: &mut Ctx, k: &str| V::B(cx.form_get(k).as_deref() == Some("true"));
-    for k in ["name", "customer_id_default", "board", "status", "close_status", "ticket_type", "subtype", "item", "priority"] {
+    for k in [
+        "name",
+        "customer_id_default",
+        "board",
+        "status",
+        "close_status",
+        "ticket_type",
+        "subtype",
+        "item",
+        "priority",
+    ] {
         f.insert(k, text(cx, k));
     }
     f.insert("trigger_field", or(cx, "trigger_field", "heartbeat.status"));
     f.insert("open_value", or(cx, "open_value", "0"));
     f.insert("close_value", or(cx, "close_value", "1"));
-    for k in ["ticket_prefix", "description_template", "summary_remove_strings", "json_mapping", "routing_rules", "maintenance_windows", "trusted_ips"] {
+    for k in [
+        "ticket_prefix",
+        "description_template",
+        "summary_remove_strings",
+        "json_mapping",
+        "routing_rules",
+        "maintenance_windows",
+        "trusted_ips",
+    ] {
         f.insert(k, text(cx, k));
     }
     let hmac = cx.form_get("hmac_secret").filter(|v| !v.is_empty());
@@ -276,42 +337,94 @@ fn form_fields(cx: &mut Ctx, existing: Option<&Rec>) -> Result<Fields> {
         }
         (None, Some(_)) => {}
     }
-    for k in ["is_draft", "ai_rca_enabled", "bearer_auth_enabled", "allow_unauthenticated", "global_routing_enabled", "auto_link_configuration_enabled"] {
+    for k in [
+        "is_draft",
+        "ai_rca_enabled",
+        "bearer_auth_enabled",
+        "allow_unauthenticated",
+        "global_routing_enabled",
+        "auto_link_configuration_enabled",
+    ] {
         f.insert(k, is_true(cx, k));
     }
     f.insert("ai_prompt_template", text(cx, "ai_prompt_template"));
-    f.insert("timeout_alerts_enabled", is_true(cx, "timeout_alerts_enabled"));
-    f.insert("timeout_hours", V::I(Some(form_int(cx, "timeout_hours", 24, 1, 168))));
+    f.insert(
+        "timeout_alerts_enabled",
+        is_true(cx, "timeout_alerts_enabled"),
+    );
+    f.insert(
+        "timeout_hours",
+        V::I(Some(form_int(cx, "timeout_hours", 24, 1, 168))),
+    );
     let threshold = form_int(cx, "notify_failure_threshold", 0, 0, 1000);
-    f.insert("notify_failure_threshold", V::I((threshold != 0).then_some(threshold)));
-    f.insert("notify_window_minutes", V::I(Some(form_int(cx, "notify_window_minutes", 60, 1, 1440).max(5))));
-    f.insert("rate_limit_per_minute", V::I(Some(form_int(cx, "rate_limit_per_minute", 60, 1, 10000))));
-    f.insert("retry_enabled", V::B(cx.form_get("retry_enabled").unwrap_or_else(|| "true".into()) == "true"));
+    f.insert(
+        "notify_failure_threshold",
+        V::I((threshold != 0).then_some(threshold)),
+    );
+    f.insert(
+        "notify_window_minutes",
+        V::I(Some(
+            form_int(cx, "notify_window_minutes", 60, 1, 1440).max(5),
+        )),
+    );
+    f.insert(
+        "rate_limit_per_minute",
+        V::I(Some(form_int(cx, "rate_limit_per_minute", 60, 1, 10000))),
+    );
+    f.insert(
+        "retry_enabled",
+        V::B(
+            cx.form_get("retry_enabled")
+                .unwrap_or_else(|| "true".into())
+                == "true",
+        ),
+    );
     for k in ["connectwise_delivery_enabled", "forwarding_enabled"] {
         // edit keeps the current value when the field is missing; new defaults to "true".
         let current = existing.map_or("true", |r| if r.b(k) { "true" } else { "false" });
-        f.insert(k, V::B(cx.form_get(k).unwrap_or_else(|| current.into()) == "true"));
+        f.insert(
+            k,
+            V::B(cx.form_get(k).unwrap_or_else(|| current.into()) == "true"),
+        );
     }
-    f.insert("retry_max_attempts", V::I(Some(form_int(cx, "retry_max_attempts", 5, 0, 20))));
+    f.insert(
+        "retry_max_attempts",
+        V::I(Some(form_int(cx, "retry_max_attempts", 5, 0, 20))),
+    );
     let base = form_int(cx, "retry_base_delay_seconds", 1, 1, 3600);
     f.insert("retry_base_delay_seconds", V::I(Some(base)));
     let max = form_int(cx, "retry_max_delay_seconds", 300, 1, 86400);
-    f.insert("retry_max_delay_seconds", V::I(Some(if existing.is_some() { max.max(base) } else { max })));
+    f.insert(
+        "retry_max_delay_seconds",
+        V::I(Some(if existing.is_some() {
+            max.max(base)
+        } else {
+            max
+        })),
+    );
     Ok(f)
 }
 
 /// A column after the form assignments: the assigned value, else the stored one.
 fn now_value(f: &Fields, rec: Option<&Rec>, k: &str) -> V {
-    f.get(k).cloned().unwrap_or_else(|| rec.map_or(V::S(None), |r| cell_v(r.get(k))))
+    f.get(k)
+        .cloned()
+        .unwrap_or_else(|| rec.map_or(V::S(None), |r| cell_v(r.get(k))))
 }
 
 /// `_authentication_error(config) or _stale_alert_error(config)`.
 fn form_error(f: &Fields, rec: Option<&Rec>) -> Option<String> {
     let v = |k: &str| now_value(f, rec, k);
-    if !(v("bearer_auth_enabled").truthy() || v("hmac_secret").truthy() || v("allow_unauthenticated").truthy()) {
+    if !(v("bearer_auth_enabled").truthy()
+        || v("hmac_secret").truthy()
+        || v("allow_unauthenticated").truthy())
+    {
         return Some("Enable bearer authentication, configure HMAC, or explicitly allow an unauthenticated endpoint.".into());
     }
-    if v("connectwise_delivery_enabled") == V::B(false) || !v("timeout_alerts_enabled").truthy() || v("is_draft").truthy() {
+    if v("connectwise_delivery_enabled") == V::B(false)
+        || !v("timeout_alerts_enabled").truthy()
+        || v("is_draft").truthy()
+    {
         return None;
     }
     let customer = match v("customer_id_default") {
@@ -324,7 +437,10 @@ fn form_error(f: &Fields, rec: Option<&Rec>) -> Option<String> {
 /// services/stale_monitor.stale_company_problem.
 fn stale_company_problem(customer: Option<&str>) -> Option<String> {
     let endpoint_company = customer.unwrap_or("").trim().to_string();
-    let env_company = std::env::var("CW_DEFAULT_COMPANY_ID").unwrap_or_default().trim().to_string();
+    let env_company = std::env::var("CW_DEFAULT_COMPANY_ID")
+        .unwrap_or_default()
+        .trim()
+        .to_string();
     let (company, source) = if !endpoint_company.is_empty() {
         (endpoint_company, "endpoint")
     } else if !env_company.is_empty() {
@@ -332,8 +448,14 @@ fn stale_company_problem(customer: Option<&str>) -> Option<String> {
     } else {
         return Some("Stale endpoint alerts need a ConnectWise company: set a Default Company or configure CW_DEFAULT_COMPANY_ID.".into());
     };
-    if ["connectwise_company_id_for_tickets", "your_company_id"].contains(&company.to_lowercase().as_str()) {
-        let place = if source == "endpoint" { "the Default Company" } else { "CW_DEFAULT_COMPANY_ID" };
+    if ["connectwise_company_id_for_tickets", "your_company_id"]
+        .contains(&company.to_lowercase().as_str())
+    {
+        let place = if source == "endpoint" {
+            "the Default Company"
+        } else {
+            "CW_DEFAULT_COMPANY_ID"
+        };
         return Some(format!(
             "Stale endpoint alerts would use the example company '{company}' from {place}, which ConnectWise rejects. Set a real Default Company."
         ));
@@ -358,19 +480,37 @@ fn endpoint_templates() -> Json {
 }
 
 /// render_template("form.html", ...): `config` with its lazy relationships, as the template reads it.
-async fn form_page(cx: &mut Ctx, status: u16, config: Option<&Rec>, form_error: Option<String>) -> Result<Resp> {
+async fn form_page(
+    cx: &mut Ctx,
+    status: u16,
+    config: Option<&Rec>,
+    form_error: Option<String>,
+) -> Result<Resp> {
     let mut extra = Vec::new();
     if let Some(rec) = config {
         let tags = tags_of(&cx.app.db, &rec.id()).await?;
-        let hooks =
-            db::all(&cx.app.db, sqlx::query("SELECT * FROM customer_webhook WHERE $1 = customer_webhook.config_id").bind(rec.id())).await?;
-        extra.push(("config", rec.value_with(vec![("tags", db::values(&tags)), ("customer_webhooks", db::values(&hooks))])));
+        let hooks = db::all(
+            &cx.app.db,
+            sqlx::query("SELECT * FROM customer_webhook WHERE $1 = customer_webhook.config_id")
+                .bind(rec.id()),
+        )
+        .await?;
+        extra.push((
+            "config",
+            rec.value_with(vec![
+                ("tags", db::values(&tags)),
+                ("customer_webhooks", db::values(&hooks)),
+            ]),
+        ));
     }
     extra.push(("base_url", Value::from(cx.base_url())));
     if let Some(e) = form_error {
         extra.push(("form_error", Value::from(e)));
     }
-    extra.push(("endpoint_templates", Value::from_serialize(endpoint_templates())));
+    extra.push((
+        "endpoint_templates",
+        Value::from_serialize(endpoint_templates()),
+    ));
     render_page(cx, status, "form.html", extra).await
 }
 
@@ -412,12 +552,23 @@ async fn new_endpoint(cx: &mut Ctx) -> Result<Resp> {
     let rec = load(cx, &id).await?;
     let name = name_of(&rec);
     auth::audit(cx, "create", Some(&id), &format!("Endpoint {name} created")).await?;
-    let state = if rec.b("is_draft") { "saved as draft" } else { "created successfully" };
-    cx.session.flash(&format!("Endpoint \"{name}\" {state}!"), "message");
+    let state = if rec.b("is_draft") {
+        "saved as draft"
+    } else {
+        "created successfully"
+    };
+    cx.session
+        .flash(&format!("Endpoint \"{name}\" {state}!"), "message");
     if cx.form_get("create_another").as_deref() == Some("true") {
-        return Ok(Resp::redirect(&url("main.new_endpoint", &[("confetti", "true")]), 302));
+        return Ok(Resp::redirect(
+            &url("main.new_endpoint", &[("confetti", "true")]),
+            302,
+        ));
     }
-    Ok(Resp::redirect(&url("main.webhooks", &[("confetti", "true")]), 302))
+    Ok(Resp::redirect(
+        &url("main.webhooks", &[("confetti", "true")]),
+        302,
+    ))
 }
 
 async fn edit_endpoint(cx: &mut Ctx) -> Result<Resp> {
@@ -447,7 +598,10 @@ async fn edit_endpoint(cx: &mut Ctx) -> Result<Resp> {
     tx.commit().await?;
     let name = name_of(&load(cx, &id).await?);
     auth::audit(cx, "update", Some(&id), &format!("Endpoint {name} updated")).await?;
-    cx.session.flash(&format!("Endpoint \"{name}\" updated successfully!"), "message");
+    cx.session.flash(
+        &format!("Endpoint \"{name}\" updated successfully!"),
+        "message",
+    );
     Ok(Resp::redirect(&url("main.webhooks", &[]), 302))
 }
 
@@ -456,10 +610,23 @@ async fn toggle_pin(cx: &mut Ctx) -> Result<Resp> {
     let id = cx.view_arg("config_id").to_string();
     let rec = load(cx, &id).await?;
     let pinned = !rec.b("is_pinned");
-    sqlx::query("UPDATE webhook_config SET is_pinned=$1 WHERE webhook_config.id = $2").bind(pinned).bind(&id).execute(&cx.app.db).await?;
+    sqlx::query("UPDATE webhook_config SET is_pinned=$1 WHERE webhook_config.id = $2")
+        .bind(pinned)
+        .bind(&id)
+        .execute(&cx.app.db)
+        .await?;
     let action = if pinned { "pin" } else { "unpin" };
-    auth::audit(cx, action, Some(&id), &format!("Endpoint {} {action}ned", name_of(&rec))).await?;
-    Ok(Resp::json(200, &json!({"status": "success", "is_pinned": pinned})))
+    auth::audit(
+        cx,
+        action,
+        Some(&id),
+        &format!("Endpoint {} {action}ned", name_of(&rec)),
+    )
+    .await?;
+    Ok(Resp::json(
+        200,
+        &json!({"status": "success", "is_pinned": pinned}),
+    ))
 }
 
 /// `request.json`: 415 for a non-JSON body, 400 for JSON that does not parse.
@@ -472,7 +639,9 @@ pub(super) fn request_json(cx: &Ctx) -> Result<std::result::Result<Json, Resp>> 
         )));
     }
     let text = std::str::from_utf8(&cx.body).map_err(|_| Fail::Abort(400))?;
-    crate::pyjson::loads(text).map(Ok).map_err(|_| Fail::Abort(400))
+    crate::pyjson::loads(text)
+        .map(Ok)
+        .map_err(|_| Fail::Abort(400))
 }
 
 /// werkzeug `request.is_json`.
@@ -486,7 +655,10 @@ fn is_json(cx: &Ctx) -> bool {
 fn json_get(data: &Json, key: &str) -> Result<Json> {
     match data {
         Json::Object(m) => Ok(m.get(key).cloned().unwrap_or(Json::Null)),
-        _ => Err(Fail::Error(anyhow::anyhow!("'{}' object has no attribute 'get'", py_type(data)))),
+        _ => Err(Fail::Error(anyhow::anyhow!(
+            "'{}' object has no attribute 'get'",
+            py_type(data)
+        ))),
     }
 }
 
@@ -524,7 +696,12 @@ async fn reorder_endpoints(cx: &mut Ctx) -> Result<Resp> {
     let mut keys: Vec<String> = Vec::new();
     for item in &items {
         let key = match item {
-            Json::Array(_) | Json::Object(_) => return Err(Fail::Error(anyhow::anyhow!("unhashable type: '{}'", py_type(item)))),
+            Json::Array(_) | Json::Object(_) => {
+                return Err(Fail::Error(anyhow::anyhow!(
+                    "unhashable type: '{}'",
+                    py_type(item)
+                )));
+            }
             Json::Bool(b) => format!("n{}", u8::from(*b) as f64),
             Json::Number(n) => format!("n{}", n.to_string().parse::<f64>().unwrap_or(f64::NAN)),
             Json::String(s) => format!("s{s}"),
@@ -535,17 +712,38 @@ async fn reorder_endpoints(cx: &mut Ctx) -> Result<Resp> {
         }
     }
     if keys.len() != items.len() {
-        return Ok(Resp::json(400, &json!({"status": "error", "message": "Duplicate IDs in order"})));
+        return Ok(Resp::json(
+            400,
+            &json!({"status": "error", "message": "Duplicate IDs in order"}),
+        ));
     }
     // in_() takes a list of str/None; a str order or other element types fail in Python too (500).
     let ids: Option<Vec<Option<String>>> = match &order {
-        Json::Array(a) => a.iter().map(|v| if v.is_null() { Some(None) } else { v.as_str().map(|s| Some(s.to_string())) }).collect(),
+        Json::Array(a) => a
+            .iter()
+            .map(|v| {
+                if v.is_null() {
+                    Some(None)
+                } else {
+                    v.as_str().map(|s| Some(s.to_string()))
+                }
+            })
+            .collect(),
         _ => None,
     };
-    let Some(ids) = ids else { return Err(Fail::Error(anyhow::anyhow!("order is not a list of ids"))) };
-    let found = db::all(&cx.app.db, sqlx::query("SELECT * FROM webhook_config WHERE webhook_config.id = ANY($1)").bind(&ids)).await?;
+    let Some(ids) = ids else {
+        return Err(Fail::Error(anyhow::anyhow!("order is not a list of ids")));
+    };
+    let found = db::all(
+        &cx.app.db,
+        sqlx::query("SELECT * FROM webhook_config WHERE webhook_config.id = ANY($1)").bind(&ids),
+    )
+    .await?;
     if found.len() != ids.len() {
-        return Ok(Resp::json(400, &json!({"status": "error", "message": "One or more unknown IDs in order"})));
+        return Ok(Resp::json(
+            400,
+            &json!({"status": "error", "message": "One or more unknown IDs in order"}),
+        ));
     }
     let order: Vec<String> = ids.into_iter().flatten().collect();
     let mut tx = cx.app.db.begin().await?;
@@ -565,20 +763,39 @@ async fn toggle_endpoint(cx: &mut Ctx) -> Result<Resp> {
     let id = cx.view_arg("config_id").to_string();
     let rec = load(cx, &id).await?;
     if !rec.get("archived_at").is_null() {
-        return Ok(Resp::json(400, &json!({"status": "error", "message": "Endpoint is archived"})));
+        return Ok(Resp::json(
+            400,
+            &json!({"status": "error", "message": "Endpoint is archived"}),
+        ));
     }
     let enabled = !rec.b("is_enabled");
-    sqlx::query("UPDATE webhook_config SET is_enabled=$1 WHERE webhook_config.id = $2").bind(enabled).bind(&id).execute(&cx.app.db).await?;
+    sqlx::query("UPDATE webhook_config SET is_enabled=$1 WHERE webhook_config.id = $2")
+        .bind(enabled)
+        .bind(&id)
+        .execute(&cx.app.db)
+        .await?;
     let action = if enabled { "enable" } else { "disable" };
-    auth::audit(cx, action, Some(&id), &format!("Endpoint {} {action}d", name_of(&rec))).await?;
-    Ok(Resp::json(200, &json!({"status": "success", "is_enabled": enabled})))
+    auth::audit(
+        cx,
+        action,
+        Some(&id),
+        &format!("Endpoint {} {action}d", name_of(&rec)),
+    )
+    .await?;
+    Ok(Resp::json(
+        200,
+        &json!({"status": "success", "is_enabled": enabled}),
+    ))
 }
 
 /// `_operator_denied`: the hard secret:reveal / secret:rotate check.
 async fn operator_denied(cx: &mut Ctx) -> Result<Option<Resp>> {
-    Ok(rbac::route_permission_missing(cx)
-        .await?
-        .map(|p| Resp::json(403, &json!({"error": format!("Missing permission: {p}"), "required": p}))))
+    Ok(rbac::route_permission_missing(cx).await?.map(|p| {
+        Resp::json(
+            403,
+            &json!({"error": format!("Missing permission: {p}"), "required": p}),
+        )
+    }))
 }
 
 async fn rotate_token(cx: &mut Ctx) -> Result<Resp> {
@@ -597,13 +814,22 @@ async fn rotate_token(cx: &mut Ctx) -> Result<Resp> {
         .execute(&cx.app.db)
         .await?;
     let name = name_of(&rec);
-    auth::audit(cx, "rotate_token", Some(&id), &format!("Token for {name} rotated")).await?;
+    auth::audit(
+        cx,
+        "rotate_token",
+        Some(&id),
+        &format!("Token for {name} rotated"),
+    )
+    .await?;
     if cx.header("x-requested-with") == Some("XMLHttpRequest") || is_json(cx) {
         let mut r = Resp::json(200, &json!({"status": "success", "token": token}));
         r.set_header("Cache-Control", "no-store");
         return Ok(r);
     }
-    cx.session.flash(&format!("Token for \"{name}\" rotated successfully!"), "message");
+    cx.session.flash(
+        &format!("Token for \"{name}\" rotated successfully!"),
+        "message",
+    );
     Ok(Resp::redirect(&url("main.webhooks", &[]), 302))
 }
 
@@ -614,7 +840,12 @@ fn stored_text(v: &Json) -> Result<Option<String>> {
         Json::String(s) => Some(s.clone()),
         Json::Bool(b) => Some(b.to_string()),
         Json::Number(n) => Some(crate::pyjson::number(n)),
-        _ => return Err(Fail::Error(anyhow::anyhow!("can't adapt type '{}'", py_type(v)))),
+        _ => {
+            return Err(Fail::Error(anyhow::anyhow!(
+                "can't adapt type '{}'",
+                py_type(v)
+            )));
+        }
     })
 }
 
@@ -624,11 +855,19 @@ pub(super) fn py_repr(v: &Json) -> String {
         Json::Null => "None".into(),
         Json::Bool(true) => "True".into(),
         Json::Bool(false) => "False".into(),
-        Json::Number(n) => crate::pyjson::number(n).replace("Infinity", "inf").replace("NaN", "nan"),
+        Json::Number(n) => crate::pyjson::number(n)
+            .replace("Infinity", "inf")
+            .replace("NaN", "nan"),
         Json::String(s) => crate::pyrepr::repr_str(s),
         Json::Array(a) => format!("[{}]", a.iter().map(py_repr).collect::<Vec<_>>().join(", ")),
         Json::Object(m) => {
-            format!("{{{}}}", m.iter().map(|(k, v)| format!("{}: {}", crate::pyrepr::repr_str(k), py_repr(v))).collect::<Vec<_>>().join(", "))
+            format!(
+                "{{{}}}",
+                m.iter()
+                    .map(|(k, v)| format!("{}: {}", crate::pyrepr::repr_str(k), py_repr(v)))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )
         }
     }
 }
@@ -648,15 +887,28 @@ async fn quick_update_endpoint(cx: &mut Ctx) -> Result<Resp> {
         let text = match &value {
             v if !rbac::truthy(v) => String::new(),
             Json::String(s) => s.trim().to_string(),
-            v => return Err(Fail::Error(anyhow::anyhow!("'{}' object has no attribute 'strip'", py_type(v)))),
+            v => {
+                return Err(Fail::Error(anyhow::anyhow!(
+                    "'{}' object has no attribute 'strip'",
+                    py_type(v)
+                )));
+            }
         };
         if text.is_empty() || text.chars().count() > 100 {
-            return Ok(Resp::json(400, &json!({"status": "error", "message": "Invalid name"})));
+            return Ok(Resp::json(
+                400,
+                &json!({"status": "error", "message": "Invalid name"}),
+            ));
         }
         value = Json::String(text);
     }
-    if !["name", "board", "priority", "close_status", "status"].contains(&field_name) || !field.is_string() {
-        return Ok(Resp::json(400, &json!({"status": "error", "message": "Invalid field"})));
+    if !["name", "board", "priority", "close_status", "status"].contains(&field_name)
+        || !field.is_string()
+    {
+        return Ok(Resp::json(
+            400,
+            &json!({"status": "error", "message": "Invalid field"}),
+        ));
     }
     let old = match rec.get(field_name) {
         Cell::Str(s) => crate::pyrepr::repr_str(s),
@@ -664,15 +916,22 @@ async fn quick_update_endpoint(cx: &mut Ctx) -> Result<Resp> {
     };
     let new_text = stored_text(&value)?;
     // SQLAlchemy skips the UPDATE when the new value equals the loaded one.
-    if !(value.is_string() || value.is_null()) || !V::S(new_text.clone()).same_as(rec.get(field_name)) {
-        sqlx::query(&format!("UPDATE webhook_config SET {field_name}=$1 WHERE webhook_config.id = $2"))
-            .bind(new_text)
-            .bind(&id)
-            .execute(&cx.app.db)
-            .await?;
+    if !(value.is_string() || value.is_null())
+        || !V::S(new_text.clone()).same_as(rec.get(field_name))
+    {
+        sqlx::query(&format!(
+            "UPDATE webhook_config SET {field_name}=$1 WHERE webhook_config.id = $2"
+        ))
+        .bind(new_text)
+        .bind(&id)
+        .execute(&cx.app.db)
+        .await?;
     }
     let name = name_of(&load(cx, &id).await?);
-    let details = format!("Endpoint {name}: {field_name} changed from {old} to {}", py_repr(&value));
+    let details = format!(
+        "Endpoint {name}: {field_name} changed from {old} to {}",
+        py_repr(&value)
+    );
     auth::audit(cx, "quick_update", Some(&id), &details).await?;
     Ok(Resp::json(200, &json!({"status": "success"})))
 }
@@ -681,14 +940,25 @@ async fn archive_endpoint(cx: &mut Ctx) -> Result<Resp> {
     crate::auth_required!(cx);
     let id = cx.view_arg("config_id").to_string();
     let rec = load(cx, &id).await?;
-    sqlx::query("UPDATE webhook_config SET is_enabled=false, archived_at=$1 WHERE webhook_config.id = $2")
-        .bind(Utc::now())
-        .bind(&id)
-        .execute(&cx.app.db)
-        .await?;
+    sqlx::query(
+        "UPDATE webhook_config SET is_enabled=false, archived_at=$1 WHERE webhook_config.id = $2",
+    )
+    .bind(Utc::now())
+    .bind(&id)
+    .execute(&cx.app.db)
+    .await?;
     let name = name_of(&rec);
-    auth::audit(cx, "archive", Some(&id), &format!("Endpoint {name} archived")).await?;
-    cx.session.flash(&format!("Endpoint \"{name}\" archived. You can restore it anytime."), "message");
+    auth::audit(
+        cx,
+        "archive",
+        Some(&id),
+        &format!("Endpoint {name} archived"),
+    )
+    .await?;
+    cx.session.flash(
+        &format!("Endpoint \"{name}\" archived. You can restore it anytime."),
+        "message",
+    );
     Ok(Resp::redirect(&url("main.webhooks", &[]), 302))
 }
 
@@ -697,11 +967,23 @@ async fn restore_endpoint(cx: &mut Ctx) -> Result<Resp> {
     let id = cx.view_arg("config_id").to_string();
     let rec = load(cx, &id).await?;
     if !rec.get("archived_at").is_null() {
-        sqlx::query("UPDATE webhook_config SET archived_at=NULL WHERE webhook_config.id = $1").bind(&id).execute(&cx.app.db).await?;
+        sqlx::query("UPDATE webhook_config SET archived_at=NULL WHERE webhook_config.id = $1")
+            .bind(&id)
+            .execute(&cx.app.db)
+            .await?;
     }
     let name = name_of(&rec);
-    auth::audit(cx, "restore", Some(&id), &format!("Endpoint {name} restored from archive")).await?;
-    cx.session.flash(&format!("Endpoint \"{name}\" restored (paused)."), "message");
+    auth::audit(
+        cx,
+        "restore",
+        Some(&id),
+        &format!("Endpoint {name} restored from archive"),
+    )
+    .await?;
+    cx.session.flash(
+        &format!("Endpoint \"{name}\" restored (paused)."),
+        "message",
+    );
     Ok(Resp::redirect(&url("main.webhooks", &[]), 302))
 }
 
@@ -773,8 +1055,17 @@ async fn clone_endpoint(cx: &mut Ctx) -> Result<Resp> {
     }
     tx.commit().await?;
     let name = name_of(&rec);
-    auth::audit(cx, "clone", Some(&new_id), &format!("Endpoint {name} (Copy) cloned from {id}")).await?;
-    cx.session.flash(&format!("Endpoint \"{name}\" cloned successfully!"), "message");
+    auth::audit(
+        cx,
+        "clone",
+        Some(&new_id),
+        &format!("Endpoint {name} (Copy) cloned from {id}"),
+    )
+    .await?;
+    cx.session.flash(
+        &format!("Endpoint \"{name}\" cloned successfully!"),
+        "message",
+    );
     Ok(Resp::redirect(&url("main.webhooks", &[]), 302))
 }
 
@@ -812,23 +1103,41 @@ mod tests {
         assert_eq!(py_int("_1"), None);
         assert_eq!(py_int("1.5"), None);
         assert_eq!(py_int("abc"), None);
-        assert_eq!(py_int("99999999999999999999999999999999999999999"), Some(i64::MAX));
+        assert_eq!(
+            py_int("99999999999999999999999999999999999999999"),
+            Some(i64::MAX)
+        );
     }
 
     #[test]
     fn tag_rules() {
-        assert_eq!(tag_names(Some(" prod, db ,prod,, ")).unwrap(), vec!["prod", "db"]);
+        assert_eq!(
+            tag_names(Some(" prod, db ,prod,, ")).unwrap(),
+            vec!["prod", "db"]
+        );
         assert_eq!(tag_names(None).unwrap(), Vec::<String>::new());
         assert!(tag_names(Some("bad!tag")).is_err());
         assert!(tag_names(Some(&"x".repeat(33))).is_err());
-        assert!(tag_names(Some(&(0..13).map(|i| format!("t{i}")).collect::<Vec<_>>().join(","))).is_err());
+        assert!(
+            tag_names(Some(
+                &(0..13)
+                    .map(|i| format!("t{i}"))
+                    .collect::<Vec<_>>()
+                    .join(",")
+            ))
+            .is_err()
+        );
         assert!(tag_names(Some("Ünï/co.de:1 x_y-z")).is_ok());
     }
 
     #[test]
     fn stale_company() {
         assert_eq!(stale_company_problem(Some(" ACME ")), None);
-        assert!(stale_company_problem(Some("Your_Company_Id")).unwrap().contains("'Your_Company_Id' from the Default Company"));
+        assert!(
+            stale_company_problem(Some("Your_Company_Id"))
+                .unwrap()
+                .contains("'Your_Company_Id' from the Default Company")
+        );
     }
 
     #[test]

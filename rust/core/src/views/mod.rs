@@ -2,9 +2,9 @@
 
 pub mod dashboard;
 pub mod dashboard_api;
-pub mod endpoints_processing;
 pub mod endpoints;
 pub mod endpoints_bulk;
+pub mod endpoints_processing;
 pub mod forwarding;
 pub mod history;
 pub mod history_ops;

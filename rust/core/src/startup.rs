@@ -5,8 +5,14 @@ use crate::app::App;
 /// `AUTO_DB_UPGRADE` (default true, off under TESTING): upgrade at start; otherwise the
 /// schema must already be at head (ADR-002).
 pub async fn prepare_database(app: &App) -> anyhow::Result<()> {
-    let auto = std::env::var("AUTO_DB_UPGRADE").unwrap_or_else(|_| "true".into()).to_lowercase() == "true"
-        && std::env::var("TESTING").unwrap_or_else(|_| "false".into()).to_lowercase() != "true";
+    let auto = std::env::var("AUTO_DB_UPGRADE")
+        .unwrap_or_else(|_| "true".into())
+        .to_lowercase()
+        == "true"
+        && std::env::var("TESTING")
+            .unwrap_or_else(|_| "false".into())
+            .to_lowercase()
+            != "true";
     if auto {
         migrate(app).await?;
     }

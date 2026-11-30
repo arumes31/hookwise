@@ -11,10 +11,17 @@ use crate::web::{Ctx, Resp, Result, render_page};
 /// `_trusted_https_redirect_url`.
 fn trusted_https_redirect_url(cx: &Ctx) -> Option<String> {
     let origin = urlsplit(std::env::var("HTTPS_ORIGIN").unwrap_or_default().trim());
-    if origin.scheme != "https" || origin.hostname().is_none() || origin.username().is_some() || origin.password().is_some() {
+    if origin.scheme != "https"
+        || origin.hostname().is_none()
+        || origin.username().is_some()
+        || origin.password().is_some()
+    {
         return None;
     }
-    if !(origin.path.is_empty() || origin.path == "/") || !origin.query.is_empty() || !origin.fragment.is_empty() {
+    if !(origin.path.is_empty() || origin.path == "/")
+        || !origin.query.is_empty()
+        || !origin.fragment.is_empty()
+    {
         return None;
     }
     // request.full_path: path + "?" + query (always with the "?").
@@ -27,7 +34,13 @@ fn trusted_https_redirect_url(cx: &Ctx) -> Option<String> {
     if host != origin.hostname() {
         return None;
     }
-    Some(urlunsplit("https", &origin.netloc, &requested.path, &requested.query, ""))
+    Some(urlunsplit(
+        "https",
+        &origin.netloc,
+        &requested.path,
+        &requested.query,
+        "",
+    ))
 }
 
 pub fn force_https(cx: &Ctx) -> Option<Resp> {
@@ -38,7 +51,10 @@ pub fn force_https(cx: &Ctx) -> Option<Resp> {
         Some(url) => Some(Resp::redirect(&url, 301)),
         None => {
             tracing::warn!("Rejected HTTPS redirect for an untrusted or unconfigured host");
-            Some(Resp::json(400, &json!({"status": "error", "message": "HTTPS redirect is not configured"})))
+            Some(Resp::json(
+                400,
+                &json!({"status": "error", "message": "HTTPS redirect is not configured"}),
+            ))
         }
     }
 }
@@ -46,7 +62,13 @@ pub fn force_https(cx: &Ctx) -> Option<Resp> {
 /// `check_maintenance`.
 pub async fn check_maintenance(cx: &mut Ctx) -> Result<Option<Resp>> {
     let p = cx.path.as_str();
-    if p.starts_with("/static/") || p.starts_with("/admin") || p.starts_with("/health") || p == "/login" || p == "/logout" || p.starts_with("/auth/entra/") {
+    if p.starts_with("/static/")
+        || p.starts_with("/admin")
+        || p.starts_with("/health")
+        || p == "/login"
+        || p == "/logout"
+        || p.starts_with("/auth/entra/")
+    {
         return Ok(None);
     }
     let mut r = cx.app.redis.clone();
@@ -55,10 +77,15 @@ pub async fn check_maintenance(cx: &mut Ctx) -> Result<Option<Resp>> {
         return Ok(None);
     }
     if p.starts_with("/w/") {
-        return Ok(Some(Resp::json(503, &json!({"status": "error", "message": "Service under maintenance"}))));
+        return Ok(Some(Resp::json(
+            503,
+            &json!({"status": "error", "message": "Service under maintenance"}),
+        )));
     }
     let rid = minijinja::Value::from(cx.request_id.clone());
-    Ok(Some(render_page(cx, 503, "maintenance.html", vec![("request_id", rid)]).await?))
+    Ok(Some(
+        render_page(cx, 503, "maintenance.html", vec![("request_id", rid)]).await?,
+    ))
 }
 
 /// werkzeug `request.authorization` for the Basic scheme: (username, password).
@@ -68,8 +95,11 @@ pub fn basic_credentials(cx: &Ctx) -> Option<(String, String)> {
     if !scheme.eq_ignore_ascii_case("basic") {
         return None;
     }
-    let raw = base64::engine::general_purpose::STANDARD.decode(rest.trim()).ok()?;
-    let text = String::from_utf8(raw.clone()).unwrap_or_else(|_| raw.iter().map(|b| *b as char).collect());
+    let raw = base64::engine::general_purpose::STANDARD
+        .decode(rest.trim())
+        .ok()?;
+    let text =
+        String::from_utf8(raw.clone()).unwrap_or_else(|_| raw.iter().map(|b| *b as char).collect());
     let (u, p) = text.split_once(':')?;
     Some((u.to_string(), p.to_string()))
 }
@@ -82,5 +112,9 @@ pub fn csrf_referrer_error(cx: &Ctx) -> Option<&'static str> {
     let a = urlsplit(referrer);
     let b = urlsplit(&format!("https://{}/", cx.host));
     let port = |s: &crate::pyurl::Split| s.port().ok().flatten();
-    if a.scheme == b.scheme && a.hostname() == b.hostname() && port(&a) == port(&b) { None } else { Some("The referrer does not match the host.") }
+    if a.scheme == b.scheme && a.hostname() == b.hostname() && port(&a) == port(&b) {
+        None
+    } else {
+        Some("The referrer does not match the host.")
+    }
 }

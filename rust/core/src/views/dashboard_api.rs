@@ -34,12 +34,20 @@ pub fn fromisoformat(s: &str) -> Option<(NaiveDateTime, Option<i32>)> {
     let b = s.as_bytes();
     let num = |from: usize, len: usize| -> Option<u32> {
         let part = s.get(from..from + len)?;
-        part.bytes().all(|c| c.is_ascii_digit()).then(|| part.parse().ok())?
+        part.bytes()
+            .all(|c| c.is_ascii_digit())
+            .then(|| part.parse().ok())?
     };
     let (date, rest) = if b.len() >= 10 && b[4] == b'-' && b[7] == b'-' {
-        (NaiveDate::from_ymd_opt(num(0, 4)? as i32, num(5, 2)?, num(8, 2)?)?, 10)
+        (
+            NaiveDate::from_ymd_opt(num(0, 4)? as i32, num(5, 2)?, num(8, 2)?)?,
+            10,
+        )
     } else if b.len() >= 8 && b[..8].iter().all(u8::is_ascii_digit) {
-        (NaiveDate::from_ymd_opt(num(0, 4)? as i32, num(4, 2)?, num(6, 2)?)?, 8)
+        (
+            NaiveDate::from_ymd_opt(num(0, 4)? as i32, num(4, 2)?, num(6, 2)?)?,
+            8,
+        )
     } else {
         return None;
     };
@@ -52,7 +60,11 @@ pub fn fromisoformat(s: &str) -> Option<(NaiveDateTime, Option<i32>)> {
     let tz_at = t.find(['Z', '+', '-']).unwrap_or(t.len());
     let (time_part, tz_part) = t.split_at(tz_at);
     let time = parse_time(time_part)?;
-    let offset = if tz_part.is_empty() { None } else { Some(parse_offset(tz_part)?) };
+    let offset = if tz_part.is_empty() {
+        None
+    } else {
+        Some(parse_offset(tz_part)?)
+    };
     Some((date.and_time(time), offset))
 }
 
@@ -132,7 +144,11 @@ pub fn py_int(s: &str) -> Option<i64> {
         b'+' => (false, &t[1..]),
         _ => (false, t),
     };
-    if digits.is_empty() || digits.starts_with('_') || digits.ends_with('_') || digits.contains("__") {
+    if digits.is_empty()
+        || digits.starts_with('_')
+        || digits.ends_with('_')
+        || digits.contains("__")
+    {
         return None;
     }
     let clean: String = digits.chars().filter(|c| *c != '_').collect();
@@ -154,11 +170,30 @@ pub fn py_str_json(v: &Json) -> String {
 fn py_repr_json(v: &Json) -> String {
     match v {
         Json::Null => "None".into(),
-        Json::Bool(b) => if *b { "True".into() } else { "False".into() },
+        Json::Bool(b) => {
+            if *b {
+                "True".into()
+            } else {
+                "False".into()
+            }
+        }
         Json::Number(n) => crate::pyjson::number(n),
         Json::String(s) => crate::pyrepr::repr_str(s),
-        Json::Array(items) => format!("[{}]", items.iter().map(py_repr_json).collect::<Vec<_>>().join(", ")),
-        Json::Object(m) => format!("{{{}}}", m.iter().map(|(k, v)| format!("{}: {}", crate::pyrepr::repr_str(k), py_repr_json(v))).collect::<Vec<_>>().join(", ")),
+        Json::Array(items) => format!(
+            "[{}]",
+            items
+                .iter()
+                .map(py_repr_json)
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+        Json::Object(m) => format!(
+            "{{{}}}",
+            m.iter()
+                .map(|(k, v)| format!("{}: {}", crate::pyrepr::repr_str(k), py_repr_json(v)))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
     }
 }
 
@@ -178,7 +213,10 @@ fn truthy(v: &Json) -> bool {
 fn json_body(cx: &Ctx) -> Result<Map<String, Json>> {
     match cx.json_silent() {
         Some(Json::Object(m)) => Ok(m),
-        Some(v) if truthy(&v) => Err(Fail::Error(anyhow::anyhow!("'{}' object has no attribute 'get'", json_type(&v)))),
+        Some(v) if truthy(&v) => Err(Fail::Error(anyhow::anyhow!(
+            "'{}' object has no attribute 'get'",
+            json_type(&v)
+        ))),
         _ => Ok(Map::new()),
     }
 }
@@ -196,10 +234,21 @@ fn json_type(v: &Json) -> &'static str {
 
 /// `str(session["user_id"])`.
 fn session_user_id(cx: &mut Ctx) -> String {
-    cx.session.get("user_id").map(py_str_json).unwrap_or_else(|| "None".into())
+    cx.session
+        .get("user_id")
+        .map(py_str_json)
+        .unwrap_or_else(|| "None".into())
 }
 
-const SENSITIVE: &[&str] = &["password", "secret", "token", "key", "auth", "authorization", "bearer"];
+const SENSITIVE: &[&str] = &[
+    "password",
+    "secret",
+    "token",
+    "key",
+    "auth",
+    "authorization",
+    "bearer",
+];
 
 /// utils.mask_secrets.
 pub fn mask_secrets(v: &Json) -> Json {
@@ -289,7 +338,11 @@ fn py_sum(values: &[f64]) -> f64 {
     let (mut f, mut c) = (0.0f64, 0.0f64);
     for &x in values {
         let t = f + x;
-        if f.abs() >= x.abs() { c += (f - t) + x } else { c += (x - t) + f }
+        if f.abs() >= x.abs() {
+            c += (f - t) + x
+        } else {
+            c += (x - t) + f
+        }
         f = t;
     }
     if c != 0.0 && c.is_finite() { f + c } else { f }
@@ -307,7 +360,10 @@ fn percentile(values: &[f64], percent: i64) -> f64 {
     if lower == upper {
         return py_round(ordered[lower], 3);
     }
-    py_round(ordered[lower] + (ordered[upper] - ordered[lower]) * (index - lower as f64), 3)
+    py_round(
+        ordered[lower] + (ordered[upper] - ordered[lower]) * (index - lower as f64),
+        3,
+    )
 }
 
 /// mean(xs) + 2 * population std, as `_analytics` computes its anomaly thresholds.
@@ -316,7 +372,11 @@ fn threshold(xs: &[f64], ints: bool) -> f64 {
         return f64::INFINITY;
     }
     let n = xs.len() as f64;
-    let m = if ints { xs.iter().sum::<f64>() / n } else { mean(xs) };
+    let m = if ints {
+        xs.iter().sum::<f64>() / n
+    } else {
+        mean(xs)
+    };
     let var = if ints && m.fract() == 0.0 {
         // mean() of ints is an int when exact: the squares stay ints, summed exactly.
         xs.iter().map(|x| (x - m) * (x - m)).sum::<f64>() / n
@@ -355,7 +415,8 @@ fn parse_window(cx: &Ctx) -> std::result::Result<(DateTime<Utc>, DateTime<Utc>, 
         return Err(());
     }
     let parse = |k: &str| -> std::result::Result<DateTime<Utc>, ()> {
-        let (naive, offset) = fromisoformat(&cx.arg(k).ok_or(())?.replace('Z', "+00:00")).ok_or(())?;
+        let (naive, offset) =
+            fromisoformat(&cx.arg(k).ok_or(())?.replace('Z', "+00:00")).ok_or(())?;
         Ok((naive - Duration::seconds(i64::from(offset.unwrap_or(0)))).and_utc())
     };
     let (start, end) = (parse("from")?, parse("to")?);
@@ -366,15 +427,29 @@ fn parse_window(cx: &Ctx) -> std::result::Result<(DateTime<Utc>, DateTime<Utc>, 
 }
 
 async fn count(cx: &Ctx, sql: &str, start: DateTime<Utc>, end: DateTime<Utc>) -> Result<i64> {
-    Ok(sqlx::query_scalar(sql).bind(start.naive_utc()).bind(end.naive_utc()).fetch_one(&cx.app.db).await?)
+    Ok(sqlx::query_scalar(sql)
+        .bind(start.naive_utc())
+        .bind(end.naive_utc())
+        .fetch_one(&cx.app.db)
+        .await?)
 }
 
 /// `_metric_values`.
-async fn metric_values(cx: &Ctx, start: DateTime<Utc>, end: DateTime<Utc>) -> Result<Map<String, Json>> {
+async fn metric_values(
+    cx: &Ctx,
+    start: DateTime<Utc>,
+    end: DateTime<Utc>,
+) -> Result<Map<String, Json>> {
     let c = |extra: &str| format!("SELECT count(*) {BASE_LOGS}{extra}");
     let total = count(cx, &c(""), start, end).await?;
     let processed = count(cx, &c(" AND webhook_log.status = 'processed'"), start, end).await?;
-    let failures = count(cx, &c(" AND webhook_log.status IN ('failed', 'dlq')"), start, end).await?;
+    let failures = count(
+        cx,
+        &c(" AND webhook_log.status IN ('failed', 'dlq')"),
+        start,
+        end,
+    )
+    .await?;
     let dlq = count(cx, &c(" AND webhook_log.status = 'dlq'"), start, end).await?;
     let skipped = count(cx, &c(" AND webhook_log.status = 'skipped'"), start, end).await?;
     let latency: Option<f64> =
@@ -388,7 +463,11 @@ async fn metric_values(cx: &Ctx, start: DateTime<Utc>, end: DateTime<Utc>) -> Re
     m.insert("total_events".into(), json!(total));
     m.insert("processed_events".into(), json!(processed));
     m.insert("successful_events".into(), json!(processed + skipped));
-    let rate = if total != 0 { py_round((processed + skipped) as f64 / total as f64 * 100.0, 1) } else { 100.0 };
+    let rate = if total != 0 {
+        py_round((processed + skipped) as f64 / total as f64 * 100.0, 1)
+    } else {
+        100.0
+    };
     m.insert("success_rate".into(), float_json(rate));
     m.insert("average_latency".into(), float_json(py_round(latency, 3)));
     m.insert("dead_letter_queue".into(), json!(dlq));
@@ -410,8 +489,14 @@ async fn stale_config_ids(cx: &Ctx, now: DateTime<Utc>) -> Result<Vec<String>> {
     Ok(rows
         .iter()
         .filter(|c| {
-            let Some(seen) = c.ts("last_seen_at").or_else(|| c.ts("created_at")) else { return false };
-            let hours = c.i("timeout_hours").filter(|h| *h != 0).unwrap_or(24).max(1);
+            let Some(seen) = c.ts("last_seen_at").or_else(|| c.ts("created_at")) else {
+                return false;
+            };
+            let hours = c
+                .i("timeout_hours")
+                .filter(|h| *h != 0)
+                .unwrap_or(24)
+                .max(1);
             seen + Duration::hours(hours) <= now
         })
         .map(Rec::id)
@@ -425,13 +510,20 @@ fn number(v: &Json) -> f64 {
 pub async fn overview(cx: &mut Ctx) -> Result<Resp> {
     crate::auth_required!(cx);
     let Ok((start, end, range)) = parse_window(cx) else {
-        return Ok(Resp::json(400, &json!({"error": "Invalid dashboard range."})));
+        return Ok(Resp::json(
+            400,
+            &json!({"error": "Invalid dashboard range."}),
+        ));
     };
     let mut current = metric_values(cx, start, end).await?;
     let previous = metric_values(cx, start - (end - start), start).await?;
     let configs = db::all(&cx.app.db, sqlx::query("SELECT * FROM webhook_config WHERE webhook_config.is_draft IS false AND webhook_config.archived_at IS NULL")).await?;
     let all_ids: Vec<String> = configs.iter().map(Rec::id).collect();
-    let active_ids: Vec<String> = configs.iter().filter(|c| c.b("is_enabled")).map(Rec::id).collect();
+    let active_ids: Vec<String> = configs
+        .iter()
+        .filter(|c| c.b("is_enabled"))
+        .map(Rec::id)
+        .collect();
     let rows = db::all(
         &cx.app.db,
         sqlx::query(&format!(
@@ -442,7 +534,14 @@ pub async fn overview(cx: &mut Ctx) -> Result<Resp> {
         .bind(end.naive_utc()),
     )
     .await?;
-    let ids = |pred: &dyn Fn(&Rec) -> bool| -> Vec<String> { rows.iter().filter(|r| pred(r)).map(|r| r.str_or("config_id", "")).collect::<BTreeSet<_>>().into_iter().collect() };
+    let ids = |pred: &dyn Fn(&Rec) -> bool| -> Vec<String> {
+        rows.iter()
+            .filter(|r| pred(r))
+            .map(|r| r.str_or("config_id", ""))
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect()
+    };
     let status_in = |r: &Rec, s: &[&str]| r.s("status").is_some_and(|x| s.contains(&x));
     let activity = ids(&|_| true);
     let processed = ids(&|r| status_in(r, &["processed"]));
@@ -457,9 +556,24 @@ pub async fn overview(cx: &mut Ctx) -> Result<Resp> {
     current.insert("failing_endpoints".into(), json!(failed.len()));
     current.insert("stale_endpoints".into(), json!(stale.len()));
     let mut deltas = Map::new();
-    for key in ["total_events", "processed_events", "success_rate", "average_latency", "dead_letter_queue", "skipped_no_action", "failed_events"] {
+    for key in [
+        "total_events",
+        "processed_events",
+        "success_rate",
+        "average_latency",
+        "dead_letter_queue",
+        "skipped_no_action",
+        "failed_events",
+    ] {
         let (old, new) = (number(&previous[key]), number(&current[key]));
-        deltas.insert(key.into(), if old == 0.0 { Json::Null } else { float_json(py_round((new - old) / old * 100.0, 1)) });
+        deltas.insert(
+            key.into(),
+            if old == 0.0 {
+                Json::Null
+            } else {
+                float_json(py_round((new - old) / old * 100.0, 1))
+            },
+        );
     }
     Ok(Resp::json(
         200,
@@ -491,7 +605,10 @@ pub async fn analytics(cx: &mut Ctx) -> Result<Resp> {
     crate::auth_required!(cx);
     let tz_name = cx.arg("timezone").unwrap_or("UTC").to_string();
     let (Ok((start, end, range)), Some(tz)) = (parse_window(cx), zone(&tz_name)) else {
-        return Ok(Resp::json(400, &json!({"error": "Invalid dashboard analytics parameters."})));
+        return Ok(Resp::json(
+            400,
+            &json!({"error": "Invalid dashboard analytics parameters."}),
+        ));
     };
     let logs = db::all(
         &cx.app.db,
@@ -503,12 +620,20 @@ pub async fn analytics(cx: &mut Ctx) -> Result<Resp> {
     )
     .await?;
     if logs.len() > 50_000 {
-        return Ok(Resp::json(413, &json!({"error": "This range contains too many events; choose a shorter range."})));
+        return Ok(Resp::json(
+            413,
+            &json!({"error": "This range contains too many events; choose a shorter range."}),
+        ));
     }
     let mut buckets: BTreeMap<String, Vec<&Rec>> = BTreeMap::new();
     for log in &logs {
-        let Some(at) = log.ts("created_at") else { continue };
-        buckets.entry(at.with_timezone(&tz).format("%Y-%m-%d").to_string()).or_default().push(log);
+        let Some(at) = log.ts("created_at") else {
+            continue;
+        };
+        buckets
+            .entry(at.with_timezone(&tz).format("%Y-%m-%d").to_string())
+            .or_default()
+            .push(log);
     }
     struct Point {
         label: String,
@@ -525,23 +650,34 @@ pub async fn analytics(cx: &mut Ctx) -> Result<Resp> {
         .into_iter()
         .map(|(label, rows)| {
             let total = rows.len() as i64;
-            let failed = rows.iter().filter(|r| status_in(r, &["failed", "dlq"])).count() as i64;
+            let failed = rows
+                .iter()
+                .filter(|r| status_in(r, &["failed", "dlq"]))
+                .count() as i64;
             let times: Vec<f64> = rows.iter().filter_map(|r| r.f("processing_time")).collect();
             Point {
                 label,
                 volume: total,
                 processed: rows.iter().filter(|r| status_in(r, &["processed"])).count() as i64,
-                successful: rows.iter().filter(|r| status_in(r, &["processed", "skipped"])).count() as i64,
+                successful: rows
+                    .iter()
+                    .filter(|r| status_in(r, &["processed", "skipped"]))
+                    .count() as i64,
                 failed,
                 failure_rate: py_round(failed as f64 / total as f64 * 100.0, 1),
                 average_latency: (!times.is_empty()).then(|| py_round(mean(&times), 3)),
-                p: [percentile(&times, 50), percentile(&times, 95), percentile(&times, 99)],
+                p: [
+                    percentile(&times, 50),
+                    percentile(&times, 95),
+                    percentile(&times, 99),
+                ],
             }
         })
         .collect();
     let volumes: Vec<f64> = points.iter().map(|p| p.volume as f64).collect();
     let rates: Vec<f64> = points.iter().map(|p| p.failure_rate).collect();
-    let (volume_threshold, failure_threshold) = (threshold(&volumes, true), threshold(&rates, false));
+    let (volume_threshold, failure_threshold) =
+        (threshold(&volumes, true), threshold(&rates, false));
     let max_volume = volumes.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
     let max_rate = rates.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
     let out: Vec<Json> = points
@@ -579,7 +715,10 @@ pub async fn analytics(cx: &mut Ctx) -> Result<Resp> {
         .iter()
         .map(|r| json!({"id": r.get("config_id").to_json(), "name": r.get("name").to_json(), "processed": r.i("n").unwrap_or(0), "failed": r.i("failed").unwrap_or(0)}))
         .collect();
-    Ok(Resp::json(200, &json!({"range": range, "timezone": tz_name, "points": out, "endpoint_activity": activity, "updated_at": utc_iso(end)})))
+    Ok(Resp::json(
+        200,
+        &json!({"range": range, "timezone": tz_name, "points": out, "endpoint_activity": activity, "updated_at": utc_iso(end)}),
+    ))
 }
 
 fn pref_defaults() -> Json {
@@ -602,10 +741,15 @@ fn in_int_set(v: &Json, allowed: &[i64]) -> Result<Option<i64>> {
     Ok(match v {
         Json::Number(n) => match n.as_i64() {
             Some(i) => hit(i),
-            None => n.as_f64().filter(|f| f.fract() == 0.0 && f.abs() < 1e15).and_then(|f| hit(f as i64)),
+            None => n
+                .as_f64()
+                .filter(|f| f.fract() == 0.0 && f.abs() < 1e15)
+                .and_then(|f| hit(f as i64)),
         },
         Json::Bool(b) => hit(i64::from(*b)),
-        Json::Array(_) | Json::Object(_) => return Err(Fail::Error(anyhow::anyhow!("unhashable type"))),
+        Json::Array(_) | Json::Object(_) => {
+            return Err(Fail::Error(anyhow::anyhow!("unhashable type")));
+        }
         _ => None,
     })
 }
@@ -615,7 +759,9 @@ fn all_kpi_keys(items: &[Json]) -> Result<bool> {
     let mut ok = true;
     for i in items {
         match i {
-            Json::Array(_) | Json::Object(_) => return Err(Fail::Error(anyhow::anyhow!("unhashable type"))),
+            Json::Array(_) | Json::Object(_) => {
+                return Err(Fail::Error(anyhow::anyhow!("unhashable type")));
+            }
             Json::String(s) if KPI_KEYS.contains(&s.as_str()) => {}
             _ => ok = false,
         }
@@ -626,9 +772,16 @@ fn all_kpi_keys(items: &[Json]) -> Result<bool> {
 pub async fn preferences(cx: &mut Ctx) -> Result<Resp> {
     crate::auth_required!(cx);
     let user_id = session_user_id(cx);
-    let row = db::one(&cx.app.db, sqlx::query("SELECT * FROM user_preference WHERE user_preference.user_id = $1 LIMIT 1").bind(&user_id)).await?;
+    let row = db::one(
+        &cx.app.db,
+        sqlx::query("SELECT * FROM user_preference WHERE user_preference.user_id = $1 LIMIT 1")
+            .bind(&user_id),
+    )
+    .await?;
     if cx.method == axum::http::Method::GET {
-        let Some(row) = row else { return Ok(Resp::json(200, &pref_defaults())) };
+        let Some(row) = row else {
+            return Ok(Resp::json(200, &pref_defaults()));
+        };
         let parsed = (|| {
             let layout = crate::pyjson::loads(row.s("dashboard_layout").unwrap_or("[]")).ok()?;
             let hidden = crate::pyjson::loads(row.s("hidden_kpis").unwrap_or("[]")).ok()?;
@@ -651,16 +804,31 @@ pub async fn preferences(cx: &mut Ctx) -> Result<Resp> {
     }
     if cx.method == axum::http::Method::DELETE {
         if let Some(row) = row {
-            sqlx::query("DELETE FROM user_preference WHERE user_preference.id = $1").bind(row.id()).execute(&cx.app.db).await?;
+            sqlx::query("DELETE FROM user_preference WHERE user_preference.id = $1")
+                .bind(row.id())
+                .execute(&cx.app.db)
+                .await?;
         }
         return Ok(Resp::json(200, &pref_defaults()));
     }
     let body = json_body(cx)?;
     let get = |k: &str, d: Json| body.get(k).cloned().unwrap_or(d);
     let (layout, hidden) = (get("layout", json!([])), get("hidden", json!([])));
-    let (interval, buffer, tz_name) = (get("interval", json!(30)), get("activity_buffer_size", json!(200)), get("timezone", json!("UTC")));
+    let (interval, buffer, tz_name) = (
+        get("interval", json!(30)),
+        get("activity_buffer_size", json!(200)),
+        get("timezone", json!("UTC")),
+    );
     let layout_ok = match &layout {
-        Json::Array(items) => all_kpi_keys(items)? && items.iter().filter_map(Json::as_str).collect::<BTreeSet<_>>().len() == items.len(),
+        Json::Array(items) => {
+            all_kpi_keys(items)?
+                && items
+                    .iter()
+                    .filter_map(Json::as_str)
+                    .collect::<BTreeSet<_>>()
+                    .len()
+                    == items.len()
+        }
         _ => false,
     };
     if !layout_ok {
@@ -671,24 +839,46 @@ pub async fn preferences(cx: &mut Ctx) -> Result<Resp> {
         _ => false,
     };
     if !hidden_ok {
-        return Ok(Resp::json(400, &json!({"error": "Invalid hidden KPI list."})));
+        return Ok(Resp::json(
+            400,
+            &json!({"error": "Invalid hidden KPI list."}),
+        ));
     }
     let Some(interval_v) = in_int_set(&interval, &[0, 15, 30, 60, 300])? else {
-        return Ok(Resp::json(400, &json!({"error": "Invalid refresh interval or activity buffer size."})));
+        return Ok(Resp::json(
+            400,
+            &json!({"error": "Invalid refresh interval or activity buffer size."}),
+        ));
     };
     let Some(buffer_v) = in_int_set(&buffer, &[100, 200, 500])? else {
-        return Ok(Resp::json(400, &json!({"error": "Invalid refresh interval or activity buffer size."})));
+        return Ok(Resp::json(
+            400,
+            &json!({"error": "Invalid refresh interval or activity buffer size."}),
+        ));
     };
-    let Some(tz_name) = tz_name.as_str().filter(|t| zone(t).is_some()).map(str::to_string) else {
+    let Some(tz_name) = tz_name
+        .as_str()
+        .filter(|t| zone(t).is_some())
+        .map(str::to_string)
+    else {
         return Ok(Resp::json(400, &json!({"error": "Invalid timezone."})));
     };
-    let exists: Option<String> = sqlx::query_scalar("SELECT id FROM \"user\" WHERE \"user\".id = $1 LIMIT 1").bind(&user_id).fetch_optional(&cx.app.db).await?;
+    let exists: Option<String> =
+        sqlx::query_scalar("SELECT id FROM \"user\" WHERE \"user\".id = $1 LIMIT 1")
+            .bind(&user_id)
+            .fetch_optional(&cx.app.db)
+            .await?;
     if exists.is_none() {
-        return Ok(Resp::json(409, &json!({"error": "Preferences require a database-backed user."})));
+        return Ok(Resp::json(
+            409,
+            &json!({"error": "Preferences require a database-backed user."}),
+        ));
     }
     // A JSON `false` passes the set check (False == 0) but cannot be stored in an integer column.
     if interval.is_boolean() || buffer.is_boolean() {
-        return Err(Fail::Error(anyhow::anyhow!("boolean value for an integer column")));
+        return Err(Fail::Error(anyhow::anyhow!(
+            "boolean value for an integer column"
+        )));
     }
     let layout_text = crate::pyjson::dumps(&layout, crate::pyjson::DUMPS);
     let hidden_text = crate::pyjson::dumps(&hidden, crate::pyjson::DUMPS);
@@ -767,7 +957,11 @@ fn title(s: &str) -> String {
     let mut out = String::new();
     let mut prev_cased = false;
     for c in s.chars() {
-        if prev_cased { out.extend(c.to_lowercase()) } else { out.extend(c.to_uppercase()) }
+        if prev_cased {
+            out.extend(c.to_lowercase())
+        } else {
+            out.extend(c.to_uppercase())
+        }
         prev_cased = c.is_alphabetic();
     }
     out
@@ -805,7 +999,11 @@ fn entry(log: &Rec, annotation: Option<&Rec>) -> Json {
 
 pub async fn activity_stream(cx: &mut Ctx) -> Result<Resp> {
     crate::auth_required!(cx);
-    let limit = cx.arg("limit").map_or(Some(100), py_int).unwrap_or(100).clamp(1, 250);
+    let limit = cx
+        .arg("limit")
+        .map_or(Some(100), py_int)
+        .unwrap_or(100)
+        .clamp(1, 250);
     let mut sql = String::from(
         "SELECT webhook_log.*, webhook_config.name AS config_name, webhook_config.board AS config_board FROM webhook_log \
          JOIN webhook_config ON webhook_config.id = webhook_log.config_id WHERE true",
@@ -837,7 +1035,9 @@ pub async fn activity_stream(cx: &mut Ctx) -> Result<Resp> {
         "success" => sql.push_str(" AND webhook_log.status = 'processed'"),
         _ => {}
     }
-    sql.push_str(&format!(" ORDER BY webhook_log.created_at DESC LIMIT {limit}"));
+    sql.push_str(&format!(
+        " ORDER BY webhook_log.created_at DESC LIMIT {limit}"
+    ));
     let mut q = sqlx::query(&sql);
     for b in &binds {
         q = q.bind(b);
@@ -851,14 +1051,24 @@ pub async fn activity_stream(cx: &mut Ctx) -> Result<Resp> {
             annotations.insert(a.str_or("log_id", ""), a);
         }
     }
-    let events: Vec<Json> = logs.iter().map(|l| entry(l, annotations.get(&l.id()))).collect();
-    Ok(Resp::json(200, &json!({"events": events, "generated_at": utc_iso(Utc::now()), "limit": limit})))
+    let events: Vec<Json> = logs
+        .iter()
+        .map(|l| entry(l, annotations.get(&l.id())))
+        .collect();
+    Ok(Resp::json(
+        200,
+        &json!({"events": events, "generated_at": utc_iso(Utc::now()), "limit": limit}),
+    ))
 }
 
 pub async fn activity_annotation(cx: &mut Ctx) -> Result<Resp> {
     crate::auth_required!(cx);
     let log_id = cx.view_arg("log_id").to_string();
-    let exists: Option<String> = sqlx::query_scalar("SELECT id FROM webhook_log WHERE webhook_log.id = $1").bind(&log_id).fetch_optional(&cx.app.db).await?;
+    let exists: Option<String> =
+        sqlx::query_scalar("SELECT id FROM webhook_log WHERE webhook_log.id = $1")
+            .bind(&log_id)
+            .fetch_optional(&cx.app.db)
+            .await?;
     if exists.is_none() {
         return Err(Fail::Abort(404));
     }
@@ -868,7 +1078,9 @@ pub async fn activity_annotation(cx: &mut Ctx) -> Result<Resp> {
         sqlx::query("SELECT * FROM event_annotation WHERE event_annotation.user_id = $1 AND event_annotation.log_id = $2 LIMIT 1").bind(&user_id).bind(&log_id),
     )
     .await?;
-    let delete = |a: &Rec| sqlx::query("DELETE FROM event_annotation WHERE event_annotation.id = $1").bind(a.id());
+    let delete = |a: &Rec| {
+        sqlx::query("DELETE FROM event_annotation WHERE event_annotation.id = $1").bind(a.id())
+    };
     if cx.method == axum::http::Method::DELETE {
         if let Some(a) = &annotation {
             delete(a).execute(&cx.app.db).await?;
@@ -876,13 +1088,21 @@ pub async fn activity_annotation(cx: &mut Ctx) -> Result<Resp> {
         return Ok(Resp::json(200, &json!({"status": "deleted"})));
     }
     let body = json_body(cx)?;
-    let text = py_str_json(body.get("text").unwrap_or(&json!(""))).trim().to_string();
+    let text = py_str_json(body.get("text").unwrap_or(&json!("")))
+        .trim()
+        .to_string();
     let pinned = body.get("is_pinned").cloned().unwrap_or(json!(false));
     let Json::Bool(pinned) = pinned else {
-        return Ok(Resp::json(400, &json!({"error": "is_pinned must be a boolean."})));
+        return Ok(Resp::json(
+            400,
+            &json!({"error": "is_pinned must be a boolean."}),
+        ));
     };
     if text.chars().count() > 280 {
-        return Ok(Resp::json(400, &json!({"error": "Annotation text must be at most 280 characters."})));
+        return Ok(Resp::json(
+            400,
+            &json!({"error": "Annotation text must be at most 280 characters."}),
+        ));
     }
     if text.is_empty() && !pinned {
         if let Some(a) = &annotation {
@@ -943,7 +1163,11 @@ pub async fn activity_history(cx: &mut Ctx) -> Result<Resp> {
             }
             Some("skipped") => {
                 let err = error.unwrap_or("No action required");
-                message = if err.trim().starts_with("Skipped:") { err.to_string() } else { format!("Skipped: {err}") };
+                message = if err.trim().starts_with("Skipped:") {
+                    err.to_string()
+                } else {
+                    format!("Skipped: {err}")
+                };
             }
             Some("processed") => match log.s("action") {
                 Some("create") => {
@@ -965,8 +1189,13 @@ pub async fn activity_history(cx: &mut Ctx) -> Result<Resp> {
         }
         let payload = if include_payloads {
             let raw = log.s("payload").unwrap_or("");
-            let parsed = (raw.starts_with('{') || raw.starts_with('[')).then(|| crate::pyjson::loads(raw).ok()).flatten();
-            parsed.map_or_else(|| json!({"raw": log.get("payload").to_json()}), |v| mask_secrets(&v))
+            let parsed = (raw.starts_with('{') || raw.starts_with('['))
+                .then(|| crate::pyjson::loads(raw).ok())
+                .flatten();
+            parsed.map_or_else(
+                || json!({"raw": log.get("payload").to_json()}),
+                |v| mask_secrets(&v),
+            )
         } else {
             Json::Null
         };
@@ -991,11 +1220,21 @@ pub async fn get_stats(cx: &mut Ctx) -> Result<Resp> {
     let today = Utc::now().date_naive().and_time(NaiveTime::MIN);
     let c = |extra: &'static str| {
         let db = cx.app.db.clone();
-        async move { Ok::<i64, Fail>(sqlx::query_scalar(&format!("{STATS_BASE}{extra}")).bind(today).fetch_one(&db).await?) }
+        async move {
+            Ok::<i64, Fail>(
+                sqlx::query_scalar(&format!("{STATS_BASE}{extra}"))
+                    .bind(today)
+                    .fetch_one(&db)
+                    .await?,
+            )
+        }
     };
-    let created = c(" AND webhook_log.status = 'processed' AND webhook_log.action = 'create'").await?;
-    let updated = c(" AND webhook_log.status = 'processed' AND webhook_log.action = 'update'").await?;
-    let closed = c(" AND webhook_log.status = 'processed' AND webhook_log.action = 'close'").await?;
+    let created =
+        c(" AND webhook_log.status = 'processed' AND webhook_log.action = 'create'").await?;
+    let updated =
+        c(" AND webhook_log.status = 'processed' AND webhook_log.action = 'update'").await?;
+    let closed =
+        c(" AND webhook_log.status = 'processed' AND webhook_log.action = 'close'").await?;
     let failed = c(" AND webhook_log.status = 'failed'").await?;
     let dlq = c(" AND webhook_log.status = 'dlq'").await?;
     let non_action = c(" AND (webhook_log.status = 'skipped' OR (webhook_log.status = 'processed' AND webhook_log.action IS NULL))").await?;
@@ -1005,7 +1244,11 @@ pub async fn get_stats(cx: &mut Ctx) -> Result<Resp> {
         .bind(today)
         .fetch_one(&cx.app.db)
         .await?;
-    let success_rate = if total > 0 { float_json(py_round(successful as f64 / total as f64 * 100.0, 1)) } else { json!(100) };
+    let success_rate = if total > 0 {
+        float_json(py_round(successful as f64 / total as f64 * 100.0, 1))
+    } else {
+        json!(100)
+    };
     Ok(Resp::json(
         200,
         &json!({
@@ -1039,14 +1282,19 @@ fn format_history(counts: &HashMap<String, [i64; 3]>, period: &str, now: NaiveDa
                     }
                 }
             }
-            seen.iter().rev().map(|(y, w)| row(format!("W{w}"), &format!("{y}-W{w}"))).collect()
+            seen.iter()
+                .rev()
+                .map(|(y, w)| row(format!("W{w}"), &format!("{y}-W{w}")))
+                .collect()
         }
         "monthly" => (0..6)
             .rev()
             .map(|i| {
                 let total = now.year() * 12 + now.month() as i32 - 1 - i;
                 let (y, m) = (total.div_euclid(12), total.rem_euclid(12) as u32 + 1);
-                let name = NaiveDate::from_ymd_opt(y, m, 1).map(|d| d.format("%b").to_string()).unwrap_or_default();
+                let name = NaiveDate::from_ymd_opt(y, m, 1)
+                    .map(|d| d.format("%b").to_string())
+                    .unwrap_or_default();
                 row(name, &format!("{y}-{m:02}"))
             })
             .collect(),
@@ -1082,7 +1330,12 @@ pub async fn get_stats_history(cx: &mut Ctx) -> Result<Resp> {
     .await?;
     let mut counts: HashMap<String, [i64; 3]> = HashMap::new();
     for r in rows {
-        let Some(d) = r.s("day").and_then(|s| NaiveDate::parse_from_str(s, "%Y-%m-%d").ok()) else { continue };
+        let Some(d) = r
+            .s("day")
+            .and_then(|s| NaiveDate::parse_from_str(s, "%Y-%m-%d").ok())
+        else {
+            continue;
+        };
         let key = match period.as_str() {
             "weekly" => format!("{}-W{}", d.iso_week().year(), d.iso_week().week()),
             "monthly" => d.format("%Y-%m").to_string(),
@@ -1097,26 +1350,40 @@ pub async fn get_stats_history(cx: &mut Ctx) -> Result<Resp> {
             _ => {}
         }
     }
-    Ok(Resp::json(200, &Json::Array(format_history(&counts, &period, now.date_naive()))))
+    Ok(Resp::json(
+        200,
+        &Json::Array(format_history(&counts, &period, now.date_naive())),
+    ))
 }
 
 // ---------------------------------------------------------------- endpoint_summary.py
 
 /// `_token_suffix_matches`.
 fn token_suffix_matches(config: &Rec, suffix: &str, may_compare_secret: bool) -> bool {
-    let shaped = (4..=128).contains(&suffix.len()) && suffix.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-');
+    let shaped = (4..=128).contains(&suffix.len())
+        && suffix
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-');
     if !shaped {
         return false;
     }
     let hint = config.s("bearer_token_last4").unwrap_or("");
-    if hint.len() != 4 || !crate::crypto::constant_eq(hint.as_bytes(), &suffix.as_bytes()[suffix.len() - 4..]) {
+    if hint.len() != 4
+        || !crate::crypto::constant_eq(hint.as_bytes(), &suffix.as_bytes()[suffix.len() - 4..])
+    {
         return false;
     }
     if suffix.len() == 4 || !may_compare_secret {
         return true;
     }
-    let Ok(full) = crate::crypto::decrypt_string(config.s("bearer_token").unwrap_or("")) else { return false };
-    full.len() >= suffix.len() && crate::crypto::constant_eq(&full.as_bytes()[full.len() - suffix.len()..], suffix.as_bytes())
+    let Ok(full) = crate::crypto::decrypt_string(config.s("bearer_token").unwrap_or("")) else {
+        return false;
+    };
+    full.len() >= suffix.len()
+        && crate::crypto::constant_eq(
+            &full.as_bytes()[full.len() - suffix.len()..],
+            suffix.as_bytes(),
+        )
 }
 
 fn opt_utc_iso(t: Option<DateTime<Utc>>) -> Json {
@@ -1124,7 +1391,12 @@ fn opt_utc_iso(t: Option<DateTime<Utc>>) -> Json {
 }
 
 /// `_latest_rows`: the newest log per config with one of `statuses` since `cutoff`.
-async fn latest_rows(cx: &Ctx, ids: &[String], statuses: &[&str], cutoff: NaiveDateTime) -> Result<HashMap<String, Rec>> {
+async fn latest_rows(
+    cx: &Ctx,
+    ids: &[String],
+    statuses: &[&str],
+    cutoff: NaiveDateTime,
+) -> Result<HashMap<String, Rec>> {
     let rows = db::all(
         &cx.app.db,
         sqlx::query(
@@ -1139,11 +1411,18 @@ async fn latest_rows(cx: &Ctx, ids: &[String], statuses: &[&str], cutoff: NaiveD
         .bind(cutoff),
     )
     .await?;
-    Ok(rows.into_iter().map(|r| (r.str_or("config_id", ""), r)).collect())
+    Ok(rows
+        .into_iter()
+        .map(|r| (r.str_or("config_id", ""), r))
+        .collect())
 }
 
 /// `_build_summaries`.
-async fn build_summaries(cx: &Ctx, configs: &[Rec], tags: &HashMap<String, Vec<String>>) -> Result<Vec<Json>> {
+async fn build_summaries(
+    cx: &Ctx,
+    configs: &[Rec],
+    tags: &HashMap<String, Vec<String>>,
+) -> Result<Vec<Json>> {
     let ids: Vec<String> = configs.iter().map(Rec::id).collect();
     if ids.is_empty() {
         return Ok(Vec::new());
@@ -1165,7 +1444,10 @@ async fn build_summaries(cx: &Ctx, configs: &[Rec], tags: &HashMap<String, Vec<S
         .bind(cutoff),
     )
     .await?;
-    let stats: HashMap<String, Rec> = rows.into_iter().map(|r| (r.str_or("config_id", ""), r)).collect();
+    let stats: HashMap<String, Rec> = rows
+        .into_iter()
+        .map(|r| (r.str_or("config_id", ""), r))
+        .collect();
     let successes = latest_rows(cx, &ids, &["processed"], cutoff).await?;
     let failures = latest_rows(cx, &ids, &["failed", "dlq"], cutoff).await?;
     let mut out = Vec::new();
@@ -1174,19 +1456,32 @@ async fn build_summaries(cx: &Ctx, configs: &[Rec], tags: &HashMap<String, Vec<S
         let s = stats.get(&id);
         let stat = |k: &str| s.and_then(|r| r.i(k)).unwrap_or(0);
         let (good, failed) = (stat("good"), stat("failed"));
-        let latency = s.and_then(|r| r.f("latency")).map(|l| float_json(py_round(l, 3)));
+        let latency = s
+            .and_then(|r| r.f("latency"))
+            .map(|l| float_json(py_round(l, 3)));
         let success = successes.get(&id);
         let failure = failures.get(&id);
         let last_activity = c.ts("last_seen_at").or_else(|| c.ts("created_at"));
-        let timeout_hours = c.i("timeout_hours").filter(|h| *h != 0).unwrap_or(24).max(1);
+        let timeout_hours = c
+            .i("timeout_hours")
+            .filter(|h| *h != 0)
+            .unwrap_or(24)
+            .max(1);
         let stale = c.b("timeout_alerts_enabled")
             && c.b("is_enabled")
             && !c.b("is_draft")
             && last_activity.is_some_and(|t| now - t >= Duration::hours(timeout_hours));
         let token_reference = c.ts("last_rotated_at").or_else(|| c.ts("created_at"));
         let outcomes = good + failed;
-        let health = c.s("config_health_status").filter(|h| !h.is_empty()).unwrap_or("OK").to_string();
-        let tag_names: Vec<String> = tags.get(&id).map(|t| t.iter().take(12).cloned().collect()).unwrap_or_default();
+        let health = c
+            .s("config_health_status")
+            .filter(|h| !h.is_empty())
+            .unwrap_or("OK")
+            .to_string();
+        let tag_names: Vec<String> = tags
+            .get(&id)
+            .map(|t| t.iter().take(12).cloned().collect())
+            .unwrap_or_default();
         let last_error = failure.map_or(String::new(), |f| {
             let e = match f.get("error_message") {
                 Cell::Str(s) if !s.is_empty() => s.clone(),
@@ -1250,13 +1545,22 @@ pub async fn endpoint_summary(cx: &mut Ctx) -> Result<Resp> {
         )
         .await?;
         for r in rows {
-            tags.entry(r.str_or("config_id", "")).or_default().push(r.str_or("name", ""));
+            tags.entry(r.str_or("config_id", ""))
+                .or_default()
+                .push(r.str_or("name", ""));
         }
     }
     let suffix = cx.arg("token_suffix").unwrap_or("").trim().to_string();
     let may_compare = crate::rbac::has_permission(cx, "secret:reveal").await?;
-    let matches: Vec<String> =
-        if suffix.is_empty() { Vec::new() } else { configs.iter().filter(|c| token_suffix_matches(c, &suffix, may_compare)).map(Rec::id).collect() };
+    let matches: Vec<String> = if suffix.is_empty() {
+        Vec::new()
+    } else {
+        configs
+            .iter()
+            .filter(|c| token_suffix_matches(c, &suffix, may_compare))
+            .map(Rec::id)
+            .collect()
+    };
     let summaries = build_summaries(cx, &configs, &tags).await?;
     Ok(Resp::json(
         200,
@@ -1276,13 +1580,31 @@ mod tests {
     #[test]
     fn isoformat_parsing() {
         let (dt, off) = fromisoformat("2026-01-31T12:00:00+02:00").unwrap();
-        assert_eq!((dt.to_string().as_str(), off), ("2026-01-31 12:00:00", Some(7200)));
-        assert_eq!(fromisoformat("2026-02-01").unwrap().0.to_string(), "2026-02-01 00:00:00");
-        assert_eq!(fromisoformat("2026-02-01 10:30").unwrap().0.to_string(), "2026-02-01 10:30:00");
-        assert_eq!(fromisoformat("2026-02-01T10:30:00.5").unwrap().0.to_string(), "2026-02-01 10:30:00.500");
+        assert_eq!(
+            (dt.to_string().as_str(), off),
+            ("2026-01-31 12:00:00", Some(7200))
+        );
+        assert_eq!(
+            fromisoformat("2026-02-01").unwrap().0.to_string(),
+            "2026-02-01 00:00:00"
+        );
+        assert_eq!(
+            fromisoformat("2026-02-01 10:30").unwrap().0.to_string(),
+            "2026-02-01 10:30:00"
+        );
+        assert_eq!(
+            fromisoformat("2026-02-01T10:30:00.5")
+                .unwrap()
+                .0
+                .to_string(),
+            "2026-02-01 10:30:00.500"
+        );
         assert!(fromisoformat("2026-13-01").is_none());
         assert!(fromisoformat("yesterday").is_none());
-        assert_eq!(isoformat_offset(&fromisoformat("2026-01-01T05:00:00").unwrap().0, -5400), "2026-01-01T05:00:00-01:30");
+        assert_eq!(
+            isoformat_offset(&fromisoformat("2026-01-01T05:00:00").unwrap().0, -5400),
+            "2026-01-01T05:00:00-01:30"
+        );
     }
 
     #[test]
@@ -1301,9 +1623,16 @@ mod tests {
     #[test]
     fn json_semantics() {
         assert_eq!(py_str_json(&json!(42)), "42");
-        assert_eq!(py_str_json(&json!({"a": [true, null, "x"]})), "{'a': [True, None, 'x']}");
-        let masked = mask_secrets(&json!({"Token": "t", "n": {"api_key": 1, "ok": [{"password": 2}]}}));
-        assert_eq!(masked, json!({"Token": "***", "n": {"api_key": "***", "ok": [{"password": "***"}]}}));
+        assert_eq!(
+            py_str_json(&json!({"a": [true, null, "x"]})),
+            "{'a': [True, None, 'x']}"
+        );
+        let masked =
+            mask_secrets(&json!({"Token": "t", "n": {"api_key": 1, "ok": [{"password": 2}]}}));
+        assert_eq!(
+            masked,
+            json!({"Token": "***", "n": {"api_key": "***", "ok": [{"password": "***"}]}})
+        );
         assert_eq!(in_int_set(&json!(30.0), &[30]).unwrap(), Some(30));
         assert_eq!(in_int_set(&json!(true), &[0, 30]).unwrap(), None);
         assert!(in_int_set(&json!([1]), &[0]).is_err());
@@ -1317,6 +1646,12 @@ mod tests {
         let monthly = format_history(&HashMap::new(), "monthly", today);
         assert_eq!(monthly[0]["date"], "Aug");
         let weekly = format_history(&HashMap::new(), "weekly", today);
-        assert_eq!(weekly.iter().map(|w| w["date"].as_str().unwrap().to_string()).collect::<Vec<_>>(), ["W50", "W51", "W52", "W1"]);
+        assert_eq!(
+            weekly
+                .iter()
+                .map(|w| w["date"].as_str().unwrap().to_string())
+                .collect::<Vec<_>>(),
+            ["W50", "W51", "W52", "W1"]
+        );
     }
 }

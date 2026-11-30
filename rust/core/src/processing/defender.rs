@@ -13,7 +13,12 @@ const DEFAULT_BASELINE_HOURS: i64 = 48;
 const MAX_BASELINE_HOURS: i64 = 24 * 30;
 const INCIDENT_ID_FIELDS: [&str; 4] = ["IncidentId", "IncidentID", "incidentId", "incident_id"];
 const ALERT_ID_FIELDS: [&str; 4] = ["AlertId", "AlertID", "alertId", "alert_id"];
-const CREATED_FIELDS: [&str; 4] = ["CreatedAt", "CreatedDateTime", "Created", "FirstActivityDateTime"];
+const CREATED_FIELDS: [&str; 4] = [
+    "CreatedAt",
+    "CreatedDateTime",
+    "Created",
+    "FirstActivityDateTime",
+];
 
 #[derive(Debug, Clone)]
 pub struct Incident {
@@ -39,8 +44,12 @@ impl Delta {
 }
 
 fn baseline_hours() -> i64 {
-    let raw = std::env::var("CIPP_DEFENDER_BASELINE_HOURS").or_else(|_| std::env::var("CIPP_DEFENDER_BUNDLE_HOURS")).unwrap_or_else(|_| DEFAULT_BASELINE_HOURS.to_string());
-    crate::pyint::parse_int(&raw).map_or(DEFAULT_BASELINE_HOURS, |v| v.clamp(1, MAX_BASELINE_HOURS as i128) as i64)
+    let raw = std::env::var("CIPP_DEFENDER_BASELINE_HOURS")
+        .or_else(|_| std::env::var("CIPP_DEFENDER_BUNDLE_HOURS"))
+        .unwrap_or_else(|_| DEFAULT_BASELINE_HOURS.to_string());
+    crate::pyint::parse_int(&raw).map_or(DEFAULT_BASELINE_HOURS, |v| {
+        v.clamp(1, MAX_BASELINE_HOURS as i128) as i64
+    })
 }
 
 pub fn is_incident_payload(data: &Json) -> bool {
@@ -49,7 +58,9 @@ pub fn is_incident_payload(data: &Json) -> bool {
         _ => String::new(),
     };
     let n = casefold(&command);
-    n.contains("defender") && n.contains("incident") && matches!(get(data, "Results"), Some(Json::Array(_)))
+    n.contains("defender")
+        && n.contains("incident")
+        && matches!(get(data, "Results"), Some(Json::Array(_)))
 }
 
 fn task_info(data: &Json) -> Json {
@@ -61,7 +72,11 @@ fn task_info(data: &Json) -> Json {
 
 fn first_result(data: &Json) -> Json {
     match get(data, "Results") {
-        Some(Json::Array(a)) => a.iter().find(|i| i.is_object()).cloned().unwrap_or(json!({})),
+        Some(Json::Array(a)) => a
+            .iter()
+            .find(|i| i.is_object())
+            .cloned()
+            .unwrap_or(json!({})),
         _ => json!({}),
     }
 }
@@ -81,12 +96,23 @@ fn tenant_key(data: &Json) -> String {
         get(&fr, "TenantId"),
         get(&fr, "Tenant"),
     ];
-    let v = cands.iter().flatten().filter(|c| !c.is_null()).map(|c| py_strip(&py_str(c))).find(|s| !s.is_empty()).unwrap_or_else(|| "unknown".into());
+    let v = cands
+        .iter()
+        .flatten()
+        .filter(|c| !c.is_null())
+        .map(|c| py_strip(&py_str(c)))
+        .find(|s| !s.is_empty())
+        .unwrap_or_else(|| "unknown".into());
     casefold(&v).chars().take(255).collect()
 }
 
 fn field_value(item: &Json, fields: &[&str]) -> Option<String> {
-    fields.iter().filter_map(|f| get(item, f)).filter(|v| !v.is_null()).map(|v| py_strip(&py_str(v))).find(|s| !s.is_empty())
+    fields
+        .iter()
+        .filter_map(|f| get(item, f))
+        .filter(|v| !v.is_null())
+        .map(|v| py_strip(&py_str(v)))
+        .find(|s| !s.is_empty())
 }
 
 fn incident_key(item: &Json) -> String {
@@ -100,7 +126,10 @@ fn incident_key(item: &Json) -> String {
             for marker in ["/incident2/", "/incident/"] {
                 if let Some(pos) = lower.find(marker) {
                     let rest = &s[pos + marker.len()..];
-                    let id: String = rest.chars().take_while(|c| !matches!(c, '/' | '?' | '#')).collect();
+                    let id: String = rest
+                        .chars()
+                        .take_while(|c| !matches!(c, '/' | '?' | '#'))
+                        .collect();
                     if !id.is_empty() {
                         return format!("url:{id}").chars().take(255).collect();
                     }
@@ -108,10 +137,21 @@ fn incident_key(item: &Json) -> String {
             }
         }
     }
-    let name = ["IncidentName", "Title"].iter().filter_map(|k| get(item, k)).find(|v| truthy(v)).cloned().unwrap_or_else(|| get(item, "Name").cloned().unwrap_or(Json::Null));
+    let name = ["IncidentName", "Title"]
+        .iter()
+        .filter_map(|k| get(item, k))
+        .find(|v| truthy(v))
+        .cloned()
+        .unwrap_or_else(|| get(item, "Name").cloned().unwrap_or(Json::Null));
     let created = field_value(item, &CREATED_FIELDS).map_or(Json::Null, Json::String);
     let fallback = json!({"created": created, "name": name});
-    let text = crate::pyjson::dumps(&fallback, crate::pyjson::Opts { sort_keys: true, ..crate::pyjson::DUMPS });
+    let text = crate::pyjson::dumps(
+        &fallback,
+        crate::pyjson::Opts {
+            sort_keys: true,
+            ..crate::pyjson::DUMPS
+        },
+    );
     format!("hash:{}", hex::encode(Sha256::digest(text.as_bytes())))
 }
 
@@ -120,7 +160,11 @@ fn display_id(key: &str) -> String {
     if kind == "hash" {
         return value.chars().take(12).collect();
     }
-    if value.is_empty() { key.chars().take(24).collect() } else { value.to_string() }
+    if value.is_empty() {
+        key.chars().take(24).collect()
+    } else {
+        value.to_string()
+    }
 }
 
 fn collect_alert_ids(v: &Json, out: &mut Vec<String>) {
@@ -143,7 +187,13 @@ fn collect_alert_ids(v: &Json, out: &mut Vec<String>) {
 }
 
 fn sorted_dumps(v: &Json) -> String {
-    crate::pyjson::dumps(v, crate::pyjson::Opts { sort_keys: true, ..crate::pyjson::DUMPS })
+    crate::pyjson::dumps(
+        v,
+        crate::pyjson::Opts {
+            sort_keys: true,
+            ..crate::pyjson::DUMPS
+        },
+    )
 }
 
 fn canonicalize(v: &Json) -> Json {
@@ -151,7 +201,11 @@ fn canonicalize(v: &Json) -> Json {
         Json::Object(m) => {
             let mut keys: Vec<&String> = m.keys().collect();
             keys.sort();
-            Json::Object(keys.into_iter().map(|k| (k.clone(), canonicalize(&m[k]))).collect::<Map<_, _>>())
+            Json::Object(
+                keys.into_iter()
+                    .map(|k| (k.clone(), canonicalize(&m[k])))
+                    .collect::<Map<_, _>>(),
+            )
         }
         Json::Array(a) => {
             let mut n: Vec<Json> = a.iter().map(canonicalize).collect();
@@ -163,8 +217,17 @@ fn canonicalize(v: &Json) -> Json {
 }
 
 fn payload_hash(items: &[Json]) -> String {
-    let o = crate::pyjson::Opts { sort_keys: true, ensure_ascii: false, item_sep: ",", key_sep: ":", indent: None };
-    let mut c: Vec<String> = items.iter().map(|i| crate::pyjson::dumps(&canonicalize(i), o)).collect();
+    let o = crate::pyjson::Opts {
+        sort_keys: true,
+        ensure_ascii: false,
+        item_sep: ",",
+        key_sep: ":",
+        indent: None,
+    };
+    let mut c: Vec<String> = items
+        .iter()
+        .map(|i| crate::pyjson::dumps(&canonicalize(i), o))
+        .collect();
     c.sort();
     hex::encode(Sha256::digest(c.join("\n").as_bytes()))
 }
@@ -174,14 +237,25 @@ pub fn parse_created(raw: &str) -> Option<DateTime<Utc>> {
     let mut s = py_strip(raw).replace('Z', "+00:00");
     // Trim fraction digits beyond six before an offset.
     if let Some(dot) = s.find('.') {
-        let digits = s[dot + 1..].chars().take_while(|c| c.is_ascii_digit()).count();
+        let digits = s[dot + 1..]
+            .chars()
+            .take_while(|c| c.is_ascii_digit())
+            .count();
         let rest = &s[dot + 1 + digits..];
-        if digits > 6 && rest.len() == 6 && (rest.starts_with('+') || rest.starts_with('-')) && rest.as_bytes()[3] == b':' {
+        if digits > 6
+            && rest.len() == 6
+            && (rest.starts_with('+') || rest.starts_with('-'))
+            && rest.as_bytes()[3] == b':'
+        {
             s = format!("{}{}", &s[..dot + 7], rest);
         }
     }
     let t = s.replacen(' ', "T", 1);
-    for f in ["%Y-%m-%dT%H:%M:%S%.f%:z", "%Y-%m-%dT%H:%M%:z", "%Y-%m-%dT%H%:z"] {
+    for f in [
+        "%Y-%m-%dT%H:%M:%S%.f%:z",
+        "%Y-%m-%dT%H:%M%:z",
+        "%Y-%m-%dT%H%:z",
+    ] {
         if let Ok(d) = DateTime::parse_from_str(&t, f) {
             return Some(d.with_timezone(&Utc));
         }
@@ -191,11 +265,17 @@ pub fn parse_created(raw: &str) -> Option<DateTime<Utc>> {
             return Some(d.and_utc());
         }
     }
-    NaiveDate::parse_from_str(&t, "%Y-%m-%d").ok().map(|d| d.and_hms_opt(0, 0, 0).expect("midnight").and_utc())
+    NaiveDate::parse_from_str(&t, "%Y-%m-%d")
+        .ok()
+        .map(|d| d.and_hms_opt(0, 0, 0).expect("midnight").and_utc())
 }
 
 /// `prepare_defender_incident_delta(config_id, data)`.
-pub async fn prepare(db: &sqlx::PgPool, config_id: &str, data: &Json) -> anyhow::Result<Option<Delta>> {
+pub async fn prepare(
+    db: &sqlx::PgPool,
+    config_id: &str,
+    data: &Json,
+) -> anyhow::Result<Option<Delta>> {
     if !is_incident_payload(data) {
         return Ok(None);
     }
@@ -235,10 +315,22 @@ pub async fn prepare(db: &sqlx::PgPool, config_id: &str, data: &Json) -> anyhow:
             .map(|a| a.iter().map(py_str).collect())
             .unwrap_or_default();
         let legacy = ex.is_some_and(|r| r.get("bundle_key").truthy());
-        let new_ids: Vec<String> = current.iter().filter(|c| !previous.contains(c)).cloned().collect();
-        let changed = ex.is_none() || legacy || ex.and_then(|r| r.s("payload_hash")) != Some(hash.as_str()) || !new_ids.is_empty();
-        let created: Vec<DateTime<Utc>> = items.iter().filter_map(|i| field_value(i, &CREATED_FIELDS)).filter_map(|s| parse_created(&s)).collect();
-        let historical = initial.is_none() && ex.is_none() && created.iter().max().is_some_and(|m| *m < cutoff);
+        let new_ids: Vec<String> = current
+            .iter()
+            .filter(|c| !previous.contains(c))
+            .cloned()
+            .collect();
+        let changed = ex.is_none()
+            || legacy
+            || ex.and_then(|r| r.s("payload_hash")) != Some(hash.as_str())
+            || !new_ids.is_empty();
+        let created: Vec<DateTime<Utc>> = items
+            .iter()
+            .filter_map(|i| field_value(i, &CREATED_FIELDS))
+            .filter_map(|s| parse_created(&s))
+            .collect();
+        let historical =
+            initial.is_none() && ex.is_none() && created.iter().max().is_some_and(|m| *m < cutoff);
         let mut incident_data = data.as_object().cloned().unwrap_or_default();
         incident_data.insert("Results".into(), Json::Array(items));
         let mut all: Vec<String> = previous.iter().chain(current.iter()).cloned().collect();
@@ -255,14 +347,27 @@ pub async fn prepare(db: &sqlx::PgPool, config_id: &str, data: &Json) -> anyhow:
             alert_ids: all,
             new_alert_ids: new_sorted,
             actionable: changed && !historical,
-            ticket_id: if legacy || ex.is_none() { None } else { ex.and_then(|r| r.i("ticket_id")) },
+            ticket_id: if legacy || ex.is_none() {
+                None
+            } else {
+                ex.and_then(|r| r.i("ticket_id"))
+            },
         });
     }
-    Ok(Some(Delta { tenant_key: tenant, incidents }))
+    Ok(Some(Delta {
+        tenant_key: tenant,
+        incidents,
+    }))
 }
 
 /// `persist_defender_incident(...)`: staged in the session, written by its next commit.
-pub async fn persist(s: &mut Session, config_id: &str, tenant_key: &str, inc: &Incident, ticket_id: Option<i64>) -> anyhow::Result<()> {
+pub async fn persist(
+    s: &mut Session,
+    config_id: &str,
+    tenant_key: &str,
+    inc: &Incident,
+    ticket_id: Option<i64>,
+) -> anyhow::Result<()> {
     let now = orm::now();
     let seen = crate::pyjson::dumps(&json!(inc.alert_ids), crate::pyjson::DUMPS);
     let q = sqlx::query("SELECT * FROM cipp_defender_incident_state WHERE config_id = $1 AND tenant_key = $2 AND incident_key = $3")
@@ -274,19 +379,22 @@ pub async fn persist(s: &mut Session, config_id: &str, tenant_key: &str, inc: &I
             s.set(h, "last_seen_at", now.clone());
             h
         }
-        None => s.add("cipp_defender_incident_state", vec![
-            ("id", orm::s(&crate::models::new_id())),
-            ("config_id", orm::s(config_id)),
-            ("tenant_key", orm::s(tenant_key)),
-            ("incident_key", orm::s(&inc.incident_key)),
-            ("payload_hash", orm::s(&inc.payload_hash)),
-            ("seen_alert_ids", orm::s(&seen)),
-            ("ticket_id", Cell::Null),
-            ("bundle_key", Cell::Null),
-            ("first_seen_at", now.clone()),
-            ("last_seen_at", now.clone()),
-            ("last_changed_at", now.clone()),
-        ]),
+        None => s.add(
+            "cipp_defender_incident_state",
+            vec![
+                ("id", orm::s(&crate::models::new_id())),
+                ("config_id", orm::s(config_id)),
+                ("tenant_key", orm::s(tenant_key)),
+                ("incident_key", orm::s(&inc.incident_key)),
+                ("payload_hash", orm::s(&inc.payload_hash)),
+                ("seen_alert_ids", orm::s(&seen)),
+                ("ticket_id", Cell::Null),
+                ("bundle_key", Cell::Null),
+                ("first_seen_at", now.clone()),
+                ("last_seen_at", now.clone()),
+                ("last_changed_at", now.clone()),
+            ],
+        ),
     };
     if inc.actionable {
         s.set(h, "payload_hash", orm::s(&inc.payload_hash));
@@ -324,9 +432,13 @@ pub fn summary(tenant_key: &str, inc: &Incident) -> String {
         .unwrap_or_else(|| "unknown".into());
     let prefix = "CIPP Defender: ";
     let suffix = format!(" #{}", inc.display_id.chars().take(24).collect::<String>());
-    let tenant_limit = 30usize.min(limit.saturating_sub(prefix.chars().count() + suffix.chars().count()));
+    let tenant_limit =
+        30usize.min(limit.saturating_sub(prefix.chars().count() + suffix.chars().count()));
     let t: String = tenant.chars().take(tenant_limit).collect();
-    format!("{prefix}{}{suffix}", t.trim_end_matches(super::py_isspace)).chars().take(limit).collect()
+    format!("{prefix}{}{suffix}", t.trim_end_matches(super::py_isspace))
+        .chars()
+        .take(limit)
+        .collect()
 }
 
 #[cfg(test)]
@@ -336,10 +448,24 @@ mod tests {
     #[test]
     fn keys_and_hashes() {
         assert_eq!(incident_key(&json!({"IncidentId": 42})), "id:42");
-        assert_eq!(incident_key(&json!({"IncidentUrl": "https://security.microsoft.com/incident2/123/overview?x=1"})), "url:123");
+        assert_eq!(
+            incident_key(
+                &json!({"IncidentUrl": "https://security.microsoft.com/incident2/123/overview?x=1"})
+            ),
+            "url:123"
+        );
         assert_eq!(display_id("hash:0123456789abcdef"), "0123456789ab");
         assert!(parse_created("2026-11-30T10:00:00.1234567Z").is_some());
-        let inc = Incident { incident_key: "id:42".into(), display_id: "42".into(), data: json!({"Tenant": "Contoso  Ltd"}), payload_hash: String::new(), alert_ids: vec![], new_alert_ids: vec![], actionable: true, ticket_id: None };
+        let inc = Incident {
+            incident_key: "id:42".into(),
+            display_id: "42".into(),
+            data: json!({"Tenant": "Contoso  Ltd"}),
+            payload_hash: String::new(),
+            alert_ids: vec![],
+            new_alert_ids: vec![],
+            actionable: true,
+            ticket_id: None,
+        };
         assert_eq!(summary("x", &inc), "CIPP Defender: Contoso Ltd #42");
     }
 }

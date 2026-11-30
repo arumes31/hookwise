@@ -85,7 +85,10 @@ fn match_parts(parts: &[Part], segments: &[&str]) -> Option<(Args, Vec<u8>)> {
 }
 
 pub enum Match {
-    Found { endpoint: &'static str, args: Vec<(String, String)> },
+    Found {
+        endpoint: &'static str,
+        args: Vec<(String, String)>,
+    },
     MethodNotAllowed(Vec<String>),
     Options(Vec<String>),
     Redirect(String),
@@ -120,7 +123,10 @@ pub fn match_route(method: &Method, path: &str) -> Match {
     let m = method.as_str();
     let want = if m == "HEAD" { "GET" } else { m };
     if let Some(hit) = hits.iter().find(|h| allowed_methods(h.1).contains(&want)) {
-        return Match::Found { endpoint: hit.0, args: hit.2.clone() };
+        return Match::Found {
+            endpoint: hit.0,
+            args: hit.2.clone(),
+        };
     }
     let mut allowed: Vec<String> = Vec::new();
     for h in &hits {
@@ -134,12 +140,18 @@ pub fn match_route(method: &Method, path: &str) -> Match {
     allowed.push("OPTIONS".into());
     allowed.sort();
     allowed.dedup();
-    if m == "OPTIONS" { Match::Options(allowed) } else { Match::MethodNotAllowed(allowed) }
+    if m == "OPTIONS" {
+        Match::Options(allowed)
+    } else {
+        Match::MethodNotAllowed(allowed)
+    }
 }
 
 /// Flask `url_for(endpoint, **values)`: rule arguments fill the path, the rest is the query.
 pub fn url_for(endpoint: &str, values: &[(String, String)]) -> std::result::Result<String, String> {
-    let endpoint = endpoint.strip_prefix('.').map_or(endpoint.to_string(), |e| format!("main.{e}"));
+    let endpoint = endpoint
+        .strip_prefix('.')
+        .map_or(endpoint.to_string(), |e| format!("main.{e}"));
     for (ep, rule, _) in ROUTES {
         if *ep != endpoint {
             continue;
@@ -155,19 +167,31 @@ pub fn url_for(endpoint: &str, values: &[(String, String)]) -> std::result::Resu
         if !names.iter().all(|n| values.iter().any(|(k, _)| k == n)) {
             continue;
         }
-        let get = |n: &str| values.iter().find(|(k, _)| k == n).map(|(_, v)| v.clone()).unwrap_or_default();
+        let get = |n: &str| {
+            values
+                .iter()
+                .find(|(k, _)| k == n)
+                .map(|(_, v)| v.clone())
+                .unwrap_or_default()
+        };
         let mut path = String::new();
         for p in &parts {
             path.push('/');
             match p {
                 Part::Static(s) => path.push_str(s),
-                Part::Default(n) | Part::Int(n) | Part::Path(n) => path.push_str(&quote(&get(n), "!$&'()*+,/:;=@")),
+                Part::Default(n) | Part::Int(n) | Part::Path(n) => {
+                    path.push_str(&quote(&get(n), "!$&'()*+,/:;=@"))
+                }
             }
         }
         if path.is_empty() {
             path.push('/');
         }
-        let query: Vec<(String, String)> = values.iter().filter(|(k, _)| !names.contains(&k.as_str())).cloned().collect();
+        let query: Vec<(String, String)> = values
+            .iter()
+            .filter(|(k, _)| !names.contains(&k.as_str()))
+            .cloned()
+            .collect();
         if !query.is_empty() {
             path.push('?');
             path.push_str(&urlencode(&query));
@@ -178,7 +202,10 @@ pub fn url_for(endpoint: &str, values: &[(String, String)]) -> std::result::Resu
 }
 
 pub fn url(endpoint: &str, values: &[(&str, &str)]) -> String {
-    let owned: Vec<(String, String)> = values.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
+    let owned: Vec<(String, String)> = values
+        .iter()
+        .map(|(k, v)| (k.to_string(), v.to_string()))
+        .collect();
     url_for(endpoint, &owned).unwrap_or_default()
 }
 
@@ -189,7 +216,10 @@ pub fn csrf_exempt(endpoint: &str) -> bool {
 
 /// Views exempt from the default rate limits (`@limiter.exempt`).
 pub fn limiter_exempt(endpoint: &str) -> bool {
-    matches!(endpoint, "main.readyz" | "main.health" | "main.health_services")
+    matches!(
+        endpoint,
+        "main.readyz" | "main.health" | "main.health_services"
+    )
 }
 
 /// Endpoints answered in Rust so far; the front door wires exactly these routes.
@@ -218,26 +248,62 @@ mod tests {
 
     #[test]
     fn routing_like_werkzeug() {
-        assert!(matches!(match_route(&Method::GET, "/health"), Match::Found { endpoint: "main.health", .. }));
-        assert!(matches!(match_route(&Method::GET, "/"), Match::Found { endpoint: "main.index", .. }));
-        assert!(matches!(match_route(&Method::GET, "/history/"), Match::NotFound));
-        assert!(matches!(match_route(&Method::GET, "/logout"), Match::MethodNotAllowed(_)));
+        assert!(matches!(
+            match_route(&Method::GET, "/health"),
+            Match::Found {
+                endpoint: "main.health",
+                ..
+            }
+        ));
+        assert!(matches!(
+            match_route(&Method::GET, "/"),
+            Match::Found {
+                endpoint: "main.index",
+                ..
+            }
+        ));
+        assert!(matches!(
+            match_route(&Method::GET, "/history/"),
+            Match::NotFound
+        ));
+        assert!(matches!(
+            match_route(&Method::GET, "/logout"),
+            Match::MethodNotAllowed(_)
+        ));
         match match_route(&Method::GET, "/static/css/style.css") {
             Match::Found { endpoint, args } => {
                 assert_eq!(endpoint, "static");
-                assert_eq!(args, vec![("filename".to_string(), "css/style.css".to_string())]);
+                assert_eq!(
+                    args,
+                    vec![("filename".to_string(), "css/style.css".to_string())]
+                );
             }
             _ => panic!("static"),
         }
         // A static segment beats a converter: /endpoint/new is not edit/<id>.
-        assert!(matches!(match_route(&Method::GET, "/customer-webhooks/new"), Match::Found { endpoint: "main.new_customer_webhook", .. }));
+        assert!(matches!(
+            match_route(&Method::GET, "/customer-webhooks/new"),
+            Match::Found {
+                endpoint: "main.new_customer_webhook",
+                ..
+            }
+        ));
     }
 
     #[test]
     fn url_for_builds_paths_and_queries() {
         assert_eq!(url("main.login", &[]), "/login");
-        assert_eq!(url("static", &[("filename", "css/a b.css"), ("v", "abc")]), "/static/css/a%20b.css?v=abc");
-        assert_eq!(url("main.history", &[("status", "dlq"), ("search", "req 1")]), "/history?status=dlq&search=req+1");
-        assert_eq!(url("main.replay_webhook", &[("log_id", "5")]), "/history/replay/5");
+        assert_eq!(
+            url("static", &[("filename", "css/a b.css"), ("v", "abc")]),
+            "/static/css/a%20b.css?v=abc"
+        );
+        assert_eq!(
+            url("main.history", &[("status", "dlq"), ("search", "req 1")]),
+            "/history?status=dlq&search=req+1"
+        );
+        assert_eq!(
+            url("main.replay_webhook", &[("log_id", "5")]),
+            "/history/replay/5"
+        );
     }
 }

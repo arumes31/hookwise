@@ -149,7 +149,11 @@ fn to_value(v: &Json) -> minijinja::Value {
     match v {
         Json::Null => Value::from(()),
         Json::Bool(b) => Value::from(*b),
-        Json::Number(n) => n.as_i64().map(Value::from).or_else(|| n.as_u64().map(Value::from)).unwrap_or_else(|| Value::from(n.as_f64().unwrap_or(f64::NAN))),
+        Json::Number(n) => n
+            .as_i64()
+            .map(Value::from)
+            .or_else(|| n.as_u64().map(Value::from))
+            .unwrap_or_else(|| Value::from(n.as_f64().unwrap_or(f64::NAN))),
         Json::String(s) => Value::from(s.clone()),
         Json::Array(a) => Value::from(a.iter().map(to_value).collect::<Vec<_>>()),
         Json::Object(o) => Value::from_iter(o.iter().map(|(k, v)| (k.clone(), to_value(v)))),
@@ -169,13 +173,25 @@ pub fn py_str(v: &Json) -> String {
 // ---------------------------------------------------------------------------------------------
 
 fn config_columns() -> String {
-    CONFIG_FIELDS.iter().map(|(f, _)| *f).collect::<Vec<_>>().join(", ")
+    CONFIG_FIELDS
+        .iter()
+        .map(|(f, _)| *f)
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 /// The backup document (`export_backup` before encryption).
 pub async fn export_document(db: &sqlx::PgPool) -> anyhow::Result<Json> {
     let mut configs = Vec::new();
-    for row in db::all(db, sqlx::query(&format!("SELECT id, {} FROM webhook_config ORDER BY webhook_config.id", config_columns()))).await? {
+    for row in db::all(
+        db,
+        sqlx::query(&format!(
+            "SELECT id, {} FROM webhook_config ORDER BY webhook_config.id",
+            config_columns()
+        )),
+    )
+    .await?
+    {
         let mut record = Map::new();
         record.insert("id".into(), row.get("id").to_json());
         for (field, _) in CONFIG_FIELDS {
@@ -187,7 +203,10 @@ pub async fn export_document(db: &sqlx::PgPool) -> anyhow::Result<Json> {
                 .bind(row.id()),
         )
         .await?;
-        record.insert("tags".into(), Json::Array(tags.iter().map(|t| t.get("name").to_json()).collect()));
+        record.insert(
+            "tags".into(),
+            Json::Array(tags.iter().map(|t| t.get("name").to_json()).collect()),
+        );
         configs.push(Json::Object(record));
     }
     let mut mappings = Vec::new();
@@ -201,7 +220,14 @@ pub async fn export_document(db: &sqlx::PgPool) -> anyhow::Result<Json> {
     }
     let mut hooks = Vec::new();
     let cols = CUSTOMER_WEBHOOK_FIELDS.join(", ");
-    for row in db::all(db, sqlx::query(&format!("SELECT id, {cols} FROM customer_webhook ORDER BY customer_webhook.id"))).await? {
+    for row in db::all(
+        db,
+        sqlx::query(&format!(
+            "SELECT id, {cols} FROM customer_webhook ORDER BY customer_webhook.id"
+        )),
+    )
+    .await?
+    {
         let mut m = Map::new();
         m.insert("id".into(), row.get("id").to_json());
         for f in CUSTOMER_WEBHOOK_FIELDS {
@@ -210,7 +236,11 @@ pub async fn export_document(db: &sqlx::PgPool) -> anyhow::Result<Json> {
         hooks.push(Json::Object(m));
     }
     let mut preferences = Vec::new();
-    let pcols = PREFERENCE_FIELDS.iter().map(|(f, _)| format!("user_preference.{f}")).collect::<Vec<_>>().join(", ");
+    let pcols = PREFERENCE_FIELDS
+        .iter()
+        .map(|(f, _)| format!("user_preference.{f}"))
+        .collect::<Vec<_>>()
+        .join(", ");
     for row in db::all(db, sqlx::query(&format!("SELECT \"user\".username, {pcols} FROM user_preference JOIN \"user\" ON \"user\".id = user_preference.user_id ORDER BY \"user\".username"))).await? {
         let mut m = Map::new();
         m.insert("username".into(), row.get("username").to_json());
@@ -233,13 +263,24 @@ pub async fn export_document(db: &sqlx::PgPool) -> anyhow::Result<Json> {
 /// The plaintext inside the token: purpose prefix + sorted compact JSON (ensure_ascii).
 pub fn backup_plaintext(doc: &Json) -> Vec<u8> {
     let mut out = BACKUP_PURPOSE_PREFIX.to_vec();
-    out.extend(pyjson::dumps(doc, pyjson::Opts { sort_keys: true, ..pyjson::COMPACT }).into_bytes());
+    out.extend(
+        pyjson::dumps(
+            doc,
+            pyjson::Opts {
+                sort_keys: true,
+                ..pyjson::COMPACT
+            },
+        )
+        .into_bytes(),
+    );
     out
 }
 
 pub async fn export_backup(db: &sqlx::PgPool) -> anyhow::Result<Vec<u8>> {
     let doc = export_document(db).await?;
-    Ok(crypto::fernet()?.encrypt(&backup_plaintext(&doc)).into_bytes())
+    Ok(crypto::fernet()?
+        .encrypt(&backup_plaintext(&doc))
+        .into_bytes())
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -259,7 +300,9 @@ fn canonical_token(raw: &[u8]) -> Option<String> {
             _ => None,
         })
         .collect();
-    let bytes = base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(cleaned.as_bytes()).ok()?;
+    let bytes = base64::engine::general_purpose::URL_SAFE_NO_PAD
+        .decode(cleaned.as_bytes())
+        .ok()?;
     Some(base64::engine::general_purpose::URL_SAFE.encode(bytes))
 }
 
@@ -272,24 +315,36 @@ pub fn parse_backup_with(f: &fernet::Fernet, raw: &[u8]) -> R<Map<String, Json>>
     if raw.is_empty() || raw.len() > MAX_BACKUP_BYTES {
         return invalid("Backup is empty or exceeds 5 MiB");
     }
-    let auth_failed = || RestoreErr::Invalid("Backup authentication or JSON validation failed".into());
+    let auth_failed =
+        || RestoreErr::Invalid("Backup authentication or JSON validation failed".into());
     // bytes.lstrip(): space, \t, \n, \r, \x0b, \x0c.
-    let start = raw.iter().position(|b| !matches!(b, b' ' | b'\t' | b'\n' | b'\r' | 0x0b | 0x0c)).unwrap_or(raw.len());
+    let start = raw
+        .iter()
+        .position(|b| !matches!(b, b' ' | b'\t' | b'\n' | b'\r' | 0x0b | 0x0c))
+        .unwrap_or(raw.len());
     let trimmed = &raw[start..];
     let document = if trimmed.starts_with(b"[") || trimmed.starts_with(b"{") {
         let text = std::str::from_utf8(raw).map_err(|_| auth_failed())?;
         let decoded = pyjson::loads(text).map_err(|_| auth_failed())?;
-        if decoded.is_array() { json!({"format": "legacy", "version": 1, "configs": decoded}) } else { decoded }
+        if decoded.is_array() {
+            json!({"format": "legacy", "version": 1, "configs": decoded})
+        } else {
+            decoded
+        }
     } else {
         let plain = decrypt_with(f, raw).ok_or_else(auth_failed)?;
         let plain = plain.strip_prefix(BACKUP_PURPOSE_PREFIX).unwrap_or(&plain);
         let text = std::str::from_utf8(plain).map_err(|_| auth_failed())?;
         pyjson::loads(text).map_err(|_| auth_failed())?
     };
-    let Json::Object(document) = document else { return invalid("Backup root must be an object") };
+    let Json::Object(document) = document else {
+        return invalid("Backup root must be an object");
+    };
     match document.get("version") {
         // `version not in {1, 2}` hashes the value: a list or dict is a TypeError, not a validation error.
-        Some(Json::Array(_) | Json::Object(_)) => return Err(RestoreErr::Other(anyhow::anyhow!("unhashable type"))),
+        Some(Json::Array(_) | Json::Object(_)) => {
+            return Err(RestoreErr::Other(anyhow::anyhow!("unhashable type")));
+        }
         v if !version_matches(v) => return invalid("Unsupported backup version"),
         _ => {}
     }
@@ -318,7 +373,11 @@ pub fn parse_backup(raw: &[u8]) -> R<Map<String, Json>> {
 // ---------------------------------------------------------------------------------------------
 
 fn valid_restored_id(v: &Json, maximum: usize) -> bool {
-    v.as_str().is_some_and(|s| (1..=maximum).contains(&plen(s)) && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-'))
+    v.as_str().is_some_and(|s| {
+        (1..=maximum).contains(&plen(s))
+            && s.bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+    })
 }
 
 /// `_credential_from_other_purpose`.
@@ -330,10 +389,19 @@ fn credential_from_other_purpose(plaintext: &str) -> bool {
     if !(stripped.starts_with('{') || stripped.starts_with('[')) {
         return false;
     }
-    let Ok(document) = pyjson::loads(stripped) else { return false };
+    let Ok(document) = pyjson::loads(stripped) else {
+        return false;
+    };
     match &document {
-        Json::Array(items) => !items.is_empty() && items.iter().all(|i| i.as_object().is_some_and(|o| o.contains_key("id"))),
-        Json::Object(o) => version_matches(o.get("version")) && o.get("configs").is_some_and(Json::is_array),
+        Json::Array(items) => {
+            !items.is_empty()
+                && items
+                    .iter()
+                    .all(|i| i.as_object().is_some_and(|o| o.contains_key("id")))
+        }
+        Json::Object(o) => {
+            version_matches(o.get("version")) && o.get("configs").is_some_and(Json::is_array)
+        }
         _ => false,
     }
 }
@@ -346,7 +414,8 @@ fn decrypt(value: &str) -> R<String> {
 fn restored_credential(v: &Json) -> std::result::Result<String, ()> {
     let s = v.as_str().ok_or(())?;
     let plain = crypto::decrypt_string(s).map_err(|_| ())?;
-    if plen(&plain) > 2048 || plain.contains(['\r', '\n']) || credential_from_other_purpose(&plain) {
+    if plen(&plain) > 2048 || plain.contains(['\r', '\n']) || credential_from_other_purpose(&plain)
+    {
         return Err(());
     }
     Ok(plain)
@@ -354,14 +423,29 @@ fn restored_credential(v: &Json) -> std::result::Result<String, ()> {
 
 /// `_bounded`.
 fn bounded(field: &str, v: &Json) -> R<i64> {
-    let (_, lo, hi) = INT_BOUNDS.iter().find(|(f, _, _)| *f == field).copied().unwrap_or((field, 0, 0));
+    let (_, lo, hi) = INT_BOUNDS
+        .iter()
+        .find(|(f, _, _)| *f == field)
+        .copied()
+        .unwrap_or((field, 0, 0));
     let parsed: Option<i128> = match v {
         Json::Bool(_) => None,
-        Json::Number(n) => n.as_i64().map(i128::from).or_else(|| n.as_u64().map(i128::from)).or_else(|| n.as_f64().filter(|f| f.is_finite()).map(|f| f.trunc() as i128)).or_else(|| n.to_string().parse::<i128>().ok()),
+        Json::Number(n) => n
+            .as_i64()
+            .map(i128::from)
+            .or_else(|| n.as_u64().map(i128::from))
+            .or_else(|| {
+                n.as_f64()
+                    .filter(|f| f.is_finite())
+                    .map(|f| f.trunc() as i128)
+            })
+            .or_else(|| n.to_string().parse::<i128>().ok()),
         Json::String(s) => pyint::parse_int(s),
         _ => None,
     };
-    let Some(p) = parsed else { return invalid(&format!("{field} must be an integer")) };
+    let Some(p) = parsed else {
+        return invalid(&format!("{field} must be an integer"));
+    };
     if !(lo..=hi).contains(&p) {
         return invalid(&format!("{field} is outside supported bounds"));
     }
@@ -378,29 +462,45 @@ enum Bound {
 }
 
 fn coerce(col: Col, field: &str, v: &Json) -> R<Bound> {
-    let bad = || RestoreErr::Other(anyhow::anyhow!("{field}: value cannot be stored in its column"));
+    let bad = || {
+        RestoreErr::Other(anyhow::anyhow!(
+            "{field}: value cannot be stored in its column"
+        ))
+    };
     Ok(match (col, v) {
         (Col::Text, Json::Null) => Bound::Text(None),
         (Col::Int, Json::Null) => Bound::Int(None),
         (Col::Bool, Json::Null) => Bound::Bool(None),
         (Col::Text, Json::String(s)) => Bound::Text(Some(s.clone())),
         (Col::Text, Json::Bool(b)) => Bound::Text(Some(b.to_string())),
-        (Col::Text, Json::Number(n)) => Bound::Text(Some(if n.is_i64() || n.is_u64() { n.to_string() } else { pyjson::float_repr(n.as_f64().ok_or_else(bad)?) })),
+        (Col::Text, Json::Number(n)) => Bound::Text(Some(if n.is_i64() || n.is_u64() {
+            n.to_string()
+        } else {
+            pyjson::float_repr(n.as_f64().ok_or_else(bad)?)
+        })),
         (Col::Int, Json::Number(n)) => {
             let i = match n.as_i64() {
                 Some(i) => i,
-                None => n.as_f64().filter(|f| f.is_finite() && f.abs() < 2.2e9).ok_or_else(bad)?.round() as i64,
+                None => n
+                    .as_f64()
+                    .filter(|f| f.is_finite() && f.abs() < 2.2e9)
+                    .ok_or_else(bad)?
+                    .round() as i64,
             };
             i32::try_from(i).map_err(|_| bad())?;
             Bound::Int(Some(i))
         }
-        (Col::Int, Json::String(s)) => Bound::Int(Some(s.trim().parse::<i32>().map_err(|_| bad())?.into())),
+        (Col::Int, Json::String(s)) => {
+            Bound::Int(Some(s.trim().parse::<i32>().map_err(|_| bad())?.into()))
+        }
         (Col::Bool, Json::Bool(b)) => Bound::Bool(Some(*b)),
-        (Col::Bool, Json::String(s)) => Bound::Bool(Some(match s.trim().to_ascii_lowercase().as_str() {
-            "t" | "true" | "y" | "yes" | "on" | "1" => true,
-            "f" | "false" | "n" | "no" | "off" | "0" => false,
-            _ => return Err(bad()),
-        })),
+        (Col::Bool, Json::String(s)) => {
+            Bound::Bool(Some(match s.trim().to_ascii_lowercase().as_str() {
+                "t" | "true" | "y" | "yes" | "on" | "1" => true,
+                "f" | "false" | "n" | "no" | "off" | "0" => false,
+                _ => return Err(bad()),
+            }))
+        }
         _ => return Err(bad()),
     })
 }
@@ -416,17 +516,37 @@ fn bind<'q>(q: db::Query<'q>, b: Bound) -> db::Query<'q> {
 }
 
 /// INSERT or UPDATE with dynamically chosen columns.
-async fn write_row(tx: &mut PgConnection, table: &str, key: (&str, &str), insert: bool, cols: Vec<(String, Bound)>) -> R<()> {
+async fn write_row(
+    tx: &mut PgConnection,
+    table: &str,
+    key: (&str, &str),
+    insert: bool,
+    cols: Vec<(String, Bound)>,
+) -> R<()> {
     if cols.is_empty() && !insert {
         return Ok(());
     }
     let sql = if insert {
-        let names: Vec<String> = std::iter::once(key.0.to_string()).chain(cols.iter().map(|(c, _)| c.clone())).collect();
+        let names: Vec<String> = std::iter::once(key.0.to_string())
+            .chain(cols.iter().map(|(c, _)| c.clone()))
+            .collect();
         let marks: Vec<String> = (1..=names.len()).map(|i| format!("${i}")).collect();
-        format!("INSERT INTO {table} ({}) VALUES ({})", names.join(", "), marks.join(", "))
+        format!(
+            "INSERT INTO {table} ({}) VALUES ({})",
+            names.join(", "),
+            marks.join(", ")
+        )
     } else {
-        let sets: Vec<String> = cols.iter().enumerate().map(|(i, (c, _))| format!("{c} = ${}", i + 2)).collect();
-        format!("UPDATE {table} SET {} WHERE {} = $1", sets.join(", "), key.0)
+        let sets: Vec<String> = cols
+            .iter()
+            .enumerate()
+            .map(|(i, (c, _))| format!("{c} = ${}", i + 2))
+            .collect();
+        format!(
+            "UPDATE {table} SET {} WHERE {} = $1",
+            sets.join(", "),
+            key.0
+        )
     };
     let mut q = sqlx::query(&sql).bind(key.1.to_string());
     for (_, b) in cols {
@@ -437,7 +557,10 @@ async fn write_row(tx: &mut PgConnection, table: &str, key: (&str, &str), insert
 }
 
 fn col_type(field: &str) -> Col {
-    CONFIG_FIELDS.iter().find(|(f, _)| *f == field).map_or(Col::Text, |(_, c)| *c)
+    CONFIG_FIELDS
+        .iter()
+        .find(|(f, _)| *f == field)
+        .map_or(Col::Text, |(_, c)| *c)
 }
 
 /// Python-side defaults a new WebhookConfig row gets (models.py); notify_window_minutes is the server's.
@@ -478,12 +601,23 @@ fn truthy(v: Option<&Json>) -> bool {
 }
 
 /// `restore_backup` inside one transaction; the caller commits.
-pub async fn restore_backup(tx: &mut PgConnection, document: &Map<String, Json>) -> R<(usize, bool)> {
+pub async fn restore_backup(
+    tx: &mut PgConnection,
+    document: &Map<String, Json>,
+) -> R<(usize, bool)> {
     let configs = document["configs"].as_array().cloned().unwrap_or_default();
-    let allowed: Vec<&str> = CONFIG_FIELDS.iter().map(|(f, _)| *f).chain(["id", "tags"]).collect();
+    let allowed: Vec<&str> = CONFIG_FIELDS
+        .iter()
+        .map(|(f, _)| *f)
+        .chain(["id", "tags"])
+        .collect();
     let mut ids: Vec<String> = Vec::new();
     for record in &configs {
-        let Some(rec) = record.as_object().filter(|r| r.get("id").and_then(Json::as_str).is_some_and(|s| !s.is_empty())) else {
+        let Some(rec) = record.as_object().filter(|r| {
+            r.get("id")
+                .and_then(Json::as_str)
+                .is_some_and(|s| !s.is_empty())
+        }) else {
             return invalid("Every configuration requires a non-empty string id");
         };
         if !valid_restored_id(&rec["id"], 64) {
@@ -501,10 +635,17 @@ pub async fn restore_backup(tx: &mut PgConnection, document: &Map<String, Json>)
                 return invalid("Configuration credentials are invalid");
             }
         }
-        if !rec.get("name").and_then(Json::as_str).is_some_and(|n| (1..=100).contains(&plen(n))) {
+        if !rec
+            .get("name")
+            .and_then(Json::as_str)
+            .is_some_and(|n| (1..=100).contains(&plen(n)))
+        {
             return invalid("Every configuration requires a valid name");
         }
-        if CONFIG_FIELDS.iter().any(|(f, c)| *c == Col::Bool && rec.get(*f).is_some_and(|v| !v.is_boolean())) {
+        if CONFIG_FIELDS
+            .iter()
+            .any(|(f, c)| *c == Col::Bool && rec.get(*f).is_some_and(|v| !v.is_boolean()))
+        {
             return invalid("Configuration boolean fields must contain JSON booleans");
         }
         ids.push(rec["id"].as_str().unwrap_or_default().to_string());
@@ -517,7 +658,15 @@ pub async fn restore_backup(tx: &mut PgConnection, document: &Map<String, Json>)
     let cols = config_columns();
     let mut existing: IndexMap<String, Rec> = IndexMap::new();
     if !ids.is_empty() {
-        for row in db::all(&mut *tx, sqlx::query(&format!("SELECT id, {cols} FROM webhook_config WHERE webhook_config.id = ANY($1)")).bind(&ids)).await? {
+        for row in db::all(
+            &mut *tx,
+            sqlx::query(&format!(
+                "SELECT id, {cols} FROM webhook_config WHERE webhook_config.id = ANY($1)"
+            ))
+            .bind(&ids),
+        )
+        .await?
+        {
             existing.insert(row.id(), row);
         }
     }
@@ -527,22 +676,34 @@ pub async fn restore_backup(tx: &mut PgConnection, document: &Map<String, Json>)
         let is_new = !existing.contains_key(&id);
         // The attribute state after the assignments: the row's values, or the new object's.
         let mut state: IndexMap<String, Json> = match existing.get(&id) {
-            Some(row) => CONFIG_FIELDS.iter().map(|(f, _)| (f.to_string(), row.get(f).to_json())).collect(),
+            Some(row) => CONFIG_FIELDS
+                .iter()
+                .map(|(f, _)| (f.to_string(), row.get(f).to_json()))
+                .collect(),
             None => IndexMap::from([("name".to_string(), rec["name"].clone())]),
         };
         let mut assigned: IndexMap<String, Json> = IndexMap::new();
-        let auto_link = rec.get("auto_link_configuration_enabled").cloned().unwrap_or(json!(false));
+        let auto_link = rec
+            .get("auto_link_configuration_enabled")
+            .cloned()
+            .unwrap_or(json!(false));
         assigned.insert("auto_link_configuration_enabled".into(), auto_link);
         for (field, _) in CONFIG_FIELDS {
             let Some(raw) = rec.get(*field) else { continue };
-            let mut value = if INT_BOUNDS.iter().any(|(f, _, _)| f == field) { json!(bounded(field, raw)?) } else { raw.clone() };
+            let mut value = if INT_BOUNDS.iter().any(|(f, _, _)| f == field) {
+                json!(bounded(field, raw)?)
+            } else {
+                raw.clone()
+            };
             if value.as_str().is_some_and(|s| plen(s) > 100_000) {
                 return invalid(&format!("{field} exceeds the maximum length"));
             }
             // @validates("bearer_token", "hmac_secret"): stored encrypted.
             if matches!(*field, "bearer_token" | "hmac_secret") && crate::rbac::truthy(&value) {
                 // A non-string reaches `value.encode()` in ensure_encrypted: AttributeError.
-                let s = value.as_str().ok_or_else(|| RestoreErr::Other(anyhow::anyhow!("{field} must be a string")))?;
+                let s = value.as_str().ok_or_else(|| {
+                    RestoreErr::Other(anyhow::anyhow!("{field} must be a string"))
+                })?;
                 value = json!(crypto::ensure_encrypted(s)?);
             }
             assigned.insert(field.to_string(), value);
@@ -552,8 +713,12 @@ pub async fn restore_backup(tx: &mut PgConnection, document: &Map<String, Json>)
         }
         let tags = rec.get("tags").cloned().unwrap_or(json!([]));
         let tag_names: Vec<String> = match &tags {
-            Json::Array(a) if a.len() <= 12 && a.iter().all(|t| t.as_str().is_some_and(|s| plen(s) <= 64)) => {
-                a.iter().filter_map(|t| t.as_str().map(str::to_string)).collect()
+            Json::Array(a)
+                if a.len() <= 12 && a.iter().all(|t| t.as_str().is_some_and(|s| plen(s) <= 64)) =>
+            {
+                a.iter()
+                    .filter_map(|t| t.as_str().map(str::to_string))
+                    .collect()
             }
             _ => return invalid("Configuration tags are invalid"),
         };
@@ -563,8 +728,14 @@ pub async fn restore_backup(tx: &mut PgConnection, document: &Map<String, Json>)
             return invalid("retry_max_delay_seconds must be at least retry_base_delay_seconds");
         }
         let bearer_enabled = state.get("bearer_auth_enabled") != Some(&Json::Bool(false));
-        if !bearer_enabled && !truthy(state.get("hmac_secret")) && !truthy(state.get("allow_unauthenticated")) {
-            return invalid(&format!("Endpoint {} has no approved authentication mode", py_str(state.get("name").unwrap_or(&Json::Null))));
+        if !bearer_enabled
+            && !truthy(state.get("hmac_secret"))
+            && !truthy(state.get("allow_unauthenticated"))
+        {
+            return invalid(&format!(
+                "Endpoint {} has no approved authentication mode",
+                py_str(state.get("name").unwrap_or(&Json::Null))
+            ));
         }
 
         let mut write: Vec<(String, Bound)> = Vec::new();
@@ -575,7 +746,11 @@ pub async fn restore_backup(tx: &mut PgConnection, document: &Map<String, Json>)
                 values.insert(k, v);
             }
             for (k, v) in values {
-                let col = if k == "config_health_status" { Col::Text } else { col_type(&k) };
+                let col = if k == "config_health_status" {
+                    Col::Text
+                } else {
+                    col_type(&k)
+                };
                 write.push((k.clone(), coerce(col, &k, &v)?));
             }
             write.push(("created_at".into(), Bound::Ts(now_naive())));
@@ -587,45 +762,92 @@ pub async fn restore_backup(tx: &mut PgConnection, document: &Map<String, Json>)
             write_row(tx, "webhook_config", ("id", &id), false, write).await?;
         }
         if !tag_names.is_empty() {
-            let known = db::all(&mut *tx, sqlx::query("SELECT id, name FROM endpoint_tag WHERE endpoint_tag.name = ANY($1)").bind(&tag_names)).await?;
+            let known = db::all(
+                &mut *tx,
+                sqlx::query("SELECT id, name FROM endpoint_tag WHERE endpoint_tag.name = ANY($1)")
+                    .bind(&tag_names),
+            )
+            .await?;
             let mut tag_ids = Vec::new();
             for name in &tag_names {
                 match known.iter().find(|t| t.s("name") == Some(name.as_str())) {
                     Some(t) => tag_ids.push(t.id()),
                     None => {
                         let tid = new_id();
-                        sqlx::query("INSERT INTO endpoint_tag (id, name, created_at) VALUES ($1, $2, $3)").bind(&tid).bind(name).bind(now_naive()).execute(&mut *tx).await?;
+                        sqlx::query(
+                            "INSERT INTO endpoint_tag (id, name, created_at) VALUES ($1, $2, $3)",
+                        )
+                        .bind(&tid)
+                        .bind(name)
+                        .bind(now_naive())
+                        .execute(&mut *tx)
+                        .await?;
                         tag_ids.push(tid);
                     }
                 }
             }
-            sqlx::query("DELETE FROM endpoint_tag_association WHERE config_id = $1").bind(&id).execute(&mut *tx).await?;
+            sqlx::query("DELETE FROM endpoint_tag_association WHERE config_id = $1")
+                .bind(&id)
+                .execute(&mut *tx)
+                .await?;
             for tid in tag_ids {
-                sqlx::query("INSERT INTO endpoint_tag_association (config_id, tag_id) VALUES ($1, $2)").bind(&id).bind(tid).execute(&mut *tx).await?;
+                sqlx::query(
+                    "INSERT INTO endpoint_tag_association (config_id, tag_id) VALUES ($1, $2)",
+                )
+                .bind(&id)
+                .bind(tid)
+                .execute(&mut *tx)
+                .await?;
             }
         }
     }
 
-    let mappings = document.get("global_mappings").cloned().unwrap_or(json!([]));
-    let Json::Array(mappings) = mappings else { return invalid("Global mappings are invalid") };
+    let mappings = document
+        .get("global_mappings")
+        .cloned()
+        .unwrap_or(json!([]));
+    let Json::Array(mappings) = mappings else {
+        return invalid("Global mappings are invalid");
+    };
     if mappings.len() > MAX_CONFIGS {
         return invalid("Global mappings are invalid");
     }
     for mapping in &mappings {
-        let Some(m) = mapping.as_object() else { return invalid("Global mapping must be an object") };
-        let Some(tenant) = m.get("tenant_value").and_then(Json::as_str).filter(|t| (1..=255).contains(&plen(t))) else {
+        let Some(m) = mapping.as_object() else {
+            return invalid("Global mapping must be an object");
+        };
+        let Some(tenant) = m
+            .get("tenant_value")
+            .and_then(Json::as_str)
+            .filter(|t| (1..=255).contains(&plen(t)))
+        else {
             return invalid("Global mapping tenant is invalid");
         };
-        let Some(company) = m.get("company_id").and_then(Json::as_str).filter(|c| (1..=50).contains(&plen(c))) else {
+        let Some(company) = m
+            .get("company_id")
+            .and_then(Json::as_str)
+            .filter(|c| (1..=50).contains(&plen(c)))
+        else {
             return invalid("Global mapping company is invalid");
         };
-        let row = db::one(&mut *tx, sqlx::query("SELECT id FROM global_mapping WHERE global_mapping.tenant_value = $1 LIMIT 1").bind(tenant)).await?;
+        let row = db::one(
+            &mut *tx,
+            sqlx::query(
+                "SELECT id FROM global_mapping WHERE global_mapping.tenant_value = $1 LIMIT 1",
+            )
+            .bind(tenant),
+        )
+        .await?;
         let group = match m.get("mapping_group_id") {
             None | Some(Json::Null) => None,
             Some(Json::String(g)) if (1..=36).contains(&plen(g)) => Some(g.clone()),
             _ => return invalid("Global mapping group id is invalid"),
         };
-        let description = m.get("description").filter(|d| crate::rbac::truthy(d)).map(py_str).unwrap_or_default();
+        let description = m
+            .get("description")
+            .filter(|d| crate::rbac::truthy(d))
+            .map(py_str)
+            .unwrap_or_default();
         let description: String = description.chars().take(255).collect();
         let description = Some(description).filter(|d| !d.is_empty());
         match row {
@@ -655,19 +877,37 @@ pub async fn restore_backup(tx: &mut PgConnection, document: &Map<String, Json>)
     }
 
     let preferences = document.get("preferences").cloned().unwrap_or(json!([]));
-    let Json::Array(preferences) = preferences else { return invalid("User preferences are invalid") };
+    let Json::Array(preferences) = preferences else {
+        return invalid("User preferences are invalid");
+    };
     if preferences.len() > MAX_CONFIGS {
         return invalid("User preferences are invalid");
     }
     for record in &preferences {
-        let Some(p) = record.as_object().filter(|p| p.get("username").is_some_and(Json::is_string)) else {
+        let Some(p) = record
+            .as_object()
+            .filter(|p| p.get("username").is_some_and(Json::is_string))
+        else {
             return invalid("User preference owner is invalid");
         };
         let username = p["username"].as_str().unwrap_or_default();
-        let Some(user) = db::one(&mut *tx, sqlx::query("SELECT id FROM \"user\" WHERE \"user\".username = $1 LIMIT 1").bind(username)).await? else {
+        let Some(user) = db::one(
+            &mut *tx,
+            sqlx::query("SELECT id FROM \"user\" WHERE \"user\".username = $1 LIMIT 1")
+                .bind(username),
+        )
+        .await?
+        else {
             continue;
         };
-        let pref = db::one(&mut *tx, sqlx::query("SELECT id FROM user_preference WHERE user_preference.user_id = $1 LIMIT 1").bind(user.id())).await?;
+        let pref = db::one(
+            &mut *tx,
+            sqlx::query(
+                "SELECT id FROM user_preference WHERE user_preference.user_id = $1 LIMIT 1",
+            )
+            .bind(user.id()),
+        )
+        .await?;
         let mut cols: Vec<(String, Bound)> = Vec::new();
         for (field, col) in PREFERENCE_FIELDS {
             if let Some(v) = p.get(*field) {
@@ -684,7 +924,11 @@ pub async fn restore_backup(tx: &mut PgConnection, document: &Map<String, Json>)
             None => {
                 let mut values: IndexMap<String, Bound> = IndexMap::new();
                 values.insert("user_id".into(), Bound::Text(Some(user.id())));
-                for (k, v) in [("dashboard_compact_mode", false), ("browser_notifications_enabled", false), ("sound_notifications_enabled", false)] {
+                for (k, v) in [
+                    ("dashboard_compact_mode", false),
+                    ("browser_notifications_enabled", false),
+                    ("sound_notifications_enabled", false),
+                ] {
                     values.insert(k.into(), Bound::Bool(Some(v)));
                 }
                 values.insert("dashboard_refresh_interval".into(), Bound::Int(Some(30)));
@@ -694,11 +938,25 @@ pub async fn restore_backup(tx: &mut PgConnection, document: &Map<String, Json>)
                 }
                 values.insert("created_at".into(), Bound::Ts(now_naive()));
                 values.insert("updated_at".into(), Bound::Ts(now_naive()));
-                write_row(tx, "user_preference", ("id", &new_id()), true, values.into_iter().collect()).await?;
+                write_row(
+                    tx,
+                    "user_preference",
+                    ("id", &new_id()),
+                    true,
+                    values.into_iter().collect(),
+                )
+                .await?;
             }
         }
     }
-    restore_customer_webhooks(tx, document.get("customer_webhooks").cloned().unwrap_or(json!([]))).await?;
+    restore_customer_webhooks(
+        tx,
+        document
+            .get("customer_webhooks")
+            .cloned()
+            .unwrap_or(json!([])),
+    )
+    .await?;
     Ok((configs.len(), !mappings.is_empty()))
 }
 
@@ -721,8 +979,19 @@ fn public_address(host: &str) -> Option<bool> {
     let global = match addr {
         IpAddr::V4(_) => {
             let private = [
-                "0.0.0.0/8", "10.0.0.0/8", "127.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12", "192.0.0.0/24", "192.0.0.170/31",
-                "192.0.2.0/24", "192.168.0.0/16", "198.18.0.0/15", "198.51.100.0/24", "203.0.113.0/24", "240.0.0.0/4",
+                "0.0.0.0/8",
+                "10.0.0.0/8",
+                "127.0.0.0/8",
+                "169.254.0.0/16",
+                "172.16.0.0/12",
+                "192.0.0.0/24",
+                "192.0.0.170/31",
+                "192.0.2.0/24",
+                "192.168.0.0/16",
+                "198.18.0.0/15",
+                "198.51.100.0/24",
+                "203.0.113.0/24",
+                "240.0.0.0/4",
                 "255.255.255.255/32",
             ]
             .iter()
@@ -736,12 +1005,30 @@ fn public_address(host: &str) -> Option<bool> {
                 return public_address(&v4.to_string());
             }
             let private = [
-                "::1/128", "::/128", "::ffff:0:0/96", "64:ff9b:1::/48", "100::/64", "2001::/23", "2001:db8::/32", "2002::/16",
-                "3fff::/20", "fc00::/7", "fe80::/10",
+                "::1/128",
+                "::/128",
+                "::ffff:0:0/96",
+                "64:ff9b:1::/48",
+                "100::/64",
+                "2001::/23",
+                "2001:db8::/32",
+                "2002::/16",
+                "3fff::/20",
+                "fc00::/7",
+                "fe80::/10",
             ]
             .iter()
             .any(|r| inn(r))
-                && !["2001:1::1/128", "2001:1::2/128", "2001:3::/32", "2001:4:112::/48", "2001:20::/28", "2001:30::/28"].iter().any(|r| inn(r));
+                && ![
+                    "2001:1::1/128",
+                    "2001:1::2/128",
+                    "2001:3::/32",
+                    "2001:4:112::/48",
+                    "2001:20::/28",
+                    "2001:30::/28",
+                ]
+                .iter()
+                .any(|r| inn(r));
             !private
         }
     };
@@ -777,7 +1064,10 @@ fn validate_target_urls(urls: &[Json]) -> std::result::Result<Vec<String>, ()> {
     if !(1..=MAX_TARGETS).contains(&urls.len()) || urls.iter().any(|u| !u.is_string()) {
         return Err(());
     }
-    let urls: Vec<String> = urls.iter().filter_map(|u| u.as_str().map(str::to_string)).collect();
+    let urls: Vec<String> = urls
+        .iter()
+        .filter_map(|u| u.as_str().map(str::to_string))
+        .collect();
     let unique: std::collections::HashSet<&String> = urls.iter().collect();
     if unique.len() != urls.len() {
         return Err(());
@@ -789,13 +1079,20 @@ fn validate_target_urls(urls: &[Json]) -> std::result::Result<Vec<String>, ()> {
 }
 
 /// `destination_urls` over (target_url, additional_urls) as stored (ciphertext or plaintext).
-fn destination_urls(target_url: Option<&str>, additional_urls: Option<&str>) -> std::result::Result<Vec<String>, ()> {
+fn destination_urls(
+    target_url: Option<&str>,
+    additional_urls: Option<&str>,
+) -> std::result::Result<Vec<String>, ()> {
     let enc = |s: &str| crypto::ensure_encrypted(s).map_err(|_| ());
     let additional = match additional_urls.filter(|s| !s.is_empty()) {
-        Some(a) => pyjson::loads(&crypto::decrypt_string(&enc(a)?).map_err(|_| ())?).map_err(|_| ())?,
+        Some(a) => {
+            pyjson::loads(&crypto::decrypt_string(&enc(a)?).map_err(|_| ())?).map_err(|_| ())?
+        }
         None => json!([]),
     };
-    let Json::Array(additional) = additional else { return Err(()) };
+    let Json::Array(additional) = additional else {
+        return Err(());
+    };
     let target = match target_url.filter(|s| !s.is_empty()) {
         Some(t) => crypto::decrypt_string(&enc(t)?).map_err(|_| ())?,
         None => String::new(),
@@ -820,10 +1117,16 @@ fn validate_score_path(path: &str) -> std::result::Result<(), ()> {
         match b[i] {
             b'.' => {
                 i += 1;
-                if !b.get(i).is_some_and(|c| c.is_ascii_alphabetic() || *c == b'_') {
+                if !b
+                    .get(i)
+                    .is_some_and(|c| c.is_ascii_alphabetic() || *c == b'_')
+                {
                     return Err(());
                 }
-                while b.get(i).is_some_and(|c| c.is_ascii_alphanumeric() || *c == b'_') {
+                while b
+                    .get(i)
+                    .is_some_and(|c| c.is_ascii_alphanumeric() || *c == b'_')
+                {
                     i += 1;
                 }
                 last_field = true;
@@ -831,7 +1134,9 @@ fn validate_score_path(path: &str) -> std::result::Result<(), ()> {
             b'[' => {
                 let end = path[i..].find(']').ok_or(())? + i;
                 let inner = &path[i + 1..end];
-                if !(inner == "*" || (1..=5).contains(&inner.len()) && inner.bytes().all(|c| c.is_ascii_digit())) {
+                if !(inner == "*"
+                    || (1..=5).contains(&inner.len()) && inner.bytes().all(|c| c.is_ascii_digit()))
+                {
                     return Err(());
                 }
                 i = end + 1;
@@ -852,10 +1157,19 @@ fn numeric_score(v: &Json) -> Option<f64> {
     (n.is_finite() && n >= 0.0).then_some(n)
 }
 
-fn validate_severity_filter(path: &Json, minimum: &Json) -> std::result::Result<(String, String), ()> {
-    let (Some(path), Some(minimum)) = (path.as_str(), minimum.as_str()) else { return Err(()) };
+fn validate_severity_filter(
+    path: &Json,
+    minimum: &Json,
+) -> std::result::Result<(String, String), ()> {
+    let (Some(path), Some(minimum)) = (path.as_str(), minimum.as_str()) else {
+        return Err(());
+    };
     let m = strip(minimum).to_lowercase();
-    let m = if m == "info" { "informational".to_string() } else { m };
+    let m = if m == "info" {
+        "informational".to_string()
+    } else {
+        m
+    };
     if !SEVERITY_LEVELS.contains(&m.as_str()) {
         return Err(());
     }
@@ -935,13 +1249,17 @@ fn enc_opt(v: Option<&str>) -> R<Option<String>> {
 }
 
 async fn restore_customer_webhooks(tx: &mut PgConnection, records: Json) -> R<()> {
-    let Json::Array(records) = records else { return invalid("Customer webhooks are invalid") };
+    let Json::Array(records) = records else {
+        return invalid("Customer webhooks are invalid");
+    };
     if records.len() > MAX_CONFIGS {
         return invalid("Customer webhooks are invalid");
     }
     let mut seen: Vec<String> = Vec::new();
     for record in records {
-        let Json::Object(given) = record else { return invalid("Customer webhook fields are invalid") };
+        let Json::Object(given) = record else {
+            return invalid("Customer webhook fields are invalid");
+        };
         let mut r: Map<String, Json> = Map::new();
         for (k, v) in [
             ("comment", Json::Null),
@@ -957,15 +1275,31 @@ async fn restore_customer_webhooks(tx: &mut PgConnection, records: Json) -> R<()
         for (k, v) in given {
             r.insert(k, v);
         }
-        let expected: std::collections::BTreeSet<&str> = CUSTOMER_WEBHOOK_FIELDS.iter().copied().chain(["id"]).collect();
-        if r.keys().map(String::as_str).collect::<std::collections::BTreeSet<_>>() != expected {
+        let expected: std::collections::BTreeSet<&str> = CUSTOMER_WEBHOOK_FIELDS
+            .iter()
+            .copied()
+            .chain(["id"])
+            .collect();
+        if r.keys()
+            .map(String::as_str)
+            .collect::<std::collections::BTreeSet<_>>()
+            != expected
+        {
             return invalid("Customer webhook fields are invalid");
         }
         if !r["comment"].is_null() && !r["comment"].as_str().is_some_and(|c| plen(c) <= 2000) {
             return invalid("Customer webhook comment is invalid");
         }
-        for (field, maximum) in [("id", 36), ("config_id", 64), ("company_id", 50), ("name", 100)] {
-            if !r[field].as_str().is_some_and(|s| (1..=maximum).contains(&plen(strip(s)))) {
+        for (field, maximum) in [
+            ("id", 36),
+            ("config_id", 64),
+            ("company_id", 50),
+            ("name", 100),
+        ] {
+            if !r[field]
+                .as_str()
+                .is_some_and(|s| (1..=maximum).contains(&plen(strip(s))))
+            {
                 return invalid(&format!("Customer webhook {field} is invalid"));
             }
         }
@@ -978,18 +1312,31 @@ async fn restore_customer_webhooks(tx: &mut PgConnection, records: Json) -> R<()
         }
         seen.push(id.clone());
         let config_id = r["config_id"].as_str().unwrap_or_default().to_string();
-        if db::one(&mut *tx, sqlx::query("SELECT id FROM webhook_config WHERE id = $1").bind(&config_id)).await?.is_none() {
+        if db::one(
+            &mut *tx,
+            sqlx::query("SELECT id FROM webhook_config WHERE id = $1").bind(&config_id),
+        )
+        .await?
+        .is_none()
+        {
             return invalid("Customer webhook source does not exist");
         }
-        let Some(min_score) = numeric_score(&r["minimum_score"]).filter(|_| r["is_enabled"].is_boolean()) else {
+        let Some(min_score) =
+            numeric_score(&r["minimum_score"]).filter(|_| r["is_enabled"].is_boolean())
+        else {
             return invalid("Customer webhook threshold or state is invalid");
         };
         let checked = (|| -> std::result::Result<(Vec<String>, String, String, String), ()> {
-            let (Some(score_path), Some(target)) = (r["score_path"].as_str(), r["target_url"].as_str()) else { return Err(()) };
+            let (Some(score_path), Some(target)) =
+                (r["score_path"].as_str(), r["target_url"].as_str())
+            else {
+                return Err(());
+            };
             if !score_path.is_empty() {
                 validate_score_path(score_path)?;
             }
-            let (sev_path, sev_min) = validate_severity_filter(&r["severity_path"], &r["minimum_severity"])?;
+            let (sev_path, sev_min) =
+                validate_severity_filter(&r["severity_path"], &r["minimum_severity"])?;
             let status_path = validate_status_filter(&r["status_path"])?;
             if !r["additional_urls"].is_null() && !r["additional_urls"].is_string() {
                 return Err(());
@@ -1012,7 +1359,8 @@ async fn restore_customer_webhooks(tx: &mut PgConnection, records: Json) -> R<()
         )
         .await?;
         if let Some(row) = &row
-            && (row.s("company_id") != r["company_id"].as_str() || row.s("config_id") != Some(config_id.as_str()))
+            && (row.s("company_id") != r["company_id"].as_str()
+                || row.s("config_id") != Some(config_id.as_str()))
         {
             return invalid("Existing customer webhook source and customer cannot change");
         }
@@ -1037,14 +1385,19 @@ async fn restore_customer_webhooks(tx: &mut PgConnection, records: Json) -> R<()
         let mut creds: IndexMap<&str, Option<String>> = IndexMap::new();
         for field in ["bearer_token", "signing_secret", "pagerduty_routing_key"] {
             let v = r[field].as_str().filter(|s| !s.is_empty());
-            creds.insert(field, match v {
-                Some(s) => Some(crypto::ensure_encrypted(s)?),
-                None => None,
-            });
+            creds.insert(
+                field,
+                match v {
+                    Some(s) => Some(crypto::ensure_encrypted(s)?),
+                    None => None,
+                },
+            );
         }
         let has_target = h.target_url.as_deref().is_some_and(|s| !s.is_empty());
         let changed = has_target
-            && destination_urls(h.target_url.as_deref(), h.additional_urls.as_deref()).map_err(|_| RestoreErr::Other(anyhow::anyhow!("stored destination is invalid")))? != urls;
+            && destination_urls(h.target_url.as_deref(), h.additional_urls.as_deref())
+                .map_err(|_| RestoreErr::Other(anyhow::anyhow!("stored destination is invalid")))?
+                != urls;
         let old_key = opt_decrypt(&h.pagerduty_routing_key)?;
         let submitted_key = opt_decrypt(&creds["pagerduty_routing_key"])?;
         let key_changed = has_target && old_key != submitted_key;
@@ -1055,8 +1408,10 @@ async fn restore_customer_webhooks(tx: &mut PgConnection, records: Json) -> R<()
                     "signing_secret" => h.signing_secret.take(),
                     _ => h.pagerduty_routing_key.take(),
                 };
-                if let (Some(old), Some(new)) = (old.as_deref().filter(|s| !s.is_empty()), creds[field].clone())
-                    && decrypt(old)? == decrypt(&new)?
+                if let (Some(old), Some(new)) = (
+                    old.as_deref().filter(|s| !s.is_empty()),
+                    creds[field].clone(),
+                ) && decrypt(old)? == decrypt(&new)?
                 {
                     creds.insert(field, None);
                 }
@@ -1067,47 +1422,72 @@ async fn restore_customer_webhooks(tx: &mut PgConnection, records: Json) -> R<()
             cancel_pending(tx, &id, exists).await?;
         }
         h.target_url = enc_opt(Some(&urls[0]))?;
-        h.additional_urls = if urls.len() > 1 { enc_opt(Some(&pyjson::dumps(&json!(urls[1..]), pyjson::DUMPS)))? } else { None };
+        h.additional_urls = if urls.len() > 1 {
+            enc_opt(Some(&pyjson::dumps(&json!(urls[1..]), pyjson::DUMPS)))?
+        } else {
+            None
+        };
         h.bearer_token = creds["bearer_token"].clone();
         h.signing_secret = creds["signing_secret"].clone();
         h.pagerduty_routing_key = creds["pagerduty_routing_key"].clone();
 
         // set_payload_format(hook, payload_format)
-        let format_err = || RestoreErr::Invalid("Customer webhook format or PagerDuty key is invalid".into());
-        let payload_format = r["payload_format"].as_str().filter(|f| *f == "hookwise" || *f == "pagerduty").ok_or_else(format_err)?.to_string();
+        let format_err =
+            || RestoreErr::Invalid("Customer webhook format or PagerDuty key is invalid".into());
+        let payload_format = r["payload_format"]
+            .as_str()
+            .filter(|f| *f == "hookwise" || *f == "pagerduty")
+            .ok_or_else(format_err)?
+            .to_string();
         let mut key = h.pagerduty_routing_key.clone();
         if payload_format == "pagerduty" {
-            let dest = destination_urls(h.target_url.as_deref(), h.additional_urls.as_deref()).map_err(|_| format_err())?;
+            let dest = destination_urls(h.target_url.as_deref(), h.additional_urls.as_deref())
+                .map_err(|_| format_err())?;
             for u in &dest {
                 validate_pagerduty_url(u).map_err(|_| format_err())?;
             }
-            let Some(k) = key.as_deref().filter(|k| !k.is_empty()) else { return Err(format_err()) };
+            let Some(k) = key.as_deref().filter(|k| !k.is_empty()) else {
+                return Err(format_err());
+            };
             if !routing_key_ok(&decrypt(k).map_err(|_| format_err())?) {
                 return Err(format_err());
             }
         } else {
             key = None;
         }
-        let old_format = h.payload_format.clone().filter(|f| !f.is_empty()).unwrap_or_else(|| "hookwise".into());
+        let old_format = h
+            .payload_format
+            .clone()
+            .filter(|f| !f.is_empty())
+            .unwrap_or_else(|| "hookwise".into());
         let old_key = opt_decrypt(&h.pagerduty_routing_key)?;
         let new_key = opt_decrypt(&key)?;
         if old_format != payload_format || old_key != new_key {
-            h.destination_generation = Some(h.destination_generation.filter(|g| *g != 0).unwrap_or(1) + 1);
+            h.destination_generation =
+                Some(h.destination_generation.filter(|g| *g != 0).unwrap_or(1) + 1);
             cancel_pending(tx, &id, exists).await?;
         }
         h.payload_format = Some(payload_format);
         h.pagerduty_routing_key = key;
 
         // set_severity_filter / set_status_filter
-        let current = (h.severity_path.clone().unwrap_or_default(), h.minimum_severity.clone().filter(|m| !m.is_empty()).unwrap_or_else(|| "high".into()));
+        let current = (
+            h.severity_path.clone().unwrap_or_default(),
+            h.minimum_severity
+                .clone()
+                .filter(|m| !m.is_empty())
+                .unwrap_or_else(|| "high".into()),
+        );
         if current != (sev_path.clone(), sev_min.clone()) {
-            h.destination_generation = Some(h.destination_generation.filter(|g| *g != 0).unwrap_or(1) + 1);
+            h.destination_generation =
+                Some(h.destination_generation.filter(|g| *g != 0).unwrap_or(1) + 1);
             cancel_pending(tx, &id, exists).await?;
         }
         h.severity_path = Some(sev_path);
         h.minimum_severity = Some(sev_min);
         if h.status_path.clone().unwrap_or_default() != status_path {
-            h.destination_generation = Some(h.destination_generation.filter(|g| *g != 0).unwrap_or(1) + 1);
+            h.destination_generation =
+                Some(h.destination_generation.filter(|g| *g != 0).unwrap_or(1) + 1);
             cancel_pending(tx, &id, exists).await?;
         }
         h.status_path = Some(status_path);
@@ -1117,17 +1497,35 @@ async fn restore_customer_webhooks(tx: &mut PgConnection, records: Json) -> R<()
             ("additional_urls".into(), Bound::Text(h.additional_urls)),
             ("bearer_token".into(), Bound::Text(h.bearer_token)),
             ("signing_secret".into(), Bound::Text(h.signing_secret)),
-            ("pagerduty_routing_key".into(), Bound::Text(h.pagerduty_routing_key)),
+            (
+                "pagerduty_routing_key".into(),
+                Bound::Text(h.pagerduty_routing_key),
+            ),
             ("payload_format".into(), Bound::Text(h.payload_format)),
             ("severity_path".into(), Bound::Text(h.severity_path)),
             ("minimum_severity".into(), Bound::Text(h.minimum_severity)),
             ("status_path".into(), Bound::Text(h.status_path)),
-            ("destination_generation".into(), Bound::Int(Some(h.destination_generation.unwrap_or(1)))),
-            ("name".into(), Bound::Text(r["name"].as_str().map(str::to_string))),
-            ("comment".into(), Bound::Text(r["comment"].as_str().map(str::to_string))),
+            (
+                "destination_generation".into(),
+                Bound::Int(Some(h.destination_generation.unwrap_or(1))),
+            ),
+            (
+                "name".into(),
+                Bound::Text(r["name"].as_str().map(str::to_string)),
+            ),
+            (
+                "comment".into(),
+                Bound::Text(r["comment"].as_str().map(str::to_string)),
+            ),
             ("config_id".into(), Bound::Text(Some(config_id.clone()))),
-            ("company_id".into(), Bound::Text(r["company_id"].as_str().map(str::to_string))),
-            ("score_path".into(), Bound::Text(r["score_path"].as_str().map(str::to_string))),
+            (
+                "company_id".into(),
+                Bound::Text(r["company_id"].as_str().map(str::to_string)),
+            ),
+            (
+                "score_path".into(),
+                Bound::Text(r["score_path"].as_str().map(str::to_string)),
+            ),
             ("minimum_score".into(), Bound::Float(Some(min_score))),
             ("is_enabled".into(), Bound::Bool(r["is_enabled"].as_bool())),
         ];
@@ -1156,10 +1554,16 @@ mod tests {
         assert_eq!(doc["version"], json!(2));
         // Re-serialising the parsed document gives Python's exact bytes.
         let plain = backup_plaintext(&Json::Object(doc.clone()));
-        assert_eq!(&plain[BACKUP_PURPOSE_PREFIX.len()..], python_json.as_bytes());
+        assert_eq!(
+            &plain[BACKUP_PURPOSE_PREFIX.len()..],
+            python_json.as_bytes()
+        );
         // A Rust-made token parses back to the same document (and Python's Fernet reads it).
         let rust_token = f.encrypt(&plain);
-        assert_eq!(parse_backup_with(&f, rust_token.as_bytes()).ok(), Some(doc.clone()));
+        assert_eq!(
+            parse_backup_with(&f, rust_token.as_bytes()).ok(),
+            Some(doc.clone())
+        );
         // Python's urlsafe_b64decode skips stray whitespace.
         let mut padded = token.to_vec();
         padded.extend(b"\r\n");
@@ -1178,11 +1582,23 @@ mod tests {
         assert_eq!(err(b"[]"), "ok");
         assert_eq!(err(b"  {\"version\": true, \"configs\": []}"), "ok");
         assert_eq!(err(b"{\"version\": 2.0, \"configs\": []}"), "ok");
-        assert_eq!(err(b"{\"version\": 3, \"configs\": []}"), "Unsupported backup version");
+        assert_eq!(
+            err(b"{\"version\": 3, \"configs\": []}"),
+            "Unsupported backup version"
+        );
         assert!(err(b"{\"version\": [], \"configs\": []}").starts_with("other"));
-        assert_eq!(err(b"{\"version\": 1}"), "Backup contains an invalid configuration list");
-        assert_eq!(err(b"\"x\""), "Backup authentication or JSON validation failed");
-        assert_eq!(err(b"{bad"), "Backup authentication or JSON validation failed");
+        assert_eq!(
+            err(b"{\"version\": 1}"),
+            "Backup contains an invalid configuration list"
+        );
+        assert_eq!(
+            err(b"\"x\""),
+            "Backup authentication or JSON validation failed"
+        );
+        assert_eq!(
+            err(b"{bad"),
+            "Backup authentication or JSON validation failed"
+        );
         let bare = f.encrypt(b"[{\"id\": \"a\", \"name\": \"n\"}]");
         // Bare JSON inside a token is not converted from the legacy list form.
         assert_eq!(err(bare.as_bytes()), "Backup root must be an object");
@@ -1202,7 +1618,9 @@ mod tests {
         assert!(validate_target_url("https://u:p@hooks.example.com/x").is_err());
         assert!(validate_target_url("https://hooks.example.com:8443/x").is_err());
         assert!(credential_from_other_purpose("hookwise-config-backup\n{}"));
-        assert!(credential_from_other_purpose(" {\"version\": 1, \"configs\": []}"));
+        assert!(credential_from_other_purpose(
+            " {\"version\": 1, \"configs\": []}"
+        ));
         assert!(!credential_from_other_purpose("{\"a\": 1}"));
         assert!(!credential_from_other_purpose("[]"));
         assert_eq!(numeric_score(&json!(" 5 ")), Some(5.0));
@@ -1210,6 +1628,9 @@ mod tests {
         assert_eq!(numeric_score(&json!(-1)), None);
         assert_eq!(bounded("timeout_hours", &json!("12")).ok(), Some(12));
         assert_eq!(bounded("timeout_hours", &json!(12.9)).ok(), Some(12));
-        assert!(matches!(bounded("timeout_hours", &json!(true)), Err(RestoreErr::Invalid(_))));
+        assert!(matches!(
+            bounded("timeout_hours", &json!(true)),
+            Err(RestoreErr::Invalid(_))
+        ));
     }
 }

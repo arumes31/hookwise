@@ -74,7 +74,10 @@ const TO_DICT: &[&str] = &[
 ];
 
 fn to_dict(rec: &Rec) -> Map<String, Json> {
-    TO_DICT.iter().map(|k| (k.to_string(), rec.get(k).to_json())).collect()
+    TO_DICT
+        .iter()
+        .map(|k| (k.to_string(), rec.get(k).to_json()))
+        .collect()
 }
 
 #[derive(Clone, Copy)]
@@ -130,20 +133,48 @@ fn importable(key: &str) -> Option<(&'static str, Kind)> {
 
 /// Keys of CONFIG_FIELDS that to_dict() carries and the export keeps (no secrets).
 fn exported(key: &str) -> bool {
-    key == "name" || matches!(key, "is_enabled" | "is_pinned") || (importable(key).is_some() && key != "display_order")
+    key == "name"
+        || matches!(key, "is_enabled" | "is_pinned")
+        || (importable(key).is_some() && key != "display_order")
 }
 
 async fn export_endpoint(cx: &mut Ctx) -> Result<Resp> {
     crate::auth_required!(cx);
     let id = cx.view_arg("config_id").to_string();
     let rec = load(cx, &id).await?;
-    let mut data: Map<String, Json> = to_dict(&rec).into_iter().filter(|(k, _)| exported(k)).collect();
+    let mut data: Map<String, Json> = to_dict(&rec)
+        .into_iter()
+        .filter(|(k, _)| exported(k))
+        .collect();
     let tags = tags_of(&cx.app.db, &id).await?;
-    data.insert("tags".into(), Json::Array(tags.iter().map(|t| json!(t.s("name"))).collect()));
-    let mut r = Resp::json(200, &json!({"format": "hookwise-endpoint", "version": 1, "endpoint": data}));
-    let file: String = name_of(&rec).to_lowercase().chars().map(|c| if c.is_alphanumeric() || c == '-' || c == '_' { c } else { '-' }).collect();
-    let file = if file.is_empty() { "endpoint".to_string() } else { file };
-    r.set_header("Content-Disposition", &format!("attachment; filename=\"{file}.hookwise.json\""));
+    data.insert(
+        "tags".into(),
+        Json::Array(tags.iter().map(|t| json!(t.s("name"))).collect()),
+    );
+    let mut r = Resp::json(
+        200,
+        &json!({"format": "hookwise-endpoint", "version": 1, "endpoint": data}),
+    );
+    let file: String = name_of(&rec)
+        .to_lowercase()
+        .chars()
+        .map(|c| {
+            if c.is_alphanumeric() || c == '-' || c == '_' {
+                c
+            } else {
+                '-'
+            }
+        })
+        .collect();
+    let file = if file.is_empty() {
+        "endpoint".to_string()
+    } else {
+        file
+    };
+    r.set_header(
+        "Content-Disposition",
+        &format!("attachment; filename=\"{file}.hookwise.json\""),
+    );
     Ok(r)
 }
 
@@ -161,7 +192,10 @@ fn py_str(v: &Json) -> String {
 
 async fn import_endpoint(cx: &mut Ctx) -> Result<Resp> {
     crate::auth_required!(cx);
-    let data = cx.json_silent().filter(rbac::truthy).unwrap_or_else(|| json!({}));
+    let data = cx
+        .json_silent()
+        .filter(rbac::truthy)
+        .unwrap_or_else(|| json!({}));
     let Json::Object(data) = data else {
         // `daten.get` on a list or scalar: AttributeError, the 500 page.
         return Err(anyhow::anyhow!("import body is not an object").into());
@@ -172,7 +206,11 @@ async fn import_endpoint(cx: &mut Ctx) -> Result<Resp> {
     let Some(Json::Object(fields)) = data.get("endpoint") else {
         return Ok(error("Not a HookWise endpoint file."));
     };
-    let raw_name = fields.get("name").filter(|v| rbac::truthy(v)).map(py_str).unwrap_or_default();
+    let raw_name = fields
+        .get("name")
+        .filter(|v| rbac::truthy(v))
+        .map(py_str)
+        .unwrap_or_default();
     let name = raw_name.trim().to_string();
     if name.is_empty() || name.chars().count() > 100 {
         return Ok(error("Invalid name in the file."));
@@ -181,7 +219,9 @@ async fn import_endpoint(cx: &mut Ctx) -> Result<Resp> {
     f.insert("name", V::S(Some(name.clone())));
     f.insert("is_enabled", V::B(false));
     for (key, value) in fields {
-        let Some((key, kind)) = importable(key) else { continue };
+        let Some((key, kind)) = importable(key) else {
+            continue;
+        };
         let v = match kind {
             Kind::Bool => match value {
                 Json::Bool(b) => V::B(*b),
@@ -190,13 +230,19 @@ async fn import_endpoint(cx: &mut Ctx) -> Result<Resp> {
             Kind::Int => match value {
                 Json::Number(n) if !n.to_string().contains(['.', 'e', 'E']) => {
                     // A Python int beyond int8 fails at the INSERT as well (500).
-                    V::I(Some(n.to_string().parse::<i64>().map_err(|e| anyhow::anyhow!("integer out of range: {e}"))?))
+                    V::I(Some(
+                        n.to_string()
+                            .parse::<i64>()
+                            .map_err(|e| anyhow::anyhow!("integer out of range: {e}"))?,
+                    ))
                 }
                 _ => return Ok(error(&format!("Invalid value for {key}."))),
             },
             Kind::Str(limit) => match value {
                 Json::Null => V::S(None),
-                Json::String(s) if limit.is_some_and(|l| s.chars().count() > l) => return Ok(error(&format!("Value too long for {key}."))),
+                Json::String(s) if limit.is_some_and(|l| s.chars().count() > l) => {
+                    return Ok(error(&format!("Value too long for {key}.")));
+                }
                 Json::String(s) => V::S(Some(s.clone())),
                 _ => return Ok(error(&format!("Invalid value for {key}."))),
             },
@@ -204,7 +250,10 @@ async fn import_endpoint(cx: &mut Ctx) -> Result<Resp> {
         super::endpoints::put(&mut f, key, v);
     }
     let plain = crate::user_sessions::token_urlsafe(32);
-    f.insert("bearer_token", V::S(Some(crate::crypto::encrypt_string(&plain)?)));
+    f.insert(
+        "bearer_token",
+        V::S(Some(crate::crypto::encrypt_string(&plain)?)),
+    );
     let id = match f.get("id") {
         Some(V::S(Some(id))) => id.clone(),
         _ => unreachable!("defaults set the id"),
@@ -213,10 +262,23 @@ async fn import_endpoint(cx: &mut Ctx) -> Result<Resp> {
     insert_config(&mut tx, &f).await?;
     // flush, then the last4 hint as a second write (as new_endpoint/clone_endpoint record it).
     let last4 = plain[plain.len() - 4..].to_string();
-    sqlx::query("UPDATE webhook_config SET bearer_token_last4=$1 WHERE webhook_config.id = $2").bind(last4).bind(&id).execute(&mut *tx).await?;
+    sqlx::query("UPDATE webhook_config SET bearer_token_last4=$1 WHERE webhook_config.id = $2")
+        .bind(last4)
+        .bind(&id)
+        .execute(&mut *tx)
+        .await?;
     tx.commit().await?;
-    auth::audit(cx, "import", Some(&id), &format!("Endpoint {name} imported from JSON")).await?;
-    Ok(Resp::json(200, &json!({"status": "success", "id": id, "name": name})))
+    auth::audit(
+        cx,
+        "import",
+        Some(&id),
+        &format!("Endpoint {name} imported from JSON"),
+    )
+    .await?;
+    Ok(Resp::json(
+        200,
+        &json!({"status": "success", "id": id, "name": name}),
+    ))
 }
 
 /// `_bulk_ids`: a non-empty list of strings from the JSON body, else None.
@@ -238,7 +300,9 @@ fn no_ids() -> Resp {
 
 async fn bulk_archive(cx: &mut Ctx) -> Result<Resp> {
     crate::auth_required!(cx);
-    let Some(ids) = bulk_ids(cx) else { return Ok(no_ids()) };
+    let Some(ids) = bulk_ids(cx) else {
+        return Ok(no_ids());
+    };
     let done = sqlx::query(
         "UPDATE webhook_config SET archived_at=$1, is_enabled=false WHERE webhook_config.id = ANY($2) AND webhook_config.archived_at IS NULL",
     )
@@ -247,21 +311,45 @@ async fn bulk_archive(cx: &mut Ctx) -> Result<Resp> {
     .execute(&cx.app.db)
     .await?
     .rows_affected();
-    auth::audit(cx, "bulk_archive", None, &format!("Archived endpoints: {}", ids.join(", "))).await?;
-    Ok(Resp::json(200, &json!({"status": "success", "message": format!("Archived {done} endpoints")})))
+    auth::audit(
+        cx,
+        "bulk_archive",
+        None,
+        &format!("Archived endpoints: {}", ids.join(", ")),
+    )
+    .await?;
+    Ok(Resp::json(
+        200,
+        &json!({"status": "success", "message": format!("Archived {done} endpoints")}),
+    ))
 }
 
 async fn bulk_set_enabled(cx: &mut Ctx, enabled: bool) -> Result<Resp> {
     crate::auth_required!(cx);
-    let Some(ids) = bulk_ids(cx) else { return Ok(no_ids()) };
+    let Some(ids) = bulk_ids(cx) else {
+        return Ok(no_ids());
+    };
     sqlx::query("UPDATE webhook_config SET is_enabled=$1 WHERE webhook_config.id = ANY($2) AND webhook_config.archived_at IS NULL")
         .bind(enabled)
         .bind(&ids)
         .execute(&cx.app.db)
         .await?;
-    let (action, verb) = if enabled { ("bulk_resume", "Resumed") } else { ("bulk_pause", "Paused") };
-    auth::audit(cx, action, None, &format!("{verb} endpoints: {}", ids.join(", "))).await?;
-    Ok(Resp::json(200, &json!({"status": "success", "message": format!("{verb} {} endpoints", ids.len())})))
+    let (action, verb) = if enabled {
+        ("bulk_resume", "Resumed")
+    } else {
+        ("bulk_pause", "Paused")
+    };
+    auth::audit(
+        cx,
+        action,
+        None,
+        &format!("{verb} endpoints: {}", ids.join(", ")),
+    )
+    .await?;
+    Ok(Resp::json(
+        200,
+        &json!({"status": "success", "message": format!("{verb} {} endpoints", ids.len())}),
+    ))
 }
 
 async fn bulk_update(cx: &mut Ctx) -> Result<Resp> {
@@ -274,7 +362,10 @@ async fn bulk_update(cx: &mut Ctx) -> Result<Resp> {
     };
     let (field, value) = (get("field"), get("value"));
     let Some(ids) = ids else { return Ok(no_ids()) };
-    let Some(field) = field.as_str().filter(|f| ["board", "priority", "close_status", "status"].contains(f)) else {
+    let Some(field) = field
+        .as_str()
+        .filter(|f| ["board", "priority", "close_status", "status"].contains(f))
+    else {
         return Ok(error("Invalid field"));
     };
     let text = match &value {
@@ -282,20 +373,37 @@ async fn bulk_update(cx: &mut Ctx) -> Result<Resp> {
         Json::String(s) if s.chars().count() <= 100 => Some(s.clone()),
         _ => return Ok(error("Invalid value")),
     };
-    let done = sqlx::query(&format!("UPDATE webhook_config SET {field}=$1 WHERE webhook_config.id = ANY($2)"))
-        .bind(text)
-        .bind(&ids)
-        .execute(&cx.app.db)
-        .await?
-        .rows_affected();
-    auth::audit(cx, "bulk_update", None, &format!("Set {field}={} on {done} endpoints", py_repr(&value))).await?;
-    Ok(Resp::json(200, &json!({"status": "success", "message": format!("Updated {done} endpoints")})))
+    let done = sqlx::query(&format!(
+        "UPDATE webhook_config SET {field}=$1 WHERE webhook_config.id = ANY($2)"
+    ))
+    .bind(text)
+    .bind(&ids)
+    .execute(&cx.app.db)
+    .await?
+    .rows_affected();
+    auth::audit(
+        cx,
+        "bulk_update",
+        None,
+        &format!("Set {field}={} on {done} endpoints", py_repr(&value)),
+    )
+    .await?;
+    Ok(Resp::json(
+        200,
+        &json!({"status": "success", "message": format!("Updated {done} endpoints")}),
+    ))
 }
 
 async fn bulk_export(cx: &mut Ctx) -> Result<Resp> {
     crate::auth_required!(cx);
-    let Some(ids) = bulk_ids(cx) else { return Ok(no_ids()) };
-    let configs = db::all(&cx.app.db, sqlx::query("SELECT * FROM webhook_config WHERE webhook_config.id = ANY($1)").bind(&ids)).await?;
+    let Some(ids) = bulk_ids(cx) else {
+        return Ok(no_ids());
+    };
+    let configs = db::all(
+        &cx.app.db,
+        sqlx::query("SELECT * FROM webhook_config WHERE webhook_config.id = ANY($1)").bind(&ids),
+    )
+    .await?;
     let items: Vec<Json> = configs
         .iter()
         .map(|c| {
@@ -306,8 +414,17 @@ async fn bulk_export(cx: &mut Ctx) -> Result<Resp> {
             Json::Object(d)
         })
         .collect();
-    let body = pyjson::dumps(&Json::Array(items), pyjson::Opts { indent: Some(2), ..pyjson::DUMPS });
+    let body = pyjson::dumps(
+        &Json::Array(items),
+        pyjson::Opts {
+            indent: Some(2),
+            ..pyjson::DUMPS
+        },
+    );
     let mut r = Resp::new(200, "application/json", body);
-    r.add_header("Content-Disposition", "attachment;filename=hookwise_export.json");
+    r.add_header(
+        "Content-Disposition",
+        "attachment;filename=hookwise_export.json",
+    );
     Ok(r)
 }

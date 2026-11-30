@@ -62,11 +62,15 @@ pub const REVISIONS: &[(&str, &[&str], &str)] = &[
 
 /// The rows of `alembic_version` (one per head; two while the 13be59e49f08 fork is half applied).
 async fn heads(conn: &mut PgConnection) -> Result<Vec<String>> {
-    let exists: bool = sqlx::query_scalar("SELECT to_regclass('alembic_version') IS NOT NULL").fetch_one(&mut *conn).await?;
+    let exists: bool = sqlx::query_scalar("SELECT to_regclass('alembic_version') IS NOT NULL")
+        .fetch_one(&mut *conn)
+        .await?;
     if !exists {
         return Ok(Vec::new());
     }
-    let mut rows: Vec<String> = sqlx::query_scalar("SELECT version_num FROM alembic_version").fetch_all(&mut *conn).await?;
+    let mut rows: Vec<String> = sqlx::query_scalar("SELECT version_num FROM alembic_version")
+        .fetch_all(&mut *conn)
+        .await?;
     rows.sort();
     Ok(rows)
 }
@@ -97,8 +101,12 @@ pub async fn current(db: &PgPool) -> Result<Option<String>> {
 pub async fn ensure_head(db: &PgPool) -> Result<()> {
     match current(db).await? {
         Some(rev) if rev == HEAD => Ok(()),
-        Some(rev) => bail!("database schema is at revision {rev}, this build needs {HEAD}; run the migrate command"),
-        None => bail!("database schema is empty, this build needs revision {HEAD}; run the migrate command"),
+        Some(rev) => bail!(
+            "database schema is at revision {rev}, this build needs {HEAD}; run the migrate command"
+        ),
+        None => bail!(
+            "database schema is empty, this build needs revision {HEAD}; run the migrate command"
+        ),
     }
 }
 
@@ -106,10 +114,15 @@ pub async fn ensure_head(db: &PgPool) -> Result<()> {
 pub async fn upgrade(db: &PgPool) -> Result<()> {
     // A connection of its own: the session lock goes away with it, even when a revision fails.
     let mut conn = PgConnection::connect_with(&db.connect_options()).await?;
-    sqlx::query("SELECT pg_advisory_lock($1)").bind(LOCK_KEY).execute(&mut conn).await?;
+    sqlx::query("SELECT pg_advisory_lock($1)")
+        .bind(LOCK_KEY)
+        .execute(&mut conn)
+        .await?;
     let current = heads(&mut conn).await?;
     let done = applied(&current)?;
-    let mut table: bool = sqlx::query_scalar("SELECT to_regclass('alembic_version') IS NOT NULL").fetch_one(&mut conn).await?;
+    let mut table: bool = sqlx::query_scalar("SELECT to_regclass('alembic_version') IS NOT NULL")
+        .fetch_one(&mut conn)
+        .await?;
     for (rev, parents, sql) in REVISIONS {
         if done.contains(rev) {
             continue;
@@ -127,13 +140,25 @@ pub async fn upgrade(db: &PgPool) -> Result<()> {
             "c8e3f1a2b5d6" => encrypt_legacy_otp_secrets(&mut tx).await?,
             _ => {}
         }
-        sqlx::raw_sql(sql).execute(&mut *tx).await.with_context(|| format!("revision {rev}"))?;
+        sqlx::raw_sql(sql)
+            .execute(&mut *tx)
+            .await
+            .with_context(|| format!("revision {rev}"))?;
         // Alembic's bookkeeping: the parents stop being heads, the revision becomes one.
-        sqlx::query("DELETE FROM alembic_version WHERE version_num = ANY($1)").bind(*parents).execute(&mut *tx).await?;
-        sqlx::query("INSERT INTO alembic_version (version_num) VALUES ($1)").bind(*rev).execute(&mut *tx).await?;
+        sqlx::query("DELETE FROM alembic_version WHERE version_num = ANY($1)")
+            .bind(*parents)
+            .execute(&mut *tx)
+            .await?;
+        sqlx::query("INSERT INTO alembic_version (version_num) VALUES ($1)")
+            .bind(*rev)
+            .execute(&mut *tx)
+            .await?;
         tx.commit().await?;
     }
-    sqlx::query("SELECT pg_advisory_unlock($1)").bind(LOCK_KEY).execute(&mut conn).await?;
+    sqlx::query("SELECT pg_advisory_unlock($1)")
+        .bind(LOCK_KEY)
+        .execute(&mut conn)
+        .await?;
     conn.close().await?;
     Ok(())
 }
@@ -144,12 +169,16 @@ fn migration_fernet(what: &str) -> Result<fernet::Fernet> {
     if key.is_empty() {
         bail!("ENCRYPTION_KEY is required to migrate stored {what}");
     }
-    fernet::Fernet::new(&key).ok_or_else(|| anyhow!("Invalid ENCRYPTION_KEY: Fernet key must be 32 url-safe base64-encoded bytes."))
+    fernet::Fernet::new(&key).ok_or_else(|| {
+        anyhow!("Invalid ENCRYPTION_KEY: Fernet key must be 32 url-safe base64-encoded bytes.")
+    })
 }
 
 /// a6c1d9e2f4b7 `_encrypt_existing_secrets`: encrypt plaintext bearer tokens and HMAC secrets.
 async fn encrypt_endpoint_secrets(conn: &mut PgConnection) -> Result<()> {
-    let rows = sqlx::query("SELECT id, bearer_token, hmac_secret FROM webhook_config").fetch_all(&mut *conn).await?;
+    let rows = sqlx::query("SELECT id, bearer_token, hmac_secret FROM webhook_config")
+        .fetch_all(&mut *conn)
+        .await?;
     if rows.is_empty() {
         return Ok(());
     }
@@ -159,10 +188,14 @@ async fn encrypt_endpoint_secrets(conn: &mut PgConnection) -> Result<()> {
         let mut updates: [Option<String>; 2] = [None, None];
         for (slot, field) in updates.iter_mut().zip(["bearer_token", "hmac_secret"]) {
             let value: Option<String> = row.try_get(field)?;
-            let Some(value) = value.filter(|v| !v.is_empty()) else { continue };
+            let Some(value) = value.filter(|v| !v.is_empty()) else {
+                continue;
+            };
             if fernet.decrypt(&value).is_err() {
                 if value.starts_with("gAAAA") {
-                    bail!("Stored {field} for endpoint {id} cannot be decrypted; restore the ENCRYPTION_KEY used when it was created");
+                    bail!(
+                        "Stored {field} for endpoint {id} cannot be decrypted; restore the ENCRYPTION_KEY used when it was created"
+                    );
                 }
                 *slot = Some(fernet.encrypt(value.as_bytes()));
             }
@@ -183,9 +216,15 @@ async fn encrypt_endpoint_secrets(conn: &mut PgConnection) -> Result<()> {
 /// c8e3f1a2b5d6 `_is_legacy_otp_secret`: a Base32 seed `base64.b32decode(..., casefold=True)` accepts.
 fn is_legacy_otp_secret(value: &str) -> bool {
     // str.strip() also strips the ASCII separators \x1c-\x1f, which char::is_whitespace does not.
-    let normalized = value.trim_matches(|c: char| c.is_whitespace() || ('\x1c'..='\x1f').contains(&c)).to_uppercase();
+    let normalized = value
+        .trim_matches(|c: char| c.is_whitespace() || ('\x1c'..='\x1f').contains(&c))
+        .to_uppercase();
     let len = normalized.chars().count();
-    if !(16..=128).contains(&len) || !normalized.chars().all(|c| "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567=".contains(c)) {
+    if !(16..=128).contains(&len)
+        || !normalized
+            .chars()
+            .all(|c| "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567=".contains(c))
+    {
         return false;
     }
     let padded = format!("{normalized}{}", "=".repeat((8 - len % 8) % 8));
@@ -196,7 +235,9 @@ fn is_legacy_otp_secret(value: &str) -> bool {
 
 /// c8e3f1a2b5d6 `upgrade`: encrypt plaintext OTP seeds; undecryptable tokens and junk abort the migration.
 async fn encrypt_legacy_otp_secrets(conn: &mut PgConnection) -> Result<()> {
-    let rows = sqlx::query(r#"SELECT id, otp_secret FROM "user" WHERE otp_secret IS NOT NULL"#).fetch_all(&mut *conn).await?;
+    let rows = sqlx::query(r#"SELECT id, otp_secret FROM "user" WHERE otp_secret IS NOT NULL"#)
+        .fetch_all(&mut *conn)
+        .await?;
     if rows.is_empty() {
         return Ok(());
     }
@@ -208,7 +249,9 @@ async fn encrypt_legacy_otp_secrets(conn: &mut PgConnection) -> Result<()> {
             continue;
         }
         if value.starts_with("gAAAA") {
-            bail!("Stored OTP secret for user {id} cannot be decrypted; restore the ENCRYPTION_KEY used when 2FA was enabled");
+            bail!(
+                "Stored OTP secret for user {id} cannot be decrypted; restore the ENCRYPTION_KEY used when 2FA was enabled"
+            );
         }
         if !is_legacy_otp_secret(&value) {
             bail!("Stored OTP secret for user {id} is not a valid legacy Base32 seed");
@@ -230,10 +273,17 @@ mod tests {
     fn revisions_are_in_dependency_order_with_one_head() {
         for (i, (rev, parents, _)) in REVISIONS.iter().enumerate() {
             for p in *parents {
-                assert!(REVISIONS[..i].iter().any(|(r, _, _)| r == p), "{rev} comes before its parent {p}");
+                assert!(
+                    REVISIONS[..i].iter().any(|(r, _, _)| r == p),
+                    "{rev} comes before its parent {p}"
+                );
             }
         }
-        let heads: Vec<_> = REVISIONS.iter().map(|r| r.0).filter(|r| !REVISIONS.iter().any(|(_, ps, _)| ps.contains(r))).collect();
+        let heads: Vec<_> = REVISIONS
+            .iter()
+            .map(|r| r.0)
+            .filter(|r| !REVISIONS.iter().any(|(_, ps, _)| ps.contains(r)))
+            .collect();
         assert_eq!(heads, [HEAD]);
     }
 
@@ -273,11 +323,19 @@ mod tests {
     /// Needs Postgres (`DATABASE_URL`, as in the harness toolbox); skipped without it.
     #[tokio::test]
     async fn ensure_head_only_accepts_head() {
-        let Ok(url) = std::env::var("DATABASE_URL") else { return };
+        let Ok(url) = std::env::var("DATABASE_URL") else {
+            return;
+        };
         let admin = PgPool::connect(&url).await.unwrap();
         let name = format!("hw_migrate_test_{}", std::process::id());
-        sqlx::raw_sql(&format!("DROP DATABASE IF EXISTS {name}")).execute(&admin).await.unwrap();
-        sqlx::raw_sql(&format!("CREATE DATABASE {name}")).execute(&admin).await.unwrap();
+        sqlx::raw_sql(&format!("DROP DATABASE IF EXISTS {name}"))
+            .execute(&admin)
+            .await
+            .unwrap();
+        sqlx::raw_sql(&format!("CREATE DATABASE {name}"))
+            .execute(&admin)
+            .await
+            .unwrap();
         let opts: sqlx::postgres::PgConnectOptions = url.parse().unwrap();
         let db = PgPool::connect_with(opts.database(&name)).await.unwrap();
 
@@ -287,13 +345,25 @@ mod tests {
         upgrade(&db).await.unwrap();
         assert_eq!(current(&db).await.unwrap().as_deref(), Some(HEAD));
 
-        sqlx::query("UPDATE alembic_version SET version_num = 'b6d8e0f2a4c6'").execute(&db).await.unwrap();
+        sqlx::query("UPDATE alembic_version SET version_num = 'b6d8e0f2a4c6'")
+            .execute(&db)
+            .await
+            .unwrap();
         assert!(ensure_head(&db).await.is_err(), "older revision");
-        sqlx::query("UPDATE alembic_version SET version_num = 'ffffffffffff'").execute(&db).await.unwrap();
+        sqlx::query("UPDATE alembic_version SET version_num = 'ffffffffffff'")
+            .execute(&db)
+            .await
+            .unwrap();
         assert!(ensure_head(&db).await.is_err(), "unknown revision");
-        assert!(upgrade(&db).await.is_err(), "unknown revision must not be upgraded");
+        assert!(
+            upgrade(&db).await.is_err(),
+            "unknown revision must not be upgraded"
+        );
 
         db.close().await;
-        sqlx::raw_sql(&format!("DROP DATABASE {name}")).execute(&admin).await.unwrap();
+        sqlx::raw_sql(&format!("DROP DATABASE {name}"))
+            .execute(&admin)
+            .await
+            .unwrap();
     }
 }

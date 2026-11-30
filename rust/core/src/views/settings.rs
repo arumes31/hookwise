@@ -42,7 +42,11 @@ async fn redis_text(cx: &Ctx, key: &str) -> Result<Option<String>> {
     let mut r = cx.app.redis.clone();
     let raw: Option<Vec<u8>> = r.get(key).await?;
     match raw.filter(|b| !b.is_empty()) {
-        Some(b) => Ok(Some(String::from_utf8(b).map_err(|e| anyhow::anyhow!("'utf-8' codec can't decode: {e}"))?)),
+        Some(b) => {
+            Ok(Some(String::from_utf8(b).map_err(|e| {
+                anyhow::anyhow!("'utf-8' codec can't decode: {e}")
+            })?))
+        }
         None => Ok(None),
     }
 }
@@ -52,7 +56,8 @@ async fn master_api_key_configured(cx: &Ctx) -> Result<bool> {
     let mut r = cx.app.redis.clone();
     let legacy: Option<Vec<u8>> = r.get(LEGACY_MASTER_API_KEY).await?;
     if let Some(raw) = legacy.filter(|b| !b.is_empty()) {
-        r.set::<_, _, ()>(MASTER_API_KEY_HASH, hex::encode(Sha256::digest(&raw))).await?;
+        r.set::<_, _, ()>(MASTER_API_KEY_HASH, hex::encode(Sha256::digest(&raw)))
+            .await?;
         r.del::<_, ()>(LEGACY_MASTER_API_KEY).await?;
         return Ok(true);
     }
@@ -98,16 +103,29 @@ pub async fn settings(cx: &mut Ctx) -> Result<Resp> {
         Some(v) => v,
         None => std::env::var("LOG_RETENTION_DAYS").unwrap_or_else(|_| "30".into()),
     };
-    let health_webhook = redis_text(cx, "hookwise_health_webhook").await?.unwrap_or_default();
+    let health_webhook = redis_text(cx, "hookwise_health_webhook")
+        .await?
+        .unwrap_or_default();
     let exclude = redis_text(cx, CIPP_EXCLUDE_KEY).await?.unwrap_or_default();
     let configured = master_api_key_configured(cx).await?;
-    render_page(cx, 200, "settings.html", vec![
-        ("log_retention_days", Value::from(retention)),
-        ("master_api_key_configured", Value::from(configured)),
-        ("health_webhook_configured", Value::from(!health_webhook.is_empty())),
-        ("health_webhook_destination", Value::from(redacted_destination(&health_webhook))),
-        ("cipp_app_certificate_exclude_names", Value::from(exclude)),
-    ])
+    render_page(
+        cx,
+        200,
+        "settings.html",
+        vec![
+            ("log_retention_days", Value::from(retention)),
+            ("master_api_key_configured", Value::from(configured)),
+            (
+                "health_webhook_configured",
+                Value::from(!health_webhook.is_empty()),
+            ),
+            (
+                "health_webhook_destination",
+                Value::from(redacted_destination(&health_webhook)),
+            ),
+            ("cipp_app_certificate_exclude_names", Value::from(exclude)),
+        ],
+    )
     .await
 }
 
@@ -115,7 +133,9 @@ pub async fn update_settings(cx: &mut Ctx) -> Result<Resp> {
     crate::auth_required!(cx);
     let retention = cx.form_get("log_retention_days");
     let health_webhook = cx.form_get("health_webhook");
-    let exclude = cx.form_get("cipp_app_certificate_exclude_names").unwrap_or_default();
+    let exclude = cx
+        .form_get("cipp_app_certificate_exclude_names")
+        .unwrap_or_default();
     let mut days: Option<i128> = None;
     if let Some(raw) = retention.filter(|r| !r.is_empty()) {
         days = pyint::parse_int(strip(&raw)).filter(|d| (1..=MAX_LOG_RETENTION_DAYS).contains(d));
@@ -126,13 +146,19 @@ pub async fn update_settings(cx: &mut Ctx) -> Result<Resp> {
     }
     let mut r = cx.app.redis.clone();
     if let Some(d) = days {
-        r.set::<_, _, ()>("hookwise_log_retention_days", d.to_string()).await?;
+        r.set::<_, _, ()>("hookwise_log_retention_days", d.to_string())
+            .await?;
     }
     if let Some(h) = health_webhook.filter(|h| !h.is_empty()) {
         r.set::<_, _, ()>("hookwise_health_webhook", h).await?;
     }
-    r.set::<_, _, ()>(CIPP_EXCLUDE_KEY, parse_exclude_patterns(&exclude).join("\n")).await?;
-    cx.session.flash("Settings updated successfully!", "message");
+    r.set::<_, _, ()>(
+        CIPP_EXCLUDE_KEY,
+        parse_exclude_patterns(&exclude).join("\n"),
+    )
+    .await?;
+    cx.session
+        .flash("Settings updated successfully!", "message");
     Ok(Resp::redirect(&url("main.settings", &[]), 302))
 }
 
@@ -145,7 +171,9 @@ fn is_json(cx: &Ctx) -> bool {
 
 /// api.py `_wants_json` (not the error handlers' rule: no /api/ or Sec-Fetch-Dest check).
 fn wants_json(cx: &Ctx) -> bool {
-    is_json(cx) || cx.accept_best().as_deref() == Some("application/json") || cx.header("x-requested-with") == Some("XMLHttpRequest")
+    is_json(cx)
+        || cx.accept_best().as_deref() == Some("application/json")
+        || cx.header("x-requested-with") == Some("XMLHttpRequest")
 }
 
 async fn maintenance_enabled(cx: &Ctx) -> Result<bool> {
@@ -170,7 +198,16 @@ pub async fn admin_maintenance(cx: &mut Ctx) -> Result<Resp> {
     )
     .await?;
     let last_change = last.map_or(Value::from(()), |r| r.value());
-    render_page(cx, 200, "admin_maintenance.html", vec![("maintenance_mode", Value::from(enabled)), ("last_change", last_change)]).await
+    render_page(
+        cx,
+        200,
+        "admin_maintenance.html",
+        vec![
+            ("maintenance_mode", Value::from(enabled)),
+            ("last_change", last_change),
+        ],
+    )
+    .await
 }
 
 use crate::backups::py_str;
@@ -181,7 +218,12 @@ pub async fn maintenance_mode(cx: &mut Ctx) -> Result<Resp> {
         // `(source or {}).get("enabled")`: a truthy non-dict has no .get (AttributeError).
         match cx.json_silent() {
             Some(Json::Object(o)) => o.get("enabled").cloned(),
-            Some(v) if crate::rbac::truthy(&v) => return Err(Fail::Error(anyhow::anyhow!("'{}' object has no attribute 'get'", "list"))),
+            Some(v) if crate::rbac::truthy(&v) => {
+                return Err(Fail::Error(anyhow::anyhow!(
+                    "'{}' object has no attribute 'get'",
+                    "list"
+                )));
+            }
             _ => None,
         }
     } else {
@@ -194,9 +236,18 @@ pub async fn maintenance_mode(cx: &mut Ctx) -> Result<Resp> {
     let state_text = if new_state { "true" } else { "false" };
     let mut r = cx.app.redis.clone();
     r.set::<_, _, ()>(MAINTENANCE_KEY, state_text).await?;
-    crate::auth::audit(cx, "maintenance_toggle", None, &format!("Maintenance mode set to {state_text}")).await?;
+    crate::auth::audit(
+        cx,
+        "maintenance_toggle",
+        None,
+        &format!("Maintenance mode set to {state_text}"),
+    )
+    .await?;
     if wants_json(cx) {
-        return Ok(Resp::json(200, &json!({"status": "success", "maintenance_mode": new_state})));
+        return Ok(Resp::json(
+            200,
+            &json!({"status": "success", "maintenance_mode": new_state}),
+        ));
     }
     if new_state {
         cx.session.flash("Maintenance mode enabled.", "warning");
@@ -227,14 +278,27 @@ pub async fn clear_cache(cx: &mut Ctx) -> Result<Resp> {
     }
     .await;
     let outcome = match outcome {
-        Ok(count) => crate::auth::audit(cx, "clear_cache", None, &format!("Cleared {count} ConnectWise API cache keys")).await.map(|_| count),
+        Ok(count) => crate::auth::audit(
+            cx,
+            "clear_cache",
+            None,
+            &format!("Cleared {count} ConnectWise API cache keys"),
+        )
+        .await
+        .map(|_| count),
         Err(e) => Err(Fail::Error(e)),
     };
     match outcome {
-        Ok(count) => Ok(Resp::json(200, &json!({"status": "success", "count": count}))),
+        Ok(count) => Ok(Resp::json(
+            200,
+            &json!({"status": "success", "count": count}),
+        )),
         Err(e) => {
             tracing::error!("Failed to clear ConnectWise cache: {e:?}");
-            Ok(Resp::json(500, &json!({"status": "error", "message": "Failed to clear cache"})))
+            Ok(Resp::json(
+                500,
+                &json!({"status": "error", "message": "Failed to clear cache"}),
+            ))
         }
     }
 }
@@ -243,33 +307,69 @@ pub async fn generate_api_key(cx: &mut Ctx) -> Result<Resp> {
     crate::auth_required!(cx);
     let key = crate::user_sessions::token_urlsafe(64);
     let mut r = cx.app.redis.clone();
-    r.set::<_, _, ()>(MASTER_API_KEY_HASH, hex::encode(Sha256::digest(key.as_bytes()))).await?;
+    r.set::<_, _, ()>(
+        MASTER_API_KEY_HASH,
+        hex::encode(Sha256::digest(key.as_bytes())),
+    )
+    .await?;
     r.del::<_, ()>(LEGACY_MASTER_API_KEY).await?;
-    crate::auth::audit(cx, "generate_master_api_key", None, "New master API key generated").await?;
-    Ok(Resp::json(200, &json!({"status": "success", "api_key": key})))
+    crate::auth::audit(
+        cx,
+        "generate_master_api_key",
+        None,
+        "New master API key generated",
+    )
+    .await?;
+    Ok(Resp::json(
+        200,
+        &json!({"status": "success", "api_key": key}),
+    ))
 }
 
 /// tasks.py `LLM_TASK_TIME_LIMIT`.
 fn llm_task_time_limit() -> i64 {
     let raw = std::env::var("LLM_TIMEOUT").unwrap_or_else(|_| "900".into());
-    let request = if !raw.is_empty() && raw.chars().all(|c| c.is_ascii_digit()) { raw.parse::<i64>().unwrap_or(900).max(1) } else { 900 };
+    let request = if !raw.is_empty() && raw.chars().all(|c| c.is_ascii_digit()) {
+        raw.parse::<i64>().unwrap_or(900).max(1)
+    } else {
+        900
+    };
     request + 15 + 15
 }
 
 pub async fn llm_test(cx: &mut Ctx) -> Result<Resp> {
     crate::auth_required!(cx);
     let Some(Json::Object(data)) = cx.json_silent() else {
-        return Ok(Resp::json(400, &json!({"status": "error", "message": "JSON body as dictionary is required"})));
+        return Ok(Resp::json(
+            400,
+            &json!({"status": "error", "message": "JSON body as dictionary is required"}),
+        ));
     };
     let prompt = data.get("prompt").cloned().unwrap_or(Json::Null);
     if !crate::rbac::truthy(&prompt) {
-        return Ok(Resp::json(400, &json!({"status": "error", "message": "Prompt is required"})));
+        return Ok(Resp::json(
+            400,
+            &json!({"status": "error", "message": "Prompt is required"}),
+        ));
     }
-    match jobs::enqueue(&cx.app.redis, "hookwise.run_llm_test", vec![prompt], Map::new()).await {
-        Ok(id) => Ok(Resp::json(202, &json!({"status": "pending", "task_id": id, "poll_after_ms": 2000, "timeout_seconds": llm_task_time_limit() + 30}))),
+    match jobs::enqueue(
+        &cx.app.redis,
+        "hookwise.run_llm_test",
+        vec![prompt],
+        Map::new(),
+    )
+    .await
+    {
+        Ok(id) => Ok(Resp::json(
+            202,
+            &json!({"status": "pending", "task_id": id, "poll_after_ms": 2000, "timeout_seconds": llm_task_time_limit() + 30}),
+        )),
         Err(e) => {
             tracing::error!("Failed to enqueue LLM diagnostic: {e}");
-            Ok(Resp::json(503, &json!({"status": "error", "message": "Failed to enqueue LLM diagnostic"})))
+            Ok(Resp::json(
+                503,
+                &json!({"status": "error", "message": "Failed to enqueue LLM diagnostic"}),
+            ))
         }
     }
 }
@@ -277,10 +377,19 @@ pub async fn llm_test(cx: &mut Ctx) -> Result<Resp> {
 /// How `llm_test_status` reports a Celery state and result.
 pub fn llm_status_response(state: &str, result: &Json) -> (u16, Json) {
     match state {
-        "PENDING" | "RECEIVED" | "STARTED" | "RETRY" => (200, json!({"status": "pending", "state": state.to_lowercase()})),
+        "PENDING" | "RECEIVED" | "STARTED" | "RETRY" => (
+            200,
+            json!({"status": "pending", "state": state.to_lowercase()}),
+        ),
         "SUCCESS" if result.is_object() => (200, result.clone()),
-        "SUCCESS" => (500, json!({"status": "error", "message": "LLM diagnostic returned an invalid result"})),
-        other => (500, json!({"status": "error", "message": format!("LLM diagnostic failed: {other}")})),
+        "SUCCESS" => (
+            500,
+            json!({"status": "error", "message": "LLM diagnostic returned an invalid result"}),
+        ),
+        other => (
+            500,
+            json!({"status": "error", "message": format!("LLM diagnostic failed: {other}")}),
+        ),
     }
 }
 
@@ -295,11 +404,20 @@ pub async fn submit_feedback(cx: &mut Ctx) -> Result<Resp> {
     crate::auth_required!(cx);
     // `request.json`: a non-JSON body is 415, malformed JSON 400.
     if !is_json(cx) {
-        return Ok(werkzeug_error(415, "Unsupported Media Type", "Did not attempt to load JSON data because the request Content-Type was not &#39;application/json&#39;."));
+        return Ok(werkzeug_error(
+            415,
+            "Unsupported Media Type",
+            "Did not attempt to load JSON data because the request Content-Type was not &#39;application/json&#39;.",
+        ));
     }
-    let data = std::str::from_utf8(&cx.body).ok().and_then(|t| crate::pyjson::loads(t).ok()).ok_or(Fail::Abort(400))?;
+    let data = std::str::from_utf8(&cx.body)
+        .ok()
+        .and_then(|t| crate::pyjson::loads(t).ok())
+        .ok_or(Fail::Abort(400))?;
     let Json::Object(data) = data else {
-        return Err(Fail::Error(anyhow::anyhow!("feedback body has no attribute 'get'")));
+        return Err(Fail::Error(anyhow::anyhow!(
+            "feedback body has no attribute 'get'"
+        )));
     };
     let get = |k: &str| py_str(data.get(k).unwrap_or(&Json::Null));
     let details = format!("Feedback: {} | UA: {}", get("message"), get("ua"));
@@ -309,11 +427,24 @@ pub async fn submit_feedback(cx: &mut Ctx) -> Result<Resp> {
 
 pub async fn trigger_timeout_check(cx: &mut Ctx) -> Result<Resp> {
     crate::auth_required!(cx);
-    match jobs::enqueue(&cx.app.redis, "hookwise.check_webhook_timeouts", vec![], Map::new()).await {
-        Ok(id) => Ok(Resp::json(200, &json!({"status": "success", "message": "Manual timeout check triggered in background.", "task_id": id}))),
+    match jobs::enqueue(
+        &cx.app.redis,
+        "hookwise.check_webhook_timeouts",
+        vec![],
+        Map::new(),
+    )
+    .await
+    {
+        Ok(id) => Ok(Resp::json(
+            200,
+            &json!({"status": "success", "message": "Manual timeout check triggered in background.", "task_id": id}),
+        )),
         Err(e) => {
             tracing::error!("Failed to enqueue timeout check: {e}");
-            Ok(Resp::json(503, &json!({"status": "error", "message": "Failed to enqueue timeout check"})))
+            Ok(Resp::json(
+                503,
+                &json!({"status": "error", "message": "Failed to enqueue timeout check"}),
+            ))
         }
     }
 }
@@ -322,7 +453,10 @@ pub async fn backup_config(cx: &mut Ctx) -> Result<Resp> {
     crate::auth_required!(cx);
     let payload = backups::export_backup(&cx.app.db).await?;
     let mut resp = Resp::new(200, "application/vnd.hookwise.backup", payload);
-    resp.add_header("Content-Disposition", "attachment;filename=hookwise-config.hwbackup");
+    resp.add_header(
+        "Content-Disposition",
+        "attachment;filename=hookwise-config.hwbackup",
+    );
     Ok(resp)
 }
 
@@ -330,12 +464,17 @@ pub async fn restore_config(cx: &mut Ctx) -> Result<Resp> {
     crate::auth_required!(cx);
     let ct = cx.header("content-type").unwrap_or("").to_string();
     let upload = if ct.to_ascii_lowercase().starts_with("multipart/form-data") {
-        crate::multipart::parts(&ct, &cx.body).into_iter().find(|p| p.name == "backup_file" && p.filename.is_some())
+        crate::multipart::parts(&ct, &cx.body)
+            .into_iter()
+            .find(|p| p.name == "backup_file" && p.filename.is_some())
     } else {
         None
     };
     let Some(upload) = upload else {
-        return Ok(Resp::json(400, &json!({"status": "error", "message": "No file"})));
+        return Ok(Resp::json(
+            400,
+            &json!({"status": "error", "message": "No file"}),
+        ));
     };
     let raw = &upload.data[..upload.data.len().min(MAX_BACKUP_BYTES + 1)];
     let outcome: std::result::Result<(usize, bool), RestoreErr> = async {
@@ -351,21 +490,40 @@ pub async fn restore_config(cx: &mut Ctx) -> Result<Resp> {
             if bump {
                 crate::views::tenantmap::bump_revision(cx).await;
             }
-            match crate::auth::audit(cx, "restore_config", None, &format!("Restored {count} endpoint configurations")).await {
-                Ok(()) => Ok(Resp::json(200, &json!({"status": "success", "restored": count}))),
+            match crate::auth::audit(
+                cx,
+                "restore_config",
+                None,
+                &format!("Restored {count} endpoint configurations"),
+            )
+            .await
+            {
+                Ok(()) => Ok(Resp::json(
+                    200,
+                    &json!({"status": "success", "restored": count}),
+                )),
                 Err(e) => {
                     tracing::error!("Failed to import configuration: {e:?}");
-                    Ok(Resp::json(500, &json!({"status": "error", "message": "Configuration import failed"})))
+                    Ok(Resp::json(
+                        500,
+                        &json!({"status": "error", "message": "Configuration import failed"}),
+                    ))
                 }
             }
         }
         Err(RestoreErr::Invalid(m)) => {
             tracing::warn!("Rejected configuration backup: {m}");
-            Ok(Resp::json(400, &json!({"status": "error", "message": "Backup validation failed"})))
+            Ok(Resp::json(
+                400,
+                &json!({"status": "error", "message": "Backup validation failed"}),
+            ))
         }
         Err(RestoreErr::Other(e)) => {
             tracing::error!("Failed to import configuration: {e:?}");
-            Ok(Resp::json(500, &json!({"status": "error", "message": "Configuration import failed"})))
+            Ok(Resp::json(
+                500,
+                &json!({"status": "error", "message": "Configuration import failed"}),
+            ))
         }
     }
 }
@@ -376,18 +534,36 @@ mod tests {
 
     #[test]
     fn llm_states() {
-        assert_eq!(llm_status_response("STARTED", &Json::Null), (200, json!({"status": "pending", "state": "started"})));
-        assert_eq!(llm_status_response("SUCCESS", &json!({"status": "ok", "result": "x"})).1, json!({"status": "ok", "result": "x"}));
+        assert_eq!(
+            llm_status_response("STARTED", &Json::Null),
+            (200, json!({"status": "pending", "state": "started"}))
+        );
+        assert_eq!(
+            llm_status_response("SUCCESS", &json!({"status": "ok", "result": "x"})).1,
+            json!({"status": "ok", "result": "x"})
+        );
         assert_eq!(llm_status_response("SUCCESS", &json!("x")).0, 500);
-        assert_eq!(llm_status_response("FAILURE", &Json::Null), (500, json!({"status": "error", "message": "LLM diagnostic failed: FAILURE"})));
+        assert_eq!(
+            llm_status_response("FAILURE", &Json::Null),
+            (
+                500,
+                json!({"status": "error", "message": "LLM diagnostic failed: FAILURE"})
+            )
+        );
     }
 
     #[test]
     fn settings_helpers() {
-        assert_eq!(redacted_destination("https://Discord.com/api/webhooks/1/secret"), "https://discord.com/…");
+        assert_eq!(
+            redacted_destination("https://Discord.com/api/webhooks/1/secret"),
+            "https://discord.com/…"
+        );
         assert_eq!(redacted_destination("not a url"), "configured");
         assert_eq!(redacted_destination("http://[::1/x"), "configured");
         assert_eq!(redacted_destination(""), "");
-        assert_eq!(parse_exclude_patterns(" A*\r\na*\n\nB \u{2028}C"), vec!["A*", "B", "C"]);
+        assert_eq!(
+            parse_exclude_patterns(" A*\r\na*\n\nB \u{2028}C"),
+            vec!["A*", "B", "C"]
+        );
     }
 }

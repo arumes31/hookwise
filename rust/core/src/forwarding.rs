@@ -28,10 +28,28 @@ pub const CLOSED_INCIDENT_STATUSES: [&str; 2] = ["resolved", "redirected"];
 pub const TERMINAL_STATUSES: [&str; 3] = ["delivered", "failed", "cancelled"];
 
 /// `json.dumps(x, ensure_ascii=False, separators=(",", ":"))`.
-pub const WIRE: Opts = Opts { sort_keys: false, ensure_ascii: false, item_sep: ",", key_sep: ":", indent: None };
+pub const WIRE: Opts = Opts {
+    sort_keys: false,
+    ensure_ascii: false,
+    item_sep: ",",
+    key_sep: ":",
+    indent: None,
+};
 /// `json.dumps(x, ensure_ascii=False, indent=2)`.
-pub const PRETTY: Opts = Opts { sort_keys: false, ensure_ascii: false, item_sep: ", ", key_sep: ": ", indent: Some(2) };
-const CANONICAL: Opts = Opts { sort_keys: true, ensure_ascii: false, item_sep: ",", key_sep: ":", indent: None };
+pub const PRETTY: Opts = Opts {
+    sort_keys: false,
+    ensure_ascii: false,
+    item_sep: ", ",
+    key_sep: ": ",
+    indent: Some(2),
+};
+const CANONICAL: Opts = Opts {
+    sort_keys: true,
+    ensure_ascii: false,
+    item_sep: ",",
+    key_sep: ":",
+    indent: None,
+};
 
 /// An error the Python code raises: `ValueError(msg)` (shown to users) or anything else.
 #[derive(Debug)]
@@ -54,7 +72,8 @@ fn verr<T>(msg: &str) -> FwResult<T> {
 
 /// `decrypt_string`: every failure is a ValueError.
 fn decrypt(token: &str) -> FwResult<String> {
-    decrypt_string(token).map_err(|_| FwError::Value("Encrypted secret could not be decrypted".into()))
+    decrypt_string(token)
+        .map_err(|_| FwError::Value("Encrypted secret could not be decrypted".into()))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -82,8 +101,18 @@ pub(crate) fn checked_urlsplit(url: &str) -> Result<pyurl::Split, ()> {
         let host = rest.split_once(']').map_or(rest, |(h, _)| h);
         let ok = match host.strip_prefix('v') {
             // \Av[a-fA-F0-9]+\..+\z
-            Some(f) => f.split_once('.').is_some_and(|(hexd, tail)| !hexd.is_empty() && hexd.chars().all(|c| c.is_ascii_hexdigit()) && !tail.is_empty() && !tail.contains('\n')),
-            None => host.split('%').next().unwrap_or("").parse::<std::net::Ipv6Addr>().is_ok(),
+            Some(f) => f.split_once('.').is_some_and(|(hexd, tail)| {
+                !hexd.is_empty()
+                    && hexd.chars().all(|c| c.is_ascii_hexdigit())
+                    && !tail.is_empty()
+                    && !tail.contains('\n')
+            }),
+            None => host
+                .split('%')
+                .next()
+                .unwrap_or("")
+                .parse::<std::net::Ipv6Addr>()
+                .is_ok(),
         };
         if !ok {
             return Err(());
@@ -92,7 +121,10 @@ pub(crate) fn checked_urlsplit(url: &str) -> Result<pyurl::Split, ()> {
     // _checknetloc: NFKC must not introduce URL delimiters.
     if !n.is_ascii() {
         use unicode_normalization::UnicodeNormalization;
-        let stripped: String = n.chars().filter(|c| !matches!(c, '@' | ':' | '#' | '?')).collect();
+        let stripped: String = n
+            .chars()
+            .filter(|c| !matches!(c, '@' | ':' | '#' | '?'))
+            .collect();
         let normalized: String = stripped.nfkc().collect();
         if normalized != stripped && normalized.contains(['/', '?', '#', '@', ':']) {
             return Err(());
@@ -117,7 +149,10 @@ pub(crate) fn parse_url(url: &str) -> Result<Url, ()> {
     };
     let (host, port) = if let Some((_, bracketed)) = hostinfo.split_once('[') {
         let (h, rest) = bracketed.split_once(']').unwrap_or((bracketed, ""));
-        (h.to_string(), rest.split_once(':').map_or("", |(_, p)| p).to_string())
+        (
+            h.to_string(),
+            rest.split_once(':').map_or("", |(_, p)| p).to_string(),
+        )
     } else {
         let (h, p) = hostinfo.split_once(':').unwrap_or((&hostinfo, ""));
         (h.to_string(), p.to_string())
@@ -133,8 +168,18 @@ pub(crate) fn parse_url(url: &str) -> Result<Url, ()> {
     } else {
         return Err(());
     };
-    let hostname = if host.is_empty() { None } else { Some(host.to_lowercase()) };
-    Ok(Url { split, hostname, port, username, password })
+    let hostname = if host.is_empty() {
+        None
+    } else {
+        Some(host.to_lowercase())
+    };
+    Ok(Url {
+        split,
+        hostname,
+        port,
+        username,
+        password,
+    })
 }
 
 /// `urlsplit(url).hostname`, None where urlsplit raises too.
@@ -176,11 +221,19 @@ const V6_PRIVATE: &[&str] = &[
     "fc00::/7",
     "fe80::/10",
 ];
-const V6_PRIVATE_EXCEPTIONS: &[&str] = &["2001:1::1/128", "2001:1::2/128", "2001:3::/32", "2001:4:112::/48", "2001:20::/28", "2001:30::/28"];
+const V6_PRIVATE_EXCEPTIONS: &[&str] = &[
+    "2001:1::1/128",
+    "2001:1::2/128",
+    "2001:3::/32",
+    "2001:4:112::/48",
+    "2001:20::/28",
+    "2001:30::/28",
+];
 
 fn v4_public(ip: std::net::Ipv4Addr) -> bool {
     let a = IpAddr::V4(ip);
-    let private = V4_PRIVATE.iter().any(|n| net_contains(a, n)) && !V4_PRIVATE_EXCEPTIONS.iter().any(|n| net_contains(a, n));
+    let private = V4_PRIVATE.iter().any(|n| net_contains(a, n))
+        && !V4_PRIVATE_EXCEPTIONS.iter().any(|n| net_contains(a, n));
     let global = !net_contains(a, "100.64.0.0/10") && !private;
     global && !net_contains(a, "224.0.0.0/4")
 }
@@ -191,7 +244,9 @@ pub(crate) fn public_address(value: &str) -> Result<bool, ()> {
         return Ok(v4_public(v4));
     }
     // Python accepts a zone id ("fe80::1%eth0"); it does not change the classification.
-    let (addr, zone) = value.split_once('%').map_or((value, None), |(a, z)| (a, Some(z)));
+    let (addr, zone) = value
+        .split_once('%')
+        .map_or((value, None), |(a, z)| (a, Some(z)));
     if zone == Some("") || addr.contains('%') {
         return Err(());
     }
@@ -200,7 +255,8 @@ pub(crate) fn public_address(value: &str) -> Result<bool, ()> {
         return Ok(v4_public(v4));
     }
     let a = IpAddr::V6(v6);
-    let private = V6_PRIVATE.iter().any(|n| net_contains(a, n)) && !V6_PRIVATE_EXCEPTIONS.iter().any(|n| net_contains(a, n));
+    let private = V6_PRIVATE.iter().any(|n| net_contains(a, n))
+        && !V6_PRIVATE_EXCEPTIONS.iter().any(|n| net_contains(a, n));
     Ok(!private && !net_contains(a, "ff00::/8") && !net_contains(a, "fec0::/10"))
 }
 
@@ -222,7 +278,9 @@ pub fn validate_target_url(url: &str) -> FwResult<()> {
             && !has_control(url)
     });
     if !valid {
-        return verr("Die Ziel-URL muss HTTPS mit Port 443 verwenden, ohne Zugangsdaten oder Fragment.");
+        return verr(
+            "Die Ziel-URL muss HTTPS mit Port 443 verwenden, ohne Zugangsdaten oder Fragment.",
+        );
     }
     let host = parsed.ok().and_then(|p| p.hostname).unwrap_or_default();
     match public_address(&host) {
@@ -234,7 +292,9 @@ pub fn validate_target_url(url: &str) -> FwResult<()> {
 /// `validate_target_urls(urls)`; None stands for a value that is not a string.
 pub fn validate_target_urls(urls: &[Option<String>]) -> FwResult<Vec<String>> {
     if !(1..=MAX_TARGETS).contains(&urls.len()) || urls.iter().any(Option::is_none) {
-        return Err(FwError::Value(format!("Bitte 1 bis {MAX_TARGETS} Ziel-URLs angeben.")));
+        return Err(FwError::Value(format!(
+            "Bitte 1 bis {MAX_TARGETS} Ziel-URLs angeben."
+        )));
     }
     let urls: Vec<String> = urls.iter().flatten().cloned().collect();
     if urls.iter().collect::<HashSet<_>>().len() != urls.len() {
@@ -252,7 +312,9 @@ const PAGERDUTY_HOSTS: [&str; 2] = ["events.pagerduty.com", "events.eu.pagerduty
 pub fn validate_pagerduty_url(url: &str) -> FwResult<()> {
     let valid = parse_url(url).is_ok_and(|p| {
         p.split.scheme == "https"
-            && p.hostname.as_deref().is_some_and(|h| PAGERDUTY_HOSTS.contains(&h))
+            && p.hostname
+                .as_deref()
+                .is_some_and(|h| PAGERDUTY_HOSTS.contains(&h))
             && matches!(p.port, None | Some(443))
             && p.split.path == "/v2/enqueue"
             && p.username.as_deref().unwrap_or("").is_empty()
@@ -278,7 +340,9 @@ pub fn validate_pagerduty_url(url: &str) -> FwResult<()> {
 
 fn is_field(seg: &str) -> bool {
     let mut c = seg.chars();
-    c.next().is_some_and(|f| f.is_ascii_alphabetic() || f == '_') && c.all(|x| x.is_ascii_alphanumeric() || x == '_')
+    c.next()
+        .is_some_and(|f| f.is_ascii_alphabetic() || f == '_')
+        && c.all(|x| x.is_ascii_alphanumeric() || x == '_')
 }
 
 /// `validate_score_path(path)`: `$` then `.field`, `[*]` or `[n]` steps, ending in a field.
@@ -287,7 +351,9 @@ pub fn validate_score_path(path: &str) -> FwResult<()> {
     if path.chars().count() > 200 {
         return verr(msg);
     }
-    let Some(mut rest) = path.strip_prefix('$') else { return verr(msg) };
+    let Some(mut rest) = path.strip_prefix('$') else {
+        return verr(msg);
+    };
     if rest.is_empty() {
         return verr(msg);
     }
@@ -301,9 +367,13 @@ pub fn validate_score_path(path: &str) -> FwResult<()> {
             rest = &r[end..];
             last_is_field = true;
         } else if let Some(r) = rest.strip_prefix('[') {
-            let Some(end) = r.find(']') else { return verr(msg) };
+            let Some(end) = r.find(']') else {
+                return verr(msg);
+            };
             let inner = &r[..end];
-            if !(inner == "*" || (1..=5).contains(&inner.len()) && inner.bytes().all(|b| b.is_ascii_digit())) {
+            if !(inner == "*"
+                || (1..=5).contains(&inner.len()) && inner.bytes().all(|b| b.is_ascii_digit()))
+            {
                 return verr(msg);
             }
             rest = &r[end + 1..];
@@ -338,29 +408,45 @@ pub fn numeric_score(value: &Json) -> Option<f64> {
 
 /// `normalize_severity(value)`.
 pub fn normalize_severity(value: Option<&Json>) -> Option<&'static str> {
-    let Some(Json::String(s)) = value else { return None };
+    let Some(Json::String(s)) = value else {
+        return None;
+    };
     let n = py_strip(s).to_lowercase();
-    let n = if n == "info" { "informational".to_string() } else { n };
+    let n = if n == "info" {
+        "informational".to_string()
+    } else {
+        n
+    };
     SEVERITY_LEVELS.iter().find(|l| **l == n).copied()
 }
 
 /// `validate_severity_filter(path, minimum)`.
 pub fn validate_severity_filter(path: &str, minimum: &str) -> FwResult<(String, &'static str)> {
     let Some(normalized) = normalize_severity(Some(&Json::String(minimum.to_string()))) else {
-        return verr("Mindest-Schweregrad: informational, low, medium, high oder critical auswählen.");
+        return verr(
+            "Mindest-Schweregrad: informational, low, medium, high oder critical auswählen.",
+        );
     };
     let path = py_strip(path).to_string();
     if !path.is_empty() && validate_score_path(&path).is_err() {
-        return verr("Schweregrad-Feld als JSONPath angeben, z. B. $.Results[*].Severity oder $.severity.");
+        return verr(
+            "Schweregrad-Feld als JSONPath angeben, z. B. $.Results[*].Severity oder $.severity.",
+        );
     }
     Ok((path, normalized))
 }
 
 /// `normalize_incident_status(value)`.
 pub fn normalize_incident_status(value: Option<&Json>) -> Option<&'static str> {
-    let Some(Json::String(s)) = value else { return None };
+    let Some(Json::String(s)) = value else {
+        return None;
+    };
     let n = py_strip(s).to_lowercase();
-    OPEN_INCIDENT_STATUSES.iter().chain(CLOSED_INCIDENT_STATUSES.iter()).find(|l| **l == n).copied()
+    OPEN_INCIDENT_STATUSES
+        .iter()
+        .chain(CLOSED_INCIDENT_STATUSES.iter())
+        .find(|l| **l == n)
+        .copied()
 }
 
 /// `validate_status_filter(path)`.
@@ -458,25 +544,47 @@ impl Hook {
     }
 }
 
-pub async fn load_hook(db: impl sqlx::PgExecutor<'_>, id: &str, for_update: bool) -> sqlx::Result<Option<Rec>> {
-    let sql = if for_update { "SELECT * FROM customer_webhook WHERE id = $1 FOR UPDATE" } else { "SELECT * FROM customer_webhook WHERE id = $1" };
+pub async fn load_hook(
+    db: impl sqlx::PgExecutor<'_>,
+    id: &str,
+    for_update: bool,
+) -> sqlx::Result<Option<Rec>> {
+    let sql = if for_update {
+        "SELECT * FROM customer_webhook WHERE id = $1 FOR UPDATE"
+    } else {
+        "SELECT * FROM customer_webhook WHERE id = $1"
+    };
     db::one(db, sqlx::query(sql).bind(id)).await
 }
 
 pub async fn load_config(db: impl sqlx::PgExecutor<'_>, id: &str) -> sqlx::Result<Option<Rec>> {
-    db::one(db, sqlx::query("SELECT * FROM webhook_config WHERE id = $1").bind(id)).await
+    db::one(
+        db,
+        sqlx::query("SELECT * FROM webhook_config WHERE id = $1").bind(id),
+    )
+    .await
 }
 
 /// `destination_urls(webhook)`.
 pub fn destination_urls(hook: &Hook) -> FwResult<Vec<String>> {
-    let additional: Vec<Option<String>> = match hook.additional_urls.as_deref().filter(|a| !a.is_empty()) {
-        Some(a) => match pyjson::loads(&decrypt(a)?) {
-            Ok(Json::Array(items)) => items.into_iter().map(|i| if let Json::String(s) = i { Some(s) } else { None }).collect(),
-            Ok(_) => return verr("Ungültige Ziel-URLs."),
-            Err(_) => return verr("Ungültige Ziel-URLs (JSON)."),
-        },
-        None => Vec::new(),
-    };
+    let additional: Vec<Option<String>> =
+        match hook.additional_urls.as_deref().filter(|a| !a.is_empty()) {
+            Some(a) => match pyjson::loads(&decrypt(a)?) {
+                Ok(Json::Array(items)) => items
+                    .into_iter()
+                    .map(|i| {
+                        if let Json::String(s) = i {
+                            Some(s)
+                        } else {
+                            None
+                        }
+                    })
+                    .collect(),
+                Ok(_) => return verr("Ungültige Ziel-URLs."),
+                Err(_) => return verr("Ungültige Ziel-URLs (JSON)."),
+            },
+            None => Vec::new(),
+        };
     let first = match hook.target_url.as_deref() {
         Some(t) => Some(decrypt(t)?),
         None => None,
@@ -508,7 +616,13 @@ fn encrypted(v: Option<String>) -> FwResult<Option<String>> {
 }
 
 /// `set_destination(webhook, urls, credentials, drop_replayed=...)`; credentials in order.
-pub async fn set_destination(tx: &mut PgConnection, hook: &mut Hook, urls: &[String], credentials: Vec<(&str, Option<String>)>, drop_replayed: bool) -> FwResult<()> {
+pub async fn set_destination(
+    tx: &mut PgConnection,
+    hook: &mut Hook,
+    urls: &[String],
+    credentials: Vec<(&str, Option<String>)>,
+    drop_replayed: bool,
+) -> FwResult<()> {
     let mut creds: Vec<(&str, Option<String>)> = Vec::new();
     for (k, v) in credentials {
         creds.push((k, encrypted(v)?));
@@ -516,7 +630,11 @@ pub async fn set_destination(tx: &mut PgConnection, hook: &mut Hook, urls: &[Str
     let urls = validate_target_urls(&urls.iter().cloned().map(Some).collect::<Vec<_>>())?;
     let has_target = hook.target_url.as_deref().is_some_and(|t| !t.is_empty());
     let changed = has_target && destination_urls(hook)? != urls;
-    let old_key = match hook.pagerduty_routing_key.as_deref().filter(|k| !k.is_empty()) {
+    let old_key = match hook
+        .pagerduty_routing_key
+        .as_deref()
+        .filter(|k| !k.is_empty())
+    {
         Some(k) => Some(decrypt(k)?),
         None => None,
     };
@@ -553,7 +671,10 @@ pub async fn set_destination(tx: &mut PgConnection, hook: &mut Hook, urls: &[Str
     hook.target_url = Some(ensure_encrypted(&urls[0])?);
     hook.additional_urls = if urls.len() > 1 {
         let rest: Vec<Json> = urls[1..].iter().map(|u| Json::String(u.clone())).collect();
-        Some(ensure_encrypted(&pyjson::dumps(&Json::Array(rest), pyjson::DUMPS))?)
+        Some(ensure_encrypted(&pyjson::dumps(
+            &Json::Array(rest),
+            pyjson::DUMPS,
+        ))?)
     } else {
         None
     };
@@ -572,11 +693,21 @@ fn routing_key_ok(k: &str) -> bool {
 }
 
 /// `set_payload_format(webhook, payload_format, routing_key, clear=...)`.
-pub async fn set_payload_format(tx: &mut PgConnection, hook: &mut Hook, payload_format: &str, routing_key: Option<&str>, clear: bool) -> FwResult<()> {
+pub async fn set_payload_format(
+    tx: &mut PgConnection,
+    hook: &mut Hook,
+    payload_format: &str,
+    routing_key: Option<&str>,
+    clear: bool,
+) -> FwResult<()> {
     if payload_format != "hookwise" && payload_format != "pagerduty" {
         return verr("Ungültiges Webhook-Format.");
     }
-    let mut key = if clear { None } else { hook.pagerduty_routing_key.clone() };
+    let mut key = if clear {
+        None
+    } else {
+        hook.pagerduty_routing_key.clone()
+    };
     if let Some(rk) = routing_key.filter(|r| !r.is_empty()) {
         if !routing_key_ok(rk) {
             return verr("Der PagerDuty Integration Key muss 32 Buchstaben/Ziffern enthalten.");
@@ -588,7 +719,9 @@ pub async fn set_payload_format(tx: &mut PgConnection, hook: &mut Hook, payload_
             validate_pagerduty_url(&url)?;
         }
         let Some(k) = key.as_deref().filter(|k| !k.is_empty()) else {
-            return verr("Für PagerDuty ist ein Integration Key erforderlich (kein REST-API-Token).");
+            return verr(
+                "Für PagerDuty ist ein Integration Key erforderlich (kein REST-API-Token).",
+            );
         };
         if !routing_key_ok(&decrypt(k)?) {
             return verr("Der gespeicherte PagerDuty Integration Key ist ungültig.");
@@ -596,8 +729,16 @@ pub async fn set_payload_format(tx: &mut PgConnection, hook: &mut Hook, payload_
     } else {
         key = None;
     }
-    let old_format = hook.payload_format.clone().filter(|f| !f.is_empty()).unwrap_or_else(|| "hookwise".into());
-    let old_key = match hook.pagerduty_routing_key.as_deref().filter(|k| !k.is_empty()) {
+    let old_format = hook
+        .payload_format
+        .clone()
+        .filter(|f| !f.is_empty())
+        .unwrap_or_else(|| "hookwise".into());
+    let old_key = match hook
+        .pagerduty_routing_key
+        .as_deref()
+        .filter(|k| !k.is_empty())
+    {
         Some(k) => Some(decrypt(k)?),
         None => None,
     };
@@ -618,9 +759,18 @@ pub async fn set_payload_format(tx: &mut PgConnection, hook: &mut Hook, payload_
 }
 
 /// `set_severity_filter(webhook, path, minimum)`.
-pub async fn set_severity_filter(tx: &mut PgConnection, hook: &mut Hook, path: &str, minimum: &str) -> FwResult<()> {
+pub async fn set_severity_filter(
+    tx: &mut PgConnection,
+    hook: &mut Hook,
+    path: &str,
+    minimum: &str,
+) -> FwResult<()> {
     let (path, minimum) = validate_severity_filter(path, minimum)?;
-    let current_min = hook.minimum_severity.clone().filter(|m| !m.is_empty()).unwrap_or_else(|| "high".into());
+    let current_min = hook
+        .minimum_severity
+        .clone()
+        .filter(|m| !m.is_empty())
+        .unwrap_or_else(|| "high".into());
     if hook.severity_path() != path || current_min != minimum {
         bump(hook);
         cancel_pending(tx, hook).await?;
@@ -669,11 +819,19 @@ pub async fn save_hook(tx: &mut PgConnection, hook: &mut Hook) -> sqlx::Result<(
         .bind(&hook.score_path)
         .bind(hook.minimum_score)
         .bind(hook.severity_path.clone().unwrap_or_default())
-        .bind(hook.minimum_severity.clone().unwrap_or_else(|| "high".into()))
+        .bind(
+            hook.minimum_severity
+                .clone()
+                .unwrap_or_else(|| "high".into()),
+        )
         .bind(hook.status_path.clone().unwrap_or_default())
         .bind(&hook.bearer_token)
         .bind(&hook.signing_secret)
-        .bind(hook.payload_format.clone().unwrap_or_else(|| "hookwise".into()))
+        .bind(
+            hook.payload_format
+                .clone()
+                .unwrap_or_else(|| "hookwise".into()),
+        )
         .bind(&hook.pagerduty_routing_key)
         .bind(hook.is_enabled.unwrap_or(true))
         .bind(hook.destination_generation.unwrap_or(1) as i32)
@@ -684,10 +842,22 @@ pub async fn save_hook(tx: &mut PgConnection, hook: &mut Hook) -> sqlx::Result<(
 }
 
 /// `delete_delivery_history(log_ids)`: explicit log deletion also removes alert copies.
-pub async fn delete_delivery_history(db: impl sqlx::PgExecutor<'_>, log_ids: Option<&[String]>) -> sqlx::Result<u64> {
+pub async fn delete_delivery_history(
+    db: impl sqlx::PgExecutor<'_>,
+    log_ids: Option<&[String]>,
+) -> sqlx::Result<u64> {
     let r = match log_ids {
-        Some(ids) => sqlx::query("DELETE FROM customer_webhook_delivery WHERE log_id = ANY($1)").bind(ids).execute(db).await?,
-        None => sqlx::query("DELETE FROM customer_webhook_delivery").execute(db).await?,
+        Some(ids) => {
+            sqlx::query("DELETE FROM customer_webhook_delivery WHERE log_id = ANY($1)")
+                .bind(ids)
+                .execute(db)
+                .await?
+        }
+        None => {
+            sqlx::query("DELETE FROM customer_webhook_delivery")
+                .execute(db)
+                .await?
+        }
     };
     Ok(r.rows_affected())
 }
@@ -696,7 +866,15 @@ pub async fn delete_delivery_history(db: impl sqlx::PgExecutor<'_>, log_ids: Opt
 // Evaluation
 // ---------------------------------------------------------------------------------------------
 
-const SENSITIVE_KEY_PARTS: [&str; 7] = ["password", "secret", "token", "key", "auth", "authorization", "bearer"];
+const SENSITIVE_KEY_PARTS: [&str; 7] = [
+    "password",
+    "secret",
+    "token",
+    "key",
+    "auth",
+    "authorization",
+    "bearer",
+];
 
 /// `is_sensitive_key(key)`.
 pub fn is_sensitive_key(key: &str) -> bool {
@@ -704,7 +882,8 @@ pub fn is_sensitive_key(key: &str) -> bool {
     SENSITIVE_KEY_PARTS.iter().any(|p| lowered.contains(p))
 }
 
-const FORWARD_REDACTED_KEYS: [&str; 4] = ["cookie", "set-cookie", "postexecutionresults", "headers"];
+const FORWARD_REDACTED_KEYS: [&str; 4] =
+    ["cookie", "set-cookie", "postexecutionresults", "headers"];
 const FORWARD_MAX_DEPTH: usize = 64;
 
 /// `_sanitized_alert(data)`.
@@ -720,8 +899,17 @@ fn sanitize(data: &Json, depth: usize) -> Json {
             m.iter()
                 .map(|(k, v)| {
                     let lowered = k.to_lowercase();
-                    let hide = is_sensitive_key(k) || lowered.starts_with("x-ms-client-principal") || FORWARD_REDACTED_KEYS.contains(&lowered.as_str());
-                    (k.clone(), if hide { json!("***") } else { sanitize(v, depth + 1) })
+                    let hide = is_sensitive_key(k)
+                        || lowered.starts_with("x-ms-client-principal")
+                        || FORWARD_REDACTED_KEYS.contains(&lowered.as_str());
+                    (
+                        k.clone(),
+                        if hide {
+                            json!("***")
+                        } else {
+                            sanitize(v, depth + 1)
+                        },
+                    )
                 })
                 .collect(),
         ),
@@ -742,20 +930,35 @@ pub struct Evaluation {
 
 impl Evaluation {
     fn blocked(code: &str, message: &str, company: Option<&str>) -> Evaluation {
-        Evaluation { eligible: false, code: code.into(), message: message.into(), company_id: company.map(str::to_string), matches: vec![], targets: vec![] }
+        Evaluation {
+            eligible: false,
+            code: code.into(),
+            message: message.into(),
+            company_id: company.map(str::to_string),
+            matches: vec![],
+            targets: vec![],
+        }
     }
     /// The dataclass as the test template reads it.
     pub fn value(&self) -> minijinja::Value {
-        minijinja::Value::from_serialize(json!({"eligible": self.eligible, "code": self.code, "message": self.message, "company_id": self.company_id}))
+        minijinja::Value::from_serialize(
+            json!({"eligible": self.eligible, "code": self.code, "message": self.message, "company_id": self.company_id}),
+        )
     }
 }
 
 /// `tasks.is_in_maintenance(config)` for the stored `maintenance_windows` text.
 pub fn is_in_maintenance(raw: Option<&str>, now: DateTime<Utc>) -> bool {
-    let Some(raw) = raw.filter(|r| !r.is_empty()) else { return false };
-    let Ok(windows) = pyjson::loads(raw) else { return false };
+    let Some(raw) = raw.filter(|r| !r.is_empty()) else {
+        return false;
+    };
+    let Ok(windows) = pyjson::loads(raw) else {
+        return false;
+    };
     // Iterating anything but a list of objects raises inside the try: no window is active.
-    let Json::Array(windows) = windows else { return false };
+    let Json::Array(windows) = windows else {
+        return false;
+    };
     for w in &windows {
         let Json::Object(w) = w else { return false };
         match window_active(w, now) {
@@ -770,14 +973,24 @@ pub fn is_in_maintenance(raw: Option<&str>, now: DateTime<Utc>) -> bool {
 /// `_is_window_active`; Err where Python raises past its own handlers.
 fn window_active(w: &Map<String, Json>, now: DateTime<Utc>) -> Result<bool, ()> {
     let w_type = w.get("type").cloned().unwrap_or(json!("once"));
-    let (Some(start), Some(end)) = (w.get("start").filter(|v| truthy(v)), w.get("end").filter(|v| truthy(v))) else { return Ok(false) };
+    let (Some(start), Some(end)) = (
+        w.get("start").filter(|v| truthy(v)),
+        w.get("end").filter(|v| truthy(v)),
+    ) else {
+        return Ok(false);
+    };
     match w_type.as_str() {
         Some("once") => {
-            let (Json::String(s), Json::String(e)) = (start, end) else { return Err(()) };
+            let (Json::String(s), Json::String(e)) = (start, end) else {
+                return Err(());
+            };
             let parse = |t: &str| fromisoformat(&t.replace('Z', "+00:00"));
             Ok(match (parse(s), parse(e)) {
                 (Ok((s, Some(so))), Ok((e, Some(eo)))) => {
-                    let (s, e) = (s - chrono::Duration::seconds(so), e - chrono::Duration::seconds(eo));
+                    let (s, e) = (
+                        s - chrono::Duration::seconds(so),
+                        e - chrono::Duration::seconds(eo),
+                    );
                     s <= now.naive_utc() && now.naive_utc() <= e
                 }
                 _ => false,
@@ -797,16 +1010,24 @@ fn window_active(w: &Map<String, Json>, now: DateTime<Utc>) -> Result<bool, ()> 
                     return Ok(false);
                 }
             }
-            let (Json::String(s), Json::String(e)) = (start, end) else { return Ok(false) };
+            let (Json::String(s), Json::String(e)) = (start, end) else {
+                return Ok(false);
+            };
             let hm = |t: &str| -> Option<NaiveTime> {
                 let parts: Vec<&str> = t.split(':').collect();
                 let [h, m] = parts[..] else { return None };
                 let (h, m) = (crate::pyint::parse_int(h)?, crate::pyint::parse_int(m)?);
                 NaiveTime::from_hms_opt(u32::try_from(h).ok()?, u32::try_from(m).ok()?, 0)
             };
-            let (Some(st), Some(et)) = (hm(s), hm(e)) else { return Ok(false) };
+            let (Some(st), Some(et)) = (hm(s), hm(e)) else {
+                return Ok(false);
+            };
             let t = now.time();
-            Ok(if st < et { st <= t && t <= et } else { t >= st || t <= et })
+            Ok(if st < et {
+                st <= t && t <= et
+            } else {
+                t >= st || t <= et
+            })
         }
         _ => Ok(false),
     }
@@ -818,12 +1039,22 @@ pub(crate) fn fromisoformat(s: &str) -> Result<(NaiveDateTime, Option<i64>), ()>
     let b: Vec<char> = s.chars().collect();
     let digits = |from: usize, n: usize| -> Result<u32, ()> {
         let t: String = b.get(from..from + n).ok_or(())?.iter().collect();
-        if t.chars().all(|c| c.is_ascii_digit()) { t.parse().map_err(|_| ()) } else { Err(()) }
+        if t.chars().all(|c| c.is_ascii_digit()) {
+            t.parse().map_err(|_| ())
+        } else {
+            Err(())
+        }
     };
     let (date, mut i) = if b.get(4) == Some(&'-') {
-        (NaiveDate::from_ymd_opt(digits(0, 4)? as i32, digits(5, 2)?, digits(8, 2)?).ok_or(())?, 10)
+        (
+            NaiveDate::from_ymd_opt(digits(0, 4)? as i32, digits(5, 2)?, digits(8, 2)?).ok_or(())?,
+            10,
+        )
     } else {
-        (NaiveDate::from_ymd_opt(digits(0, 4)? as i32, digits(4, 2)?, digits(6, 2)?).ok_or(())?, 8)
+        (
+            NaiveDate::from_ymd_opt(digits(0, 4)? as i32, digits(4, 2)?, digits(6, 2)?).ok_or(())?,
+            8,
+        )
     };
     if i == b.len() {
         return Ok((date.and_hms_opt(0, 0, 0).ok_or(())?, None));
@@ -933,7 +1164,9 @@ pub fn fnmatchcase(name: &str, pattern: &str) -> bool {
         Some((ranges, negated, j + 1))
     }
     fn go(n: &[char], p: &[char]) -> bool {
-        let Some(&c) = p.first() else { return n.is_empty() };
+        let Some(&c) = p.first() else {
+            return n.is_empty();
+        };
         match c {
             '*' => (0..=n.len()).any(|k| go(&n[k..], &p[1..])),
             '?' => !n.is_empty() && go(&n[1..], &p[1..]),
@@ -967,8 +1200,17 @@ pub fn global_mapping_for_tenant(tenant: &str, mappings: &[(String, String)]) ->
         return None;
     }
     let wild = |v: &str| v.contains(['*', '?']);
-    let unique = |ms: &[&(String, String)]| ms.iter().map(|(_, c)| py_strip(c).to_string()).collect::<HashSet<_>>().len() == 1;
-    let exact: Vec<&(String, String)> = mappings.iter().filter(|(v, _)| !wild(v) && normalize_tenant_match_value(v) == t).collect();
+    let unique = |ms: &[&(String, String)]| {
+        ms.iter()
+            .map(|(_, c)| py_strip(c).to_string())
+            .collect::<HashSet<_>>()
+            .len()
+            == 1
+    };
+    let exact: Vec<&(String, String)> = mappings
+        .iter()
+        .filter(|(v, _)| !wild(v) && normalize_tenant_match_value(v) == t)
+        .collect();
     if !exact.is_empty() {
         if unique(&exact) {
             return Some(exact[0].1.clone());
@@ -976,7 +1218,10 @@ pub fn global_mapping_for_tenant(tenant: &str, mappings: &[(String, String)]) ->
         tracing::error!("Ambiguous exact TenantMap entries for normalized tenant {t}");
         return None;
     }
-    let wildcard: Vec<&(String, String)> = mappings.iter().filter(|(v, _)| wild(v) && fnmatchcase(&t, &normalize_tenant_match_value(v))).collect();
+    let wildcard: Vec<&(String, String)> = mappings
+        .iter()
+        .filter(|(v, _)| wild(v) && fnmatchcase(&t, &normalize_tenant_match_value(v)))
+        .collect();
     if wildcard.is_empty() {
         return None;
     }
@@ -984,7 +1229,12 @@ pub fn global_mapping_for_tenant(tenant: &str, mappings: &[(String, String)]) ->
         tracing::error!("Ambiguous wildcard TenantMap entries for normalized tenant {t}");
         return None;
     }
-    let key = |v: &str| (v.matches(['*', '?']).count() as i64, -(v.chars().count() as i64));
+    let key = |v: &str| {
+        (
+            v.matches(['*', '?']).count() as i64,
+            -(v.chars().count() as i64),
+        )
+    };
     let mut best = wildcard[0];
     for m in &wildcard[1..] {
         if key(&m.0) < key(&best.0) {
@@ -1023,11 +1273,20 @@ fn routing_config(config: &Rec) -> routing::RoutingConfig {
 }
 
 /// `_company_resolution(config, data)`: (company, reason).
-async fn company_resolution(conn: &mut PgConnection, config: &Rec, data: &Json) -> anyhow::Result<(Option<String>, &'static str)> {
+async fn company_resolution(
+    conn: &mut PgConnection,
+    config: &Rec,
+    data: &Json,
+) -> anyhow::Result<(Option<String>, &'static str)> {
     let decision = routing::evaluate_routing(data, &routing_config(config));
     // resolve_monitor_name calls data.get(): a non-object payload raises AttributeError in
     // evaluate_routing (unless a summary is mapped) and again below.
-    let attribute_error = || anyhow::anyhow!("AttributeError: '{}' object has no attribute 'get'", if data.is_array() { "list" } else { "object" });
+    let attribute_error = || {
+        anyhow::anyhow!(
+            "AttributeError: '{}' object has no attribute 'get'",
+            if data.is_array() { "list" } else { "object" }
+        )
+    };
     if !data.is_object() && !decision.values.get("summary").is_some_and(truthy) {
         return Err(attribute_error());
     }
@@ -1040,85 +1299,177 @@ async fn company_resolution(conn: &mut PgConnection, config: &Rec, data: &Json) 
     if !data.is_object() {
         return Err(attribute_error());
     }
-    let mut company: Option<String> = decision.values.get("customer_id").filter(|v| truthy(v)).map(py_str);
+    let mut company: Option<String> = decision
+        .values
+        .get("customer_id")
+        .filter(|v| truthy(v))
+        .map(py_str);
     if company.is_none() {
         company = cw_company(&routing::resolve_monitor_name(data));
     }
     if company.is_none() && config.b("global_routing_enabled") {
         let mut tenant: Option<&Json> = None;
         for field in ["Tenant", "tenant", "tenantId", "TenantId"] {
-            let v = jsonpath::resolve(data, &format!("$.{field}")).filter(|v| truthy(v)).or_else(|| jsonpath::resolve(data, &format!("$.TaskInfo.{field}")).filter(|v| truthy(v)));
+            let v = jsonpath::resolve(data, &format!("$.{field}"))
+                .filter(|v| truthy(v))
+                .or_else(|| {
+                    jsonpath::resolve(data, &format!("$.TaskInfo.{field}")).filter(|v| truthy(v))
+                });
             if v.is_some() {
                 tenant = v;
                 break;
             }
         }
-        let rows = sqlx::query_as::<_, (String, String)>("SELECT tenant_value, company_id FROM global_mapping").fetch_all(&mut *conn).await?;
+        let rows = sqlx::query_as::<_, (String, String)>(
+            "SELECT tenant_value, company_id FROM global_mapping",
+        )
+        .fetch_all(&mut *conn)
+        .await?;
         match global_mapping_for_tenant(&tenant.map(py_str).unwrap_or_default(), &rows) {
             None => return Ok((None, "tenant_unmapped")),
             Some(c) => company = Some(c).filter(|c| !c.is_empty()),
         }
     }
     if company.is_none() {
-        company = config.s("customer_id_default").filter(|c| !c.is_empty()).map(str::to_string).or_else(|| std::env::var("CW_DEFAULT_COMPANY_ID").ok().filter(|c| !c.is_empty()));
+        company = config
+            .s("customer_id_default")
+            .filter(|c| !c.is_empty())
+            .map(str::to_string)
+            .or_else(|| {
+                std::env::var("CW_DEFAULT_COMPANY_ID")
+                    .ok()
+                    .filter(|c| !c.is_empty())
+            });
     }
     Ok(match company {
-        Some(c) => (Some(py_strip(&c).to_string()).filter(|c| !c.is_empty()), "resolved"),
+        Some(c) => (
+            Some(py_strip(&c).to_string()).filter(|c| !c.is_empty()),
+            "resolved",
+        ),
         None => (None, "tenant_unmapped"),
     })
 }
 
 /// Pick the matches whose alert object is one of `keep` (Python compares `id(alert)`).
-fn joint<'a>(matched: Vec<(Option<f64>, &'a Json)>, keep: &[&'a Json]) -> Vec<(Option<f64>, &'a Json)> {
-    matched.into_iter().filter(|(_, a)| keep.iter().any(|k| std::ptr::eq(*k, *a))).collect()
+fn joint<'a>(
+    matched: Vec<(Option<f64>, &'a Json)>,
+    keep: &[&'a Json],
+) -> Vec<(Option<f64>, &'a Json)> {
+    matched
+        .into_iter()
+        .filter(|(_, a)| keep.iter().any(|k| std::ptr::eq(*k, *a)))
+        .collect()
 }
 
 /// `evaluate_customer_webhook(webhook, data)`: no network calls, no writes.
-pub async fn evaluate_customer_webhook(conn: &mut PgConnection, hook: &Hook, data: &Json) -> anyhow::Result<Evaluation> {
+pub async fn evaluate_customer_webhook(
+    conn: &mut PgConnection,
+    hook: &Hook,
+    data: &Json,
+) -> anyhow::Result<Evaluation> {
     let config = load_config(&mut *conn, hook.config()).await?;
     if hook.is_enabled != Some(true) {
-        return Ok(Evaluation::blocked("connector_disabled", "Der Forwarding-Connector ist pausiert.", None));
+        return Ok(Evaluation::blocked(
+            "connector_disabled",
+            "Der Forwarding-Connector ist pausiert.",
+            None,
+        ));
     }
     let Some(config) = config.filter(|c| c.b("is_enabled")) else {
-        return Ok(Evaluation::blocked("endpoint_disabled", "Der Quell-Endpoint fehlt oder ist pausiert.", None));
+        return Ok(Evaluation::blocked(
+            "endpoint_disabled",
+            "Der Quell-Endpoint fehlt oder ist pausiert.",
+            None,
+        ));
     };
     if config.b("archived_at") {
-        return Ok(Evaluation::blocked("archived", "Der Quell-Endpoint ist archiviert.", None));
+        return Ok(Evaluation::blocked(
+            "archived",
+            "Der Quell-Endpoint ist archiviert.",
+            None,
+        ));
     }
     if config.b("is_draft") {
-        return Ok(Evaluation::blocked("draft", "Der Quell-Endpoint ist ein Entwurf.", None));
+        return Ok(Evaluation::blocked(
+            "draft",
+            "Der Quell-Endpoint ist ein Entwurf.",
+            None,
+        ));
     }
     if !config.b("forwarding_enabled") {
-        return Ok(Evaluation::blocked("forwarding_disabled", "Forwarding ist im Quell-Endpoint deaktiviert.", None));
+        return Ok(Evaluation::blocked(
+            "forwarding_disabled",
+            "Forwarding ist im Quell-Endpoint deaktiviert.",
+            None,
+        ));
     }
     if is_in_maintenance(config.s("maintenance_windows"), Utc::now()) {
-        return Ok(Evaluation::blocked("maintenance", "Für den Quell-Endpoint ist ein Wartungsfenster aktiv.", None));
+        return Ok(Evaluation::blocked(
+            "maintenance",
+            "Für den Quell-Endpoint ist ein Wartungsfenster aktiv.",
+            None,
+        ));
     }
     let (company_id, reason) = company_resolution(conn, &config, data).await?;
     if reason == "routing_drop" {
-        return Ok(Evaluation::blocked(reason, "Eine Routing-Regel verwirft diesen Alarm.", None));
+        return Ok(Evaluation::blocked(
+            reason,
+            "Eine Routing-Regel verwirft diesen Alarm.",
+            None,
+        ));
     }
     if reason == "recovery" {
-        return Ok(Evaluation::blocked(reason, "Der Endpoint erkennt diese Meldung als Entwarnung (Recovery).", None));
+        return Ok(Evaluation::blocked(
+            reason,
+            "Der Endpoint erkennt diese Meldung als Entwarnung (Recovery).",
+            None,
+        ));
     }
     let Some(company_id) = company_id else {
-        return Ok(Evaluation::blocked("tenant_unmapped", "Keine eindeutige Kundenzuordnung. TenantMap und Endpoint-Routing prüfen.", None));
+        return Ok(Evaluation::blocked(
+            "tenant_unmapped",
+            "Keine eindeutige Kundenzuordnung. TenantMap und Endpoint-Routing prüfen.",
+            None,
+        ));
     };
     let company = Some(company_id.as_str());
     if hook.company() != company_id {
-        return Ok(Evaluation::blocked("company_mismatch", "Der ermittelte Kunde stimmt nicht mit dem Connector überein.", company));
+        return Ok(Evaluation::blocked(
+            "company_mismatch",
+            "Der ermittelte Kunde stimmt nicht mit dem Connector überein.",
+            company,
+        ));
     }
     let targets = match destination_check(hook) {
         Ok(Ok(t)) => t,
-        Ok(Err(blocked)) => return Ok(Evaluation { company_id: Some(company_id), ..blocked }),
-        Err(_) => return Ok(Evaluation::blocked("invalid_destinations", "Gespeicherte Ziel-URLs sind ungültig oder nicht entschlüsselbar.", company)),
+        Ok(Err(blocked)) => {
+            return Ok(Evaluation {
+                company_id: Some(company_id),
+                ..blocked
+            });
+        }
+        Err(_) => {
+            return Ok(Evaluation::blocked(
+                "invalid_destinations",
+                "Gespeicherte Ziel-URLs sind ungültig oder nicht entschlüsselbar.",
+                company,
+            ));
+        }
     };
     let mut matched: Vec<(Option<f64>, &Json)>;
     if !hook.score_path().is_empty() {
         if validate_score_path(hook.score_path()).is_err() {
-            return Ok(Evaluation::blocked("invalid_score_path", "Der gespeicherte Score-Pfad ist ungültig.", company));
+            return Ok(Evaluation::blocked(
+                "invalid_score_path",
+                "Der gespeicherte Score-Pfad ist ungültig.",
+                company,
+            ));
         }
-        let found = jsonpath::find(&jsonpath::parse(hook.score_path()).map_err(anyhow::Error::msg)?, data).map_err(anyhow::Error::msg)?;
+        let found = jsonpath::find(
+            &jsonpath::parse(hook.score_path()).map_err(anyhow::Error::msg)?,
+            data,
+        )
+        .map_err(anyhow::Error::msg)?;
         if found.is_empty() {
             return Ok(Evaluation::blocked(
                 "score_missing",
@@ -1126,39 +1477,87 @@ pub async fn evaluate_customer_webhook(conn: &mut PgConnection, hook: &Hook, dat
                 company,
             ));
         }
-        let numeric: Vec<(Option<f64>, &Json)> = found.iter().filter_map(|m| m.context_value().map(|c| (numeric_score(m.value), c))).collect();
+        let numeric: Vec<(Option<f64>, &Json)> = found
+            .iter()
+            .filter_map(|m| m.context_value().map(|c| (numeric_score(m.value), c)))
+            .collect();
         if !numeric.iter().any(|(s, _)| s.is_some()) {
-            return Ok(Evaluation::blocked("score_invalid", "Die gefundenen Score-Werte sind nicht numerisch (z. B. Severity).", company));
+            return Ok(Evaluation::blocked(
+                "score_invalid",
+                "Die gefundenen Score-Werte sind nicht numerisch (z. B. Severity).",
+                company,
+            ));
         }
         let minimum = hook.minimum_score.unwrap_or(0.0);
-        matched = numeric.into_iter().filter(|(s, _)| s.is_some_and(|s| s >= minimum)).collect();
+        matched = numeric
+            .into_iter()
+            .filter(|(s, _)| s.is_some_and(|s| s >= minimum))
+            .collect();
         if matched.is_empty() {
-            return Ok(Evaluation::blocked("score_below_threshold", "Kein Score erreicht den eingestellten Mindestscore.", company));
+            return Ok(Evaluation::blocked(
+                "score_below_threshold",
+                "Kein Score erreicht den eingestellten Mindestscore.",
+                company,
+            ));
         }
     } else {
         matched = vec![(None, data)];
     }
     if !hook.severity_path().is_empty() {
-        let Ok((severity_path, minimum)) = validate_severity_filter(hook.severity_path(), hook.minimum_severity.as_deref().unwrap_or("")) else {
-            return Ok(Evaluation::blocked("invalid_severity_filter", "Der gespeicherte Schweregrad-Filter ist ungültig.", company));
+        let Ok((severity_path, minimum)) = validate_severity_filter(
+            hook.severity_path(),
+            hook.minimum_severity.as_deref().unwrap_or(""),
+        ) else {
+            return Ok(Evaluation::blocked(
+                "invalid_severity_filter",
+                "Der gespeicherte Schweregrad-Filter ist ungültig.",
+                company,
+            ));
         };
-        let found = jsonpath::find(&jsonpath::parse(&severity_path).map_err(anyhow::Error::msg)?, data).map_err(anyhow::Error::msg)?;
+        let found = jsonpath::find(
+            &jsonpath::parse(&severity_path).map_err(anyhow::Error::msg)?,
+            data,
+        )
+        .map_err(anyhow::Error::msg)?;
         if found.is_empty() {
-            return Ok(Evaluation::blocked("severity_missing", "Das konfigurierte Schweregrad-Feld fehlt in dieser Meldung.", company));
+            return Ok(Evaluation::blocked(
+                "severity_missing",
+                "Das konfigurierte Schweregrad-Feld fehlt in dieser Meldung.",
+                company,
+            ));
         }
-        let recognized: Vec<(&str, &Json)> = found.iter().filter_map(|m| Some((normalize_severity(Some(m.value))?, m.context_value()?))).collect();
+        let recognized: Vec<(&str, &Json)> = found
+            .iter()
+            .filter_map(|m| Some((normalize_severity(Some(m.value))?, m.context_value()?)))
+            .collect();
         if recognized.is_empty() {
-            return Ok(Evaluation::blocked("severity_invalid", "Kein bekannter Schweregrad gefunden; unbekannte Werte werden nicht alarmiert.", company));
+            return Ok(Evaluation::blocked(
+                "severity_invalid",
+                "Kein bekannter Schweregrad gefunden; unbekannte Werte werden nicht alarmiert.",
+                company,
+            ));
         }
         let rank = |s: &str| SEVERITY_LEVELS.iter().position(|l| *l == s).unwrap_or(0);
-        let qualifying: Vec<&Json> = recognized.iter().filter(|(s, _)| rank(s) >= rank(minimum)).map(|(_, a)| *a).collect();
+        let qualifying: Vec<&Json> = recognized
+            .iter()
+            .filter(|(s, _)| rank(s) >= rank(minimum))
+            .map(|(_, a)| *a)
+            .collect();
         if qualifying.is_empty() {
-            return Ok(Evaluation::blocked("severity_below_threshold", &format!("Kein Schweregrad erreicht den Mindestwert {minimum}."), company));
+            return Ok(Evaluation::blocked(
+                "severity_below_threshold",
+                &format!("Kein Schweregrad erreicht den Mindestwert {minimum}."),
+                company,
+            ));
         }
         if !hook.score_path().is_empty() {
             matched = joint(matched, &qualifying);
             if matched.is_empty() {
-                return Ok(Evaluation::blocked("filters_no_joint_match", "Score und Schweregrad passen nicht gemeinsam auf dasselbe Alarmobjekt.", company));
+                return Ok(Evaluation::blocked(
+                    "filters_no_joint_match",
+                    "Score und Schweregrad passen nicht gemeinsam auf dasselbe Alarmobjekt.",
+                    company,
+                ));
             }
         } else {
             matched = qualifying.into_iter().map(|a| (None, a)).collect();
@@ -1167,9 +1566,19 @@ pub async fn evaluate_customer_webhook(conn: &mut PgConnection, hook: &Hook, dat
     if !hook.status_path().is_empty() {
         let status_path = match validate_status_filter(hook.status_path()) {
             Ok(p) if !p.is_empty() => p,
-            _ => return Ok(Evaluation::blocked("invalid_status_filter", "Der gespeicherte Status-Filter ist ungültig.", company)),
+            _ => {
+                return Ok(Evaluation::blocked(
+                    "invalid_status_filter",
+                    "Der gespeicherte Status-Filter ist ungültig.",
+                    company,
+                ));
+            }
         };
-        let found = jsonpath::find(&jsonpath::parse(&status_path).map_err(anyhow::Error::msg)?, data).map_err(anyhow::Error::msg)?;
+        let found = jsonpath::find(
+            &jsonpath::parse(&status_path).map_err(anyhow::Error::msg)?,
+            data,
+        )
+        .map_err(anyhow::Error::msg)?;
         if found.is_empty() {
             return Ok(Evaluation::blocked(
                 "status_missing",
@@ -1177,18 +1586,42 @@ pub async fn evaluate_customer_webhook(conn: &mut PgConnection, hook: &Hook, dat
                 company,
             ));
         }
-        let recognized: Vec<(&str, &Json)> = found.iter().filter_map(|m| Some((normalize_incident_status(Some(m.value))?, m.context_value()?))).collect();
+        let recognized: Vec<(&str, &Json)> = found
+            .iter()
+            .filter_map(|m| {
+                Some((
+                    normalize_incident_status(Some(m.value))?,
+                    m.context_value()?,
+                ))
+            })
+            .collect();
         if recognized.is_empty() {
-            return Ok(Evaluation::blocked("status_invalid", "Kein bekannter Incident-Status gefunden; unbekannte Werte werden nicht alarmiert.", company));
+            return Ok(Evaluation::blocked(
+                "status_invalid",
+                "Kein bekannter Incident-Status gefunden; unbekannte Werte werden nicht alarmiert.",
+                company,
+            ));
         }
-        let open: Vec<&Json> = recognized.iter().filter(|(s, _)| OPEN_INCIDENT_STATUSES.contains(s)).map(|(_, a)| *a).collect();
+        let open: Vec<&Json> = recognized
+            .iter()
+            .filter(|(s, _)| OPEN_INCIDENT_STATUSES.contains(s))
+            .map(|(_, a)| *a)
+            .collect();
         if open.is_empty() {
-            return Ok(Evaluation::blocked("status_closed", "Alle gefundenen Vorfälle sind erledigt oder wurden zusammengeführt.", company));
+            return Ok(Evaluation::blocked(
+                "status_closed",
+                "Alle gefundenen Vorfälle sind erledigt oder wurden zusammengeführt.",
+                company,
+            ));
         }
         if !hook.score_path().is_empty() || !hook.severity_path().is_empty() {
             matched = joint(matched, &open);
             if matched.is_empty() {
-                return Ok(Evaluation::blocked("filters_no_joint_match", "Die aktivierten Filter passen nicht gemeinsam auf dasselbe Alarmobjekt.", company));
+                return Ok(Evaluation::blocked(
+                    "filters_no_joint_match",
+                    "Die aktivierten Filter passen nicht gemeinsam auf dasselbe Alarmobjekt.",
+                    company,
+                ));
             }
         } else {
             matched = open.into_iter().map(|a| (None, a)).collect();
@@ -1199,7 +1632,10 @@ pub async fn evaluate_customer_webhook(conn: &mut PgConnection, hook: &Hook, dat
         code: "ready".into(),
         message: "Kundenzuordnung und Filter passen.".into(),
         company_id: Some(company_id),
-        matches: matched.into_iter().map(|(s, a)| (s, sanitized_alert(a))).collect(),
+        matches: matched
+            .into_iter()
+            .map(|(s, a)| (s, sanitized_alert(a)))
+            .collect(),
         targets,
     })
 }
@@ -1211,10 +1647,22 @@ fn destination_check(hook: &Hook) -> FwResult<std::result::Result<Vec<String>, E
         for url in &targets {
             validate_pagerduty_url(url)?;
         }
-        if hook.pagerduty_routing_key.as_deref().unwrap_or("").is_empty() {
-            return Ok(Err(Evaluation::blocked("invalid_destinations", "Der PagerDuty Integration Key fehlt.", None)));
+        if hook
+            .pagerduty_routing_key
+            .as_deref()
+            .unwrap_or("")
+            .is_empty()
+        {
+            return Ok(Err(Evaluation::blocked(
+                "invalid_destinations",
+                "Der PagerDuty Integration Key fehlt.",
+                None,
+            )));
         }
-    } else if targets.iter().any(|u| hostname(u).is_some_and(|h| PAGERDUTY_HOSTS.contains(&h.as_str()))) {
+    } else if targets
+        .iter()
+        .any(|u| hostname(u).is_some_and(|h| PAGERDUTY_HOSTS.contains(&h.as_str())))
+    {
         return Ok(Err(Evaluation::blocked(
             "payload_format_mismatch",
             "Dieses Ziel ist PagerDuty. Webhook-Format auf PagerDuty Events v2 umstellen und Integration Key hinterlegen.",
@@ -1239,7 +1687,11 @@ pub fn alert_key(company_id: &str, alert: &Json) -> String {
 
 /// `_target_key(event_key, target_index)`.
 pub fn target_key(event_key: &str, target_index: usize) -> String {
-    if target_index == 0 { event_key.to_string() } else { sha256_hex(&format!("{event_key}:{target_index}")) }
+    if target_index == 0 {
+        event_key.to_string()
+    } else {
+        sha256_hex(&format!("{event_key}:{target_index}"))
+    }
 }
 
 /// `_public_source(config_id, name)`.
@@ -1252,7 +1704,14 @@ fn float(f: f64) -> Json {
 }
 
 /// `build_alert_payload(webhook, request_id, score, alert, test=...)`.
-pub fn build_alert_payload(hook: &Hook, config_name: &Json, request_id: Option<&str>, score: Option<f64>, alert: &Json, test: bool) -> Json {
+pub fn build_alert_payload(
+    hook: &Hook,
+    config_name: &Json,
+    request_id: Option<&str>,
+    score: Option<f64>,
+    alert: &Json,
+    test: bool,
+) -> Json {
     let source = public_source(hook.config(), config_name);
     let mut p = Map::new();
     p.insert("event".into(), json!("hookwise.customer_alert"));
@@ -1262,7 +1721,14 @@ pub fn build_alert_payload(hook: &Hook, config_name: &Json, request_id: Option<&
     p.insert("source".into(), source);
     p.insert("request_id".into(), json!(request_id));
     p.insert("score".into(), score.map_or(Json::Null, float));
-    p.insert("minimum_score".into(), if hook.score_path().is_empty() { Json::Null } else { hook.minimum_score.map_or(Json::Null, float) });
+    p.insert(
+        "minimum_score".into(),
+        if hook.score_path().is_empty() {
+            Json::Null
+        } else {
+            hook.minimum_score.map_or(Json::Null, float)
+        },
+    );
     p.insert("alert".into(), alert.clone());
     if test {
         p.insert("test".into(), json!(true));
@@ -1274,7 +1740,10 @@ pub fn build_alert_payload(hook: &Hook, config_name: &Json, request_id: Option<&
     }
     if let (false, Json::Object(a)) = (hook.status_path().is_empty(), alert) {
         let field = hook.status_path().rsplit('.').next().unwrap_or("");
-        p.insert("incident_status".into(), json!(normalize_incident_status(a.get(field))));
+        p.insert(
+            "incident_status".into(),
+            json!(normalize_incident_status(a.get(field))),
+        );
     }
     Json::Object(p)
 }
@@ -1290,24 +1759,53 @@ pub fn preview_delivery_payload(hook: &Hook, payload: &Json) -> FwResult<Json> {
 }
 
 /// `stage_customer_deliveries(log, data)`: persist matching alarms in the ingest transaction.
-pub async fn stage_customer_deliveries(tx: &mut sqlx::PgConnection, log_id: &str, config_id: &str, request_id: &str, data: &Json) -> anyhow::Result<()> {
-    let subscriptions = db::all(&mut *tx, sqlx::query("SELECT * FROM customer_webhook WHERE config_id = $1 AND is_enabled = true").bind(config_id)).await?;
+pub async fn stage_customer_deliveries(
+    tx: &mut sqlx::PgConnection,
+    log_id: &str,
+    config_id: &str,
+    request_id: &str,
+    data: &Json,
+) -> anyhow::Result<()> {
+    let subscriptions = db::all(
+        &mut *tx,
+        sqlx::query("SELECT * FROM customer_webhook WHERE config_id = $1 AND is_enabled = true")
+            .bind(config_id),
+    )
+    .await?;
     for rec in subscriptions {
         let hook = Hook::from_rec(&rec);
         let evaluation = evaluate_customer_webhook(tx, &hook, data).await?;
         if !evaluation.eligible {
-            let reason = if evaluation.code == "invalid_score_path" { "invalid score_path" } else { evaluation.code.as_str() };
-            if matches!(evaluation.code.as_str(), "invalid_score_path" | "invalid_destinations") {
-                tracing::warn!("Skipping Forwarding subscription {}: {reason}", hook.id_str());
+            let reason = if evaluation.code == "invalid_score_path" {
+                "invalid score_path"
             } else {
-                tracing::info!("Skipping Forwarding subscription {}: {reason}", hook.id_str());
+                evaluation.code.as_str()
+            };
+            if matches!(
+                evaluation.code.as_str(),
+                "invalid_score_path" | "invalid_destinations"
+            ) {
+                tracing::warn!(
+                    "Skipping Forwarding subscription {}: {reason}",
+                    hook.id_str()
+                );
+            } else {
+                tracing::info!(
+                    "Skipping Forwarding subscription {}: {reason}",
+                    hook.id_str()
+                );
             }
             continue;
         }
-        let config_name = load_config(&mut *tx, hook.config()).await?.map_or(Json::Null, |c| c.get("name").to_json());
+        let config_name = load_config(&mut *tx, hook.config())
+            .await?
+            .map_or(Json::Null, |c| c.get("name").to_json());
         for (score, alert) in &evaluation.matches {
             let event_key = alert_key(hook.company(), alert);
-            let payload = pyjson::dumps(&build_alert_payload(&hook, &config_name, Some(request_id), *score, alert, false), WIRE);
+            let payload = pyjson::dumps(
+                &build_alert_payload(&hook, &config_name, Some(request_id), *score, alert, false),
+                WIRE,
+            );
             for target_index in 0..evaluation.targets.len() {
                 let key = target_key(&event_key, target_index);
                 let exists: Option<i32> = sqlx::query_scalar("SELECT 1 FROM customer_webhook_delivery WHERE webhook_id = $1 AND event_key = $2 LIMIT 1")
@@ -1319,7 +1817,16 @@ pub async fn stage_customer_deliveries(tx: &mut sqlx::PgConnection, log_id: &str
                     continue;
                 }
                 // A concurrent ingestion may already have persisted this alarm for this target.
-                insert_delivery(tx, hook.id_str(), Some(log_id), &key, target_index, hook.destination_generation.unwrap_or(1), &payload).await?;
+                insert_delivery(
+                    tx,
+                    hook.id_str(),
+                    Some(log_id),
+                    &key,
+                    target_index,
+                    hook.destination_generation.unwrap_or(1),
+                    &payload,
+                )
+                .await?;
             }
         }
     }
@@ -1327,7 +1834,15 @@ pub async fn stage_customer_deliveries(tx: &mut sqlx::PgConnection, log_id: &str
 }
 
 /// One `CustomerWebhookDelivery(...)` INSERT; false when the unique key already exists.
-pub async fn insert_delivery(tx: &mut PgConnection, webhook_id: &str, log_id: Option<&str>, event_key: &str, target_index: usize, generation: i64, payload: &str) -> sqlx::Result<bool> {
+pub async fn insert_delivery(
+    tx: &mut PgConnection,
+    webhook_id: &str,
+    log_id: Option<&str>,
+    event_key: &str,
+    target_index: usize,
+    generation: i64,
+    payload: &str,
+) -> sqlx::Result<bool> {
     let r = sqlx::query(
         "INSERT INTO customer_webhook_delivery (id, webhook_id, log_id, event_key, target_index, destination_generation, payload, status, \
          attempts, response_status, error_message, next_attempt_at, created_at, completed_at) \
@@ -1404,13 +1919,17 @@ fn details(v: &Json) -> Json {
     match v {
         Json::Array(a) => Json::Array(a.iter().map(details).collect()),
         Json::Object(_) => {
-            let Json::Object(masked) = mask_secrets(v) else { unreachable!() };
+            let Json::Object(masked) = mask_secrets(v) else {
+                unreachable!()
+            };
             Json::Object(
                 masked
                     .into_iter()
                     .map(|(k, item)| {
                         let lowered = k.to_lowercase();
-                        let hide = lowered.starts_with("x-ms-client-principal") || ["headers", "cookie", "set-cookie", "postexecutionresults"].contains(&lowered.as_str());
+                        let hide = lowered.starts_with("x-ms-client-principal")
+                            || ["headers", "cookie", "set-cookie", "postexecutionresults"]
+                                .contains(&lowered.as_str());
                         let value = if hide { json!("***") } else { details(&item) };
                         (k, value)
                     })
@@ -1425,7 +1944,8 @@ fn incidents(alert: Option<&Json>) -> Vec<&Map<String, Json>> {
     match alert {
         Some(Json::Object(m)) => {
             if let Some(Json::Array(results)) = m.get("Results") {
-                let found: Vec<&Map<String, Json>> = results.iter().filter_map(Json::as_object).collect();
+                let found: Vec<&Map<String, Json>> =
+                    results.iter().filter_map(Json::as_object).collect();
                 if !found.is_empty() {
                     return found;
                 }
@@ -1440,18 +1960,32 @@ fn incidents(alert: Option<&Json>) -> Vec<&Map<String, Json>> {
 fn summary(incidents: &[&Map<String, Json>], test: bool) -> String {
     let title = incidents
         .first()
-        .and_then(|first| ["IncidentName", "title", "Title", "name", "Name"].iter().find_map(|f| text(first.get(*f))))
+        .and_then(|first| {
+            ["IncidentName", "title", "Title", "name", "Name"]
+                .iter()
+                .find_map(|f| text(first.get(*f)))
+        })
         .unwrap_or_else(|| "Hookwise customer alert".into());
     let prefix = if test { "[TEST] " } else { "" };
-    let suffix = if incidents.len() > 1 { format!(" (+{} more incidents)", incidents.len() - 1) } else { String::new() };
+    let suffix = if incidents.len() > 1 {
+        format!(" (+{} more incidents)", incidents.len() - 1)
+    } else {
+        String::new()
+    };
     let keep = 1024usize.saturating_sub(prefix.chars().count() + suffix.chars().count());
-    format!("{prefix}{}{suffix}", title.chars().take(keep).collect::<String>())
+    format!(
+        "{prefix}{}{suffix}",
+        title.chars().take(keep).collect::<String>()
+    )
 }
 
 fn incident_severity(incidents: &[&Map<String, Json>]) -> &'static str {
     let mut best: Option<&'static str> = None;
     for i in incidents {
-        let raw = i.get("Severity").filter(|v| truthy(v)).or_else(|| i.get("severity"));
+        let raw = i
+            .get("Severity")
+            .filter(|v| truthy(v))
+            .or_else(|| i.get("severity"));
         if let Some(mapped) = text(raw).and_then(|v| pd_severity(&v.to_lowercase()))
             && best.is_none_or(|b| pd_rank(mapped) > pd_rank(b))
         {
@@ -1462,7 +1996,9 @@ fn incident_severity(incidents: &[&Map<String, Json>]) -> &'static str {
 }
 
 fn pd_timestamp(v: Option<&Json>) -> Option<String> {
-    let Some(Json::String(s)) = v else { return None };
+    let Some(Json::String(s)) = v else {
+        return None;
+    };
     if !s.contains('T') || py_strip(s) != s {
         return None;
     }
@@ -1473,12 +2009,18 @@ fn pd_timestamp(v: Option<&Json>) -> Option<String> {
 }
 
 fn incident_link(v: Option<&Json>) -> Option<String> {
-    let Some(Json::String(s)) = v else { return None };
+    let Some(Json::String(s)) = v else {
+        return None;
+    };
     if s.chars().count() > 2048 || has_control(s) {
         return None;
     }
     let p = parse_url(s).ok()?;
-    if p.split.scheme != "https" || p.hostname.is_none() || !p.username.as_deref().unwrap_or("").is_empty() || !p.password.as_deref().unwrap_or("").is_empty() {
+    if p.split.scheme != "https"
+        || p.hostname.is_none()
+        || !p.username.as_deref().unwrap_or("").is_empty()
+        || !p.password.as_deref().unwrap_or("").is_empty()
+    {
         return None;
     }
     Some(s.clone())
@@ -1486,7 +2028,14 @@ fn incident_link(v: Option<&Json>) -> Option<String> {
 
 /// `build_pagerduty_event(payload, routing_key)`.
 pub fn build_pagerduty_event(payload: &Json, routing_key: &str) -> FwResult<Json> {
-    if routing_key.is_empty() || routing_key.chars().any(|c| c.is_whitespace() || ('\u{1c}'..='\u{1f}').contains(&c) || (c as u32) < 33 || c as u32 == 127) {
+    if routing_key.is_empty()
+        || routing_key.chars().any(|c| {
+            c.is_whitespace()
+                || ('\u{1c}'..='\u{1f}').contains(&c)
+                || (c as u32) < 33
+                || c as u32 == 127
+        })
+    {
         return verr("Ein gültiger PagerDuty Integration Key ist erforderlich.");
     }
     let d = details(payload);
@@ -1494,7 +2043,15 @@ pub fn build_pagerduty_event(payload: &Json, routing_key: &str) -> FwResult<Json
     let test = payload.get("test") == Some(&Json::Bool(true));
     let identity = text(payload.get("id"))
         .or_else(|| text(payload.get("request_id")))
-        .unwrap_or_else(|| sha256_hex(&pyjson::dumps(&d, Opts { sort_keys: true, ..pyjson::COMPACT })));
+        .unwrap_or_else(|| {
+            sha256_hex(&pyjson::dumps(
+                &d,
+                Opts {
+                    sort_keys: true,
+                    ..pyjson::COMPACT
+                },
+            ))
+        });
     let prefix = if test { "hookwise:test:" } else { "hookwise:" };
     let mut dedup_key = format!("{prefix}{identity}");
     if dedup_key.chars().count() > 255 || has_control(&dedup_key) {
@@ -1508,8 +2065,14 @@ pub fn build_pagerduty_event(payload: &Json, routing_key: &str) -> FwResult<Json
     let severity = d.get("severity").map_or_else(String::new, py_str);
     let mut ep = Map::new();
     ep.insert("summary".into(), json!(summary(&incs, test)));
-    ep.insert("source".into(), json!(source_name.map_or_else(|| "Hookwise".to_string(), |n| format!("Hookwise / {n}"))));
-    ep.insert("severity".into(), json!(pd_severity(&severity).unwrap_or_else(|| incident_severity(&incs))));
+    ep.insert(
+        "source".into(),
+        json!(source_name.map_or_else(|| "Hookwise".to_string(), |n| format!("Hookwise / {n}"))),
+    );
+    ep.insert(
+        "severity".into(),
+        json!(pd_severity(&severity).unwrap_or_else(|| incident_severity(&incs))),
+    );
     ep.insert("custom_details".into(), d.clone());
     if let Some(ts) = pd_timestamp(payload.get("timestamp")) {
         ep.insert("timestamp".into(), json!(ts));
@@ -1551,17 +2114,37 @@ pub struct SendError {
 }
 
 fn send_err(class: &'static str) -> SendError {
-    SendError { class, value_error: false }
+    SendError {
+        class,
+        value_error: false,
+    }
 }
 
-const VALUE_ERROR: SendError = SendError { class: "ValueError", value_error: true };
+const VALUE_ERROR: SendError = SendError {
+    class: "ValueError",
+    value_error: true,
+};
 
 /// `hostname.encode("idna").decode("ascii")`.
 fn idna_host(host: &str) -> Result<String, SendError> {
-    let bad = SendError { class: "UnicodeEncodeError", value_error: true };
-    let ascii = if host.is_ascii() { host.to_string() } else { idna::domain_to_ascii(host).map_err(|_| SendError { class: "UnicodeEncodeError", value_error: true })? };
+    let bad = SendError {
+        class: "UnicodeEncodeError",
+        value_error: true,
+    };
+    let ascii = if host.is_ascii() {
+        host.to_string()
+    } else {
+        idna::domain_to_ascii(host).map_err(|_| SendError {
+            class: "UnicodeEncodeError",
+            value_error: true,
+        })?
+    };
     let labels: Vec<&str> = ascii.split('.').collect();
-    if labels[..labels.len() - 1].iter().any(|l| l.is_empty() || l.len() >= 64) || labels.last().is_some_and(|l| l.len() >= 64) {
+    if labels[..labels.len() - 1]
+        .iter()
+        .any(|l| l.is_empty() || l.len() >= 64)
+        || labels.last().is_some_and(|l| l.len() >= 64)
+    {
         return Err(bad);
     }
     Ok(ascii)
@@ -1569,7 +2152,10 @@ fn idna_host(host: &str) -> Result<String, SendError> {
 
 /// The exact request urllib3 writes: Accept-Encoding and Content-Length, then the headers.
 pub fn request_bytes(target: &str, headers: &[(String, String)], body: &[u8]) -> Vec<u8> {
-    let mut out = format!("POST {target} HTTP/1.1\r\nAccept-Encoding: identity\r\nContent-Length: {}\r\n", body.len());
+    let mut out = format!(
+        "POST {target} HTTP/1.1\r\nAccept-Encoding: identity\r\nContent-Length: {}\r\n",
+        body.len()
+    );
     for (k, v) in headers {
         out.push_str(&format!("{k}: {v}\r\n"));
     }
@@ -1580,10 +2166,13 @@ pub fn request_bytes(target: &str, headers: &[(String, String)], body: &[u8]) ->
 }
 
 fn tls_config() -> Arc<tokio_rustls::rustls::ClientConfig> {
-    static CONFIG: std::sync::OnceLock<Arc<tokio_rustls::rustls::ClientConfig>> = std::sync::OnceLock::new();
+    static CONFIG: std::sync::OnceLock<Arc<tokio_rustls::rustls::ClientConfig>> =
+        std::sync::OnceLock::new();
     CONFIG
         .get_or_init(|| {
-            let roots = tokio_rustls::rustls::RootCertStore { roots: webpki_roots::TLS_SERVER_ROOTS.to_vec() };
+            let roots = tokio_rustls::rustls::RootCertStore {
+                roots: webpki_roots::TLS_SERVER_ROOTS.to_vec(),
+            };
             let provider = Arc::new(tokio_rustls::rustls::crypto::ring::default_provider());
             let cfg = tokio_rustls::rustls::ClientConfig::builder_with_provider(provider)
                 .with_safe_default_protocol_versions()
@@ -1597,43 +2186,84 @@ fn tls_config() -> Arc<tokio_rustls::rustls::ClientConfig> {
 
 /// `post_webhook(url, body, headers)`: pin the validated public DNS result to the TLS
 /// connection; no redirects, no proxies. Returns the response status.
-pub async fn post_webhook(url: &str, body: &[u8], headers: &[(String, String)]) -> Result<u16, SendError> {
+pub async fn post_webhook(
+    url: &str,
+    body: &[u8],
+    headers: &[(String, String)],
+) -> Result<u16, SendError> {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     validate_target_url(url).map_err(|_| VALUE_ERROR)?;
     let parts = parse_url(url).map_err(|_| VALUE_ERROR)?;
     let host = idna_host(parts.hostname.as_deref().unwrap_or(""))?;
-    let lookup_host = host.trim_start_matches('[').trim_end_matches(']').to_string();
-    let addresses: Vec<std::net::SocketAddr> = tokio::net::lookup_host((lookup_host.as_str(), 443)).await.map_err(|_| send_err("gaierror"))?.collect();
-    if addresses.is_empty() || addresses.iter().any(|a| public_address(&a.ip().to_string()) != Ok(true)) {
+    let lookup_host = host
+        .trim_start_matches('[')
+        .trim_end_matches(']')
+        .to_string();
+    let addresses: Vec<std::net::SocketAddr> = tokio::net::lookup_host((lookup_host.as_str(), 443))
+        .await
+        .map_err(|_| send_err("gaierror"))?
+        .collect();
+    if addresses.is_empty()
+        || addresses
+            .iter()
+            .any(|a| public_address(&a.ip().to_string()) != Ok(true))
+    {
         return Err(VALUE_ERROR);
     }
     let address = addresses[0];
-    let tcp = match tokio::time::timeout(Duration::from_secs(5), tokio::net::TcpStream::connect(address)).await {
+    let tcp = match tokio::time::timeout(
+        Duration::from_secs(5),
+        tokio::net::TcpStream::connect(address),
+    )
+    .await
+    {
         Err(_) => return Err(send_err("ConnectTimeoutError")),
         Ok(Err(_)) => return Err(send_err("NewConnectionError")),
         Ok(Ok(s)) => s,
     };
-    let server_name = tokio_rustls::rustls::pki_types::ServerName::try_from(lookup_host.clone()).map_err(|_| send_err("SSLError"))?;
+    let server_name = tokio_rustls::rustls::pki_types::ServerName::try_from(lookup_host.clone())
+        .map_err(|_| send_err("SSLError"))?;
     let connector = tokio_rustls::TlsConnector::from(tls_config());
-    let mut tls = match tokio::time::timeout(Duration::from_secs(5), connector.connect(server_name, tcp)).await {
-        Err(_) => return Err(send_err("ConnectTimeoutError")),
-        Ok(Err(_)) => return Err(send_err("SSLError")),
-        Ok(Ok(s)) => s,
-    };
+    let mut tls =
+        match tokio::time::timeout(Duration::from_secs(5), connector.connect(server_name, tcp))
+            .await
+        {
+            Err(_) => return Err(send_err("ConnectTimeoutError")),
+            Ok(Err(_)) => return Err(send_err("SSLError")),
+            Ok(Ok(s)) => s,
+        };
     let mut all = headers.to_vec();
     all.push(("Host".into(), host.clone()));
-    let target = if parts.split.path.is_empty() { "/".to_string() } else { parts.split.path.clone() };
-    let target = if parts.split.query.is_empty() { target } else { format!("{target}?{}", parts.split.query) };
-    tls.write_all(&request_bytes(&target, &all, body)).await.map_err(|_| send_err("ProtocolError"))?;
+    let target = if parts.split.path.is_empty() {
+        "/".to_string()
+    } else {
+        parts.split.path.clone()
+    };
+    let target = if parts.split.query.is_empty() {
+        target
+    } else {
+        format!("{target}?{}", parts.split.query)
+    };
+    tls.write_all(&request_bytes(&target, &all, body))
+        .await
+        .map_err(|_| send_err("ProtocolError"))?;
     tls.flush().await.map_err(|_| send_err("ProtocolError"))?;
     let mut head: Vec<u8> = Vec::new();
     let mut buf = [0u8; 8192];
     loop {
         if let Some(end) = head.windows(4).position(|w| w == b"\r\n\r\n") {
-            let first = String::from_utf8_lossy(&head[..end]).lines().next().unwrap_or("").to_string();
+            let first = String::from_utf8_lossy(&head[..end])
+                .lines()
+                .next()
+                .unwrap_or("")
+                .to_string();
             let mut it = first.splitn(3, ' ');
             let (version, code) = (it.next().unwrap_or(""), it.next().unwrap_or(""));
-            let status: u16 = match (version.starts_with("HTTP/"), code.len() == 3, code.parse::<u16>()) {
+            let status: u16 = match (
+                version.starts_with("HTTP/"),
+                code.len() == 3,
+                code.parse::<u16>(),
+            ) {
                 (true, true, Ok(c)) if c >= 100 => c,
                 _ => return Err(send_err("ProtocolError")),
             };
@@ -1684,11 +2314,23 @@ pub fn build_request(attempt: &DeliveryAttempt, timestamp: i64) -> Result<Reques
     let token = |t: &str| decrypt_string(t).map_err(|_| VALUE_ERROR);
     if attempt.payload_format == "pagerduty" {
         validate_pagerduty_url(&attempt.target_url).map_err(|_| VALUE_ERROR)?;
-        let key = attempt.pagerduty_routing_key.as_deref().filter(|k| !k.is_empty()).ok_or(VALUE_ERROR)?;
-        let loaded = std::str::from_utf8(&body).ok().and_then(|b| pyjson::loads(b).ok());
-        let Some(Json::Object(mut p)) = loaded else { return Err(SendError { class: "JSONDecodeError", value_error: true }) };
+        let key = attempt
+            .pagerduty_routing_key
+            .as_deref()
+            .filter(|k| !k.is_empty())
+            .ok_or(VALUE_ERROR)?;
+        let loaded = std::str::from_utf8(&body)
+            .ok()
+            .and_then(|b| pyjson::loads(b).ok());
+        let Some(Json::Object(mut p)) = loaded else {
+            return Err(SendError {
+                class: "JSONDecodeError",
+                value_error: true,
+            });
+        };
         p.insert("id".into(), json!(id));
-        let event = build_pagerduty_event(&Json::Object(p), &token(key)?).map_err(|_| VALUE_ERROR)?;
+        let event =
+            build_pagerduty_event(&Json::Object(p), &token(key)?).map_err(|_| VALUE_ERROR)?;
         body = pyjson::dumps(&event, WIRE).into_bytes();
     } else if attempt.payload_format != "hookwise" {
         return Err(VALUE_ERROR);
@@ -1704,7 +2346,10 @@ pub fn build_request(attempt: &DeliveryAttempt, timestamp: i64) -> Result<Reques
         mac.update(b".");
         mac.update(&body);
         headers.push(("X-HookWise-Timestamp".into(), ts));
-        headers.push(("X-HookWise-Signature".into(), format!("sha256={}", hex::encode(mac.finalize().into_bytes()))));
+        headers.push((
+            "X-HookWise-Signature".into(),
+            format!("sha256={}", hex::encode(mac.finalize().into_bytes())),
+        ));
     }
     Ok((headers, body))
 }
@@ -1719,17 +2364,29 @@ pub struct Outcome {
 
 pub fn outcome(attempts: i64, result: Result<u16, SendError>) -> Outcome {
     match result {
-        Ok(code) if (200..300).contains(&code) => Outcome { status: "delivered", response_status: Some(code), error_message: None },
+        Ok(code) if (200..300).contains(&code) => Outcome {
+            status: "delivered",
+            response_status: Some(code),
+            error_message: None,
+        },
         Ok(code) => {
             let retryable = matches!(code, 408 | 425 | 429) || code >= 500;
             Outcome {
-                status: if retryable && attempts < MAX_ATTEMPTS { "pending" } else { "failed" },
+                status: if retryable && attempts < MAX_ATTEMPTS {
+                    "pending"
+                } else {
+                    "failed"
+                },
                 response_status: Some(code),
                 error_message: Some(format!("Empfänger antwortete mit HTTP {code}.")),
             }
         }
         Err(e) => Outcome {
-            status: if !e.value_error && attempts < MAX_ATTEMPTS { "pending" } else { "failed" },
+            status: if !e.value_error && attempts < MAX_ATTEMPTS {
+                "pending"
+            } else {
+                "failed"
+            },
             response_status: None,
             error_message: Some(format!("Zustellung fehlgeschlagen ({}).", e.class)),
         },
@@ -1745,7 +2402,12 @@ async fn send_attempt(attempt: DeliveryAttempt) -> Outcome {
     outcome(attempt.attempts, result)
 }
 
-async fn terminal(db: &sqlx::PgPool, id: &str, status: &str, error: Option<&str>) -> sqlx::Result<()> {
+async fn terminal(
+    db: &sqlx::PgPool,
+    id: &str,
+    status: &str,
+    error: Option<&str>,
+) -> sqlx::Result<()> {
     sqlx::query("UPDATE customer_webhook_delivery SET status = $2, payload = '{}', error_message = COALESCE($3, error_message), completed_at = $4 WHERE id = $1")
         .bind(id)
         .bind(status)
@@ -1758,7 +2420,10 @@ async fn terminal(db: &sqlx::PgPool, id: &str, status: &str, error: Option<&str>
 
 /// `dispatch_customer_deliveries(limit)`: claim due rows atomically, recover abandoned claims
 /// after five minutes, send, and record each result. Returns `{"delivered": n, "failed": n}`.
-pub async fn dispatch_customer_deliveries(app: &crate::app::App, limit: i64) -> anyhow::Result<Json> {
+pub async fn dispatch_customer_deliveries(
+    app: &crate::app::App,
+    limit: i64,
+) -> anyhow::Result<Json> {
     let db = &app.db;
     let now = now_naive();
     sqlx::query("UPDATE customer_webhook_delivery SET status = 'pending' WHERE status = 'sending' AND next_attempt_at <= $1").bind(now).execute(db).await?;
@@ -1782,10 +2447,25 @@ pub async fn dispatch_customer_deliveries(app: &crate::app::App, limit: i64) -> 
         if claimed == 0 {
             continue;
         }
-        let Some(delivery) = db::one(db, sqlx::query("SELECT * FROM customer_webhook_delivery WHERE id = $1").bind(&delivery_id)).await? else { continue };
-        let hook_rec = db::one(db, sqlx::query("SELECT * FROM customer_webhook WHERE id = $1").bind(delivery.s("webhook_id"))).await?.ok_or_else(|| anyhow::anyhow!("No row was found when one was required"))?;
+        let Some(delivery) = db::one(
+            db,
+            sqlx::query("SELECT * FROM customer_webhook_delivery WHERE id = $1").bind(&delivery_id),
+        )
+        .await?
+        else {
+            continue;
+        };
+        let hook_rec = db::one(
+            db,
+            sqlx::query("SELECT * FROM customer_webhook WHERE id = $1")
+                .bind(delivery.s("webhook_id")),
+        )
+        .await?
+        .ok_or_else(|| anyhow::anyhow!("No row was found when one was required"))?;
         let hook = Hook::from_rec(&hook_rec);
-        let config = load_config(db, hook.config()).await?.ok_or_else(|| anyhow::anyhow!("No row was found when one was required"))?;
+        let config = load_config(db, hook.config())
+            .await?
+            .ok_or_else(|| anyhow::anyhow!("No row was found when one was required"))?;
         if hook.is_enabled != Some(true)
             || !config.b("is_enabled")
             || !config.b("forwarding_enabled")
@@ -1798,14 +2478,22 @@ pub async fn dispatch_customer_deliveries(app: &crate::app::App, limit: i64) -> 
         }
         let attempts_done = delivery.i("attempts").unwrap_or(0);
         if attempts_done >= MAX_ATTEMPTS {
-            terminal(db, &delivery_id, "failed", Some("Maximale Anzahl der Zustellversuche erreicht.")).await?;
+            terminal(
+                db,
+                &delivery_id,
+                "failed",
+                Some("Maximale Anzahl der Zustellversuche erreicht."),
+            )
+            .await?;
             continue;
         }
         let index = delivery.i("target_index").unwrap_or(0);
         let target_url = match destination_urls(&hook) {
             Ok(urls) if index >= 0 && (index as usize) < urls.len() => urls[index as usize].clone(),
             // Python indexes with a negative target_index from the end.
-            Ok(urls) if index < 0 && index.unsigned_abs() as usize <= urls.len() => urls[urls.len() - index.unsigned_abs() as usize].clone(),
+            Ok(urls) if index < 0 && index.unsigned_abs() as usize <= urls.len() => {
+                urls[urls.len() - index.unsigned_abs() as usize].clone()
+            }
             _ => {
                 terminal(db, &delivery_id, "failed", Some("Ungültiges Zustellziel.")).await?;
                 failed += 1;
@@ -1814,14 +2502,22 @@ pub async fn dispatch_customer_deliveries(app: &crate::app::App, limit: i64) -> 
         };
         let body = match pyjson::loads(delivery.s("payload").unwrap_or("")) {
             Ok(Json::Object(m)) => {
-                let Json::Object(mut stored) = sanitized_alert(&Json::Object(m)) else { unreachable!() };
+                let Json::Object(mut stored) = sanitized_alert(&Json::Object(m)) else {
+                    unreachable!()
+                };
                 let source = public_source(&config.id(), &config.get("name").to_json());
                 stored.insert("source".into(), source.clone());
                 stored.insert("source_endpoint_id".into(), source["id"].clone());
                 pyjson::dumps(&Json::Object(stored), WIRE).into_bytes()
             }
             _ => {
-                terminal(db, &delivery_id, "failed", Some("Ungültiger gespeicherter Alarm.")).await?;
+                terminal(
+                    db,
+                    &delivery_id,
+                    "failed",
+                    Some("Ungültiger gespeicherter Alarm."),
+                )
+                .await?;
                 failed += 1;
                 continue;
             }
@@ -1852,7 +2548,11 @@ pub async fn dispatch_customer_deliveries(app: &crate::app::App, limit: i64) -> 
             bearer_token: hook.bearer_token.clone(),
             signing_secret: hook.signing_secret.clone(),
             body,
-            payload_format: hook.payload_format.clone().filter(|f| !f.is_empty()).unwrap_or_else(|| "hookwise".into()),
+            payload_format: hook
+                .payload_format
+                .clone()
+                .filter(|f| !f.is_empty())
+                .unwrap_or_else(|| "hookwise".into()),
             pagerduty_routing_key: hook.pagerduty_routing_key.clone(),
         });
     }
@@ -1919,18 +2619,50 @@ mod tests {
         assert!(validate_target_url("https://alarm.example.com/hook?x=1").is_ok());
         assert!(validate_target_url("https://alarm.example.com:443/").is_ok());
         assert!(validate_target_url("https://8.8.8.8/").is_ok());
-        for bad in ["http://a.example/", "https://u:p@a.example/", "https://a.example:8443/", "https://a.example/#f", "https://a.example/ x", "https://[::1/", "https://a.example:1:2/", "https:///x"] {
-            assert!(matches!(validate_target_url(bad), Err(FwError::Value(m)) if m.starts_with("Die Ziel-URL muss HTTPS")), "{bad}");
+        for bad in [
+            "http://a.example/",
+            "https://u:p@a.example/",
+            "https://a.example:8443/",
+            "https://a.example/#f",
+            "https://a.example/ x",
+            "https://[::1/",
+            "https://a.example:1:2/",
+            "https:///x",
+        ] {
+            assert!(
+                matches!(validate_target_url(bad), Err(FwError::Value(m)) if m.starts_with("Die Ziel-URL muss HTTPS")),
+                "{bad}"
+            );
         }
-        for private in ["https://10.0.0.1/", "https://127.0.0.1/", "https://[::1]/", "https://[fe80::1%25eth0]/", "https://100.64.0.1/", "https://224.0.0.1/", "https://[::ffff:10.0.0.1]/", "https://[fec0::1]/", "https://192.0.2.1/"] {
-            assert!(matches!(validate_target_url(private), Err(FwError::Value(m)) if m.contains("öffentliche")), "{private}");
+        for private in [
+            "https://10.0.0.1/",
+            "https://127.0.0.1/",
+            "https://[::1]/",
+            "https://[fe80::1%25eth0]/",
+            "https://100.64.0.1/",
+            "https://224.0.0.1/",
+            "https://[::ffff:10.0.0.1]/",
+            "https://[fec0::1]/",
+            "https://192.0.2.1/",
+        ] {
+            assert!(
+                matches!(validate_target_url(private), Err(FwError::Value(m)) if m.contains("öffentliche")),
+                "{private}"
+            );
         }
         assert_eq!(public_address("192.0.0.9"), Ok(true));
         assert_eq!(public_address("2001:4860:4860::8888"), Ok(true));
         assert_eq!(public_address("example.com"), Err(()));
-        let dup = validate_target_urls(&[Some("https://a.example/".into()), Some("https://a.example/".into())]);
-        assert!(matches!(dup, Err(FwError::Value(m)) if m == "Jede Ziel-URL darf nur einmal vorkommen."));
-        assert!(matches!(validate_target_urls(&[]), Err(FwError::Value(m)) if m == "Bitte 1 bis 10 Ziel-URLs angeben."));
+        let dup = validate_target_urls(&[
+            Some("https://a.example/".into()),
+            Some("https://a.example/".into()),
+        ]);
+        assert!(
+            matches!(dup, Err(FwError::Value(m)) if m == "Jede Ziel-URL darf nur einmal vorkommen.")
+        );
+        assert!(
+            matches!(validate_target_urls(&[]), Err(FwError::Value(m)) if m == "Bitte 1 bis 10 Ziel-URLs angeben.")
+        );
         assert!(validate_pagerduty_url("https://events.eu.pagerduty.com/v2/enqueue").is_ok());
         assert!(validate_pagerduty_url("https://events.pagerduty.com/v2/enqueue?").is_err());
         assert!(validate_pagerduty_url("https://events.pagerduty.com/v2/other").is_err());
@@ -1941,31 +2673,59 @@ mod tests {
         assert!(validate_score_path("$.score").is_ok());
         assert!(validate_score_path("$.Results[*].Score").is_ok());
         assert!(validate_score_path("$[0].a_1").is_ok());
-        for bad in ["$", "score", "$.1a", "$..a", "$.a[123456].b", "$.a[-1].b", "$.a b"] {
+        for bad in [
+            "$",
+            "score",
+            "$.1a",
+            "$..a",
+            "$.a[123456].b",
+            "$.a[-1].b",
+            "$.a b",
+        ] {
             assert!(validate_score_path(bad).is_err(), "{bad}");
         }
-        assert!(matches!(validate_score_path("$.a[*]"), Err(FwError::Value(m)) if m == "Der Score-Pfad muss mit einem Feldnamen enden."));
+        assert!(
+            matches!(validate_score_path("$.a[*]"), Err(FwError::Value(m)) if m == "Der Score-Pfad muss mit einem Feldnamen enden.")
+        );
         assert_eq!(numeric_score(&json!(70)), Some(70.0));
         assert_eq!(numeric_score(&json!(" 1e2 ")), Some(100.0));
         assert_eq!(numeric_score(&json!(true)), None);
         assert_eq!(numeric_score(&json!(-1)), None);
         assert_eq!(numeric_score(&json!("nan")), None);
         assert_eq!(numeric_score(&pyjson::loads("1E400").unwrap()), None);
-        assert_eq!(normalize_severity(Some(&json!(" Info "))), Some("informational"));
+        assert_eq!(
+            normalize_severity(Some(&json!(" Info "))),
+            Some("informational")
+        );
         assert_eq!(normalize_severity(Some(&json!("urgent"))), None);
-        assert_eq!(normalize_incident_status(Some(&json!("InProgress"))), Some("inprogress"));
+        assert_eq!(
+            normalize_incident_status(Some(&json!("InProgress"))),
+            Some("inprogress")
+        );
         assert!(validate_severity_filter("$.x", "bogus").is_err());
-        assert_eq!(validate_severity_filter(" $.Results[*].Severity ", "High").unwrap(), ("$.Results[*].Severity".to_string(), "high"));
+        assert_eq!(
+            validate_severity_filter(" $.Results[*].Severity ", "High").unwrap(),
+            ("$.Results[*].Severity".to_string(), "high")
+        );
         assert!(validate_status_filter("$.").is_err());
     }
 
     #[test]
     fn keys_payloads_and_sanitizing() {
-        let alert = pyjson::loads(r#"{"b": 1.50, "a": "é", "token": "x", "Headers": {"h": 1}, "n": {"Password": 2}}"#).unwrap();
+        let alert = pyjson::loads(
+            r#"{"b": 1.50, "a": "é", "token": "x", "Headers": {"h": 1}, "n": {"Password": 2}}"#,
+        )
+        .unwrap();
         let clean = sanitized_alert(&alert);
-        assert_eq!(pyjson::dumps(&clean, WIRE), r#"{"b":1.5,"a":"é","token":"***","Headers":"***","n":{"Password":"***"}}"#);
+        assert_eq!(
+            pyjson::dumps(&clean, WIRE),
+            r#"{"b":1.5,"a":"é","token":"***","Headers":"***","n":{"Password":"***"}}"#
+        );
         // sha256('ACME:{"a":"é","b":1.5,...}') with sort_keys and ensure_ascii=False.
-        assert_eq!(pyjson::dumps(&clean, CANONICAL), r#"{"Headers":"***","a":"é","b":1.5,"n":{"Password":"***"},"token":"***"}"#);
+        assert_eq!(
+            pyjson::dumps(&clean, CANONICAL),
+            r#"{"Headers":"***","a":"é","b":1.5,"n":{"Password":"***"},"token":"***"}"#
+        );
         assert_eq!(target_key("abc", 0), "abc");
         assert_eq!(target_key("abc", 1), sha256_hex("abc:1"));
         let mut deep = json!(1);
@@ -1974,11 +2734,27 @@ mod tests {
         }
         let s = pyjson::dumps(&sanitized_alert(&deep), WIRE);
         assert!(s.contains("\"***\"") && s.matches('[').count() == 64);
-        let hook = Hook { config_id: Some("cfg".into()), company_id: Some("ACME".into()), severity_path: Some("$.Results[*].Severity".into()), minimum_severity: Some("high".into()), ..Default::default() };
-        let p = build_alert_payload(&hook, &json!("Alpha"), Some("req"), None, &json!({"Severity": "High"}), true);
+        let hook = Hook {
+            config_id: Some("cfg".into()),
+            company_id: Some("ACME".into()),
+            severity_path: Some("$.Results[*].Severity".into()),
+            minimum_severity: Some("high".into()),
+            ..Default::default()
+        };
+        let p = build_alert_payload(
+            &hook,
+            &json!("Alpha"),
+            Some("req"),
+            None,
+            &json!({"Severity": "High"}),
+            true,
+        );
         assert_eq!(
             pyjson::dumps(&p, WIRE),
-            format!(r#"{{"event":"hookwise.customer_alert","version":1,"company_id":"ACME","source_endpoint_id":"{0}","source":{{"id":"{0}","name":"Alpha"}},"request_id":"req","score":null,"minimum_score":null,"alert":{{"Severity":"High"}},"test":true,"severity":"high","minimum_severity":"high"}}"#, sha256_hex("hookwise-source:cfg"))
+            format!(
+                r#"{{"event":"hookwise.customer_alert","version":1,"company_id":"ACME","source_endpoint_id":"{0}","source":{{"id":"{0}","name":"Alpha"}},"request_id":"req","score":null,"minimum_score":null,"alert":{{"Severity":"High"}},"test":true,"severity":"high","minimum_severity":"high"}}"#,
+                sha256_hex("hookwise-source:cfg")
+            )
         );
     }
 
@@ -1986,20 +2762,45 @@ mod tests {
     #[test]
     fn python_goldens() {
         let alert = pyjson::loads("{\"b\": 1.50, \"a\": \"\u{e9}\u{2713}\", \"n\": [1e2, -0, 1E400, 12345678901234567890], \"Token\": \"x\"}").unwrap();
-        assert_eq!(alert_key("ACME", &sanitized_alert(&alert)), "b50abd5fe579f8ba18bd7208c0bfb58f45cef68b41ee919eb96e92d80ae70cb8");
+        assert_eq!(
+            alert_key("ACME", &sanitized_alert(&alert)),
+            "b50abd5fe579f8ba18bd7208c0bfb58f45cef68b41ee919eb96e92d80ae70cb8"
+        );
         let mut payload = pyjson::loads(
             "{\"event\": \"hookwise.customer_alert\", \"source\": {\"id\": \"s\", \"name\": \" Alpha \"}, \"request_id\": \"r1\", \"severity\": \"medium\", \
              \"alert\": {\"Results\": [{\"IncidentName\": \"  \", \"title\": \"T\u{e9}\", \"Severity\": \"\", \"severity\": \"low\", \"IncidentUrl\": \"https://x.example:99/a\"}, \
              {\"Severity\": \"Critical\", \"IncidentUrl\": \"https://x.example:99/a\", \"Headers\": {\"a\": 1}}]}, \"timestamp\": \"2026-01-01T10:00:00+01:00\"}",
         )
         .unwrap();
-        let body = |p: &Json| pyjson::dumps(&build_pagerduty_event(p, &"K".repeat(32)).unwrap(), WIRE);
+        let body =
+            |p: &Json| pyjson::dumps(&build_pagerduty_event(p, &"K".repeat(32)).unwrap(), WIRE);
         let tail = r#""client":"Hookwise","payload":{"summary":"Té (+1 more incidents)","source":"Hookwise / Alpha","severity":"error","custom_details":{"event":"hookwise.customer_alert","source":{"id":"s","name":" Alpha "},REQ"severity":"medium","alert":{"Results":[{"IncidentName":"  ","title":"Té","Severity":"","severity":"low","IncidentUrl":"https://x.example:99/a"},{"Severity":"Critical","IncidentUrl":"https://x.example:99/a","Headers":"***"}]},"timestamp":"2026-01-01T10:00:00+01:00"},"timestamp":"2026-01-01T10:00:00+01:00"},"links":[{"href":"https://x.example:99/a","text":"Original alert"}]}"#;
         let head = r#"{"routing_key":"KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK","event_action":"trigger","dedup_key":"#;
-        assert_eq!(body(&payload), format!("{head}\"hookwise:r1\",{}", tail.replace("REQ", "\"request_id\":\"r1\",")));
+        assert_eq!(
+            body(&payload),
+            format!(
+                "{head}\"hookwise:r1\",{}",
+                tail.replace("REQ", "\"request_id\":\"r1\",")
+            )
+        );
         payload.as_object_mut().unwrap().shift_remove("request_id");
-        assert_eq!(body(&payload), format!("{head}\"hookwise:fc70862f60a5ccb855d06c0a2f845aaab161f7922265b75d4887c0ffdf6ac9b5\",{}", tail.replace("REQ", "")));
-        let scores: Vec<Option<f64>> = [json!("1_000"), json!(" 2.5\n"), json!("0x10"), json!("1e400"), pyjson::loads("1e400").unwrap()].iter().map(numeric_score).collect();
+        assert_eq!(
+            body(&payload),
+            format!(
+                "{head}\"hookwise:fc70862f60a5ccb855d06c0a2f845aaab161f7922265b75d4887c0ffdf6ac9b5\",{}",
+                tail.replace("REQ", "")
+            )
+        );
+        let scores: Vec<Option<f64>> = [
+            json!("1_000"),
+            json!(" 2.5\n"),
+            json!("0x10"),
+            json!("1e400"),
+            pyjson::loads("1e400").unwrap(),
+        ]
+        .iter()
+        .map(numeric_score)
+        .collect();
         assert_eq!(scores, vec![Some(1000.0), Some(2.5), None, None, None]);
     }
 
@@ -2008,12 +2809,21 @@ mod tests {
         let payload = json!({"id": "d1", "request_id": "r", "source": {"id": "s", "name": "Alpha"}, "alert": {"Results": [{"IncidentName": "Bad", "Severity": "Medium", "IncidentUrl": "https://security.microsoft.com/x"}, {"Severity": "High"}]}, "test": true});
         let e = build_pagerduty_event(&payload, "k".repeat(32).as_str()).unwrap();
         assert_eq!(e["dedup_key"], json!("hookwise:test:d1"));
-        assert_eq!(e["payload"]["summary"], json!("[TEST] Bad (+1 more incidents)"));
+        assert_eq!(
+            e["payload"]["summary"],
+            json!("[TEST] Bad (+1 more incidents)")
+        );
         assert_eq!(e["payload"]["severity"], json!("critical"));
         assert_eq!(e["payload"]["source"], json!("Hookwise / Alpha"));
-        assert_eq!(e["links"], json!([{"href": "https://security.microsoft.com/x", "text": "Bad"}]));
+        assert_eq!(
+            e["links"],
+            json!([{"href": "https://security.microsoft.com/x", "text": "Bad"}])
+        );
         assert!(build_pagerduty_event(&payload, "a b").is_err());
-        assert_eq!(pd_timestamp(Some(&json!("2026-01-01T10:00:00Z"))), Some("2026-01-01T10:00:00Z".into()));
+        assert_eq!(
+            pd_timestamp(Some(&json!("2026-01-01T10:00:00Z"))),
+            Some("2026-01-01T10:00:00Z".into())
+        );
         assert_eq!(pd_timestamp(Some(&json!("2026-01-01T10:00:00"))), None);
     }
 
@@ -2035,40 +2845,104 @@ mod tests {
         let (headers, body) = build_request(&attempt, 1700000000).unwrap();
         let mut mac = Hmac::<Sha256>::new_from_slice(b"s3cret").unwrap();
         mac.update(b"1700000000.{}");
-        assert_eq!(headers.last().unwrap().1, format!("sha256={}", hex::encode(mac.finalize().into_bytes())));
+        assert_eq!(
+            headers.last().unwrap().1,
+            format!("sha256={}", hex::encode(mac.finalize().into_bytes()))
+        );
         assert_eq!(body, b"{}");
     }
 
     #[test]
     fn wire_format_and_outcomes() {
-        let h = vec![("Content-Type".to_string(), "application/json".to_string()), ("Host".to_string(), "example.com".to_string())];
+        let h = vec![
+            ("Content-Type".to_string(), "application/json".to_string()),
+            ("Host".to_string(), "example.com".to_string()),
+        ];
         assert_eq!(request_bytes("/hook?a=1", &h, b"{}"), b"POST /hook?a=1 HTTP/1.1\r\nAccept-Encoding: identity\r\nContent-Length: 2\r\nContent-Type: application/json\r\nHost: example.com\r\n\r\n{}".to_vec());
         assert_eq!(outcome(1, Ok(204)).status, "delivered");
         assert_eq!(outcome(1, Ok(503)).status, "pending");
         assert_eq!(outcome(5, Ok(503)).status, "failed");
-        assert_eq!(outcome(1, Ok(404)), Outcome { status: "failed", response_status: Some(404), error_message: Some("Empfänger antwortete mit HTTP 404.".into()) });
+        assert_eq!(
+            outcome(1, Ok(404)),
+            Outcome {
+                status: "failed",
+                response_status: Some(404),
+                error_message: Some("Empfänger antwortete mit HTTP 404.".into())
+            }
+        );
         assert_eq!(outcome(1, Err(VALUE_ERROR)).status, "failed");
-        assert_eq!(outcome(1, Err(send_err("gaierror"))).error_message.as_deref(), Some("Zustellung fehlgeschlagen (gaierror)."));
+        assert_eq!(
+            outcome(1, Err(send_err("gaierror")))
+                .error_message
+                .as_deref(),
+            Some("Zustellung fehlgeschlagen (gaierror).")
+        );
     }
 
     #[test]
     fn maintenance_tenants_and_fnmatch() {
-        let now = DateTime::parse_from_rfc3339("2026-11-30T10:30:00Z").unwrap().with_timezone(&Utc);
-        assert!(is_in_maintenance(Some(r#"[{"type": "once", "start": "2026-11-30T10:00:00Z", "end": "2026-11-30T11:00:00+00:00"}]"#), now));
-        assert!(!is_in_maintenance(Some(r#"[{"type": "once", "start": "2026-11-30T10:00:00", "end": "2026-11-30T11:00:00"}]"#), now));
-        assert!(is_in_maintenance(Some(r#"[{"type": "weekly", "days": ["Mon"], "start": "10:00", "end": "11:00"}]"#), now));
-        assert!(!is_in_maintenance(Some(r#"[{"type": "weekly", "days": ["Tue"], "start": "10:00", "end": "11:00"}]"#), now));
-        assert!(is_in_maintenance(Some(r#"[{"type": "daily", "start": "22:00", "end": "11:00"}]"#), now));
-        assert!(!is_in_maintenance(Some(r#"[5, {"type": "daily", "start": "00:00", "end": "23:59"}]"#), now));
-        assert_eq!(normalize_tenant_match_value(" HTTPS://Contoso.COM./x "), "contoso.com");
+        let now = DateTime::parse_from_rfc3339("2026-11-30T10:30:00Z")
+            .unwrap()
+            .with_timezone(&Utc);
+        assert!(is_in_maintenance(
+            Some(
+                r#"[{"type": "once", "start": "2026-11-30T10:00:00Z", "end": "2026-11-30T11:00:00+00:00"}]"#
+            ),
+            now
+        ));
+        assert!(!is_in_maintenance(
+            Some(
+                r#"[{"type": "once", "start": "2026-11-30T10:00:00", "end": "2026-11-30T11:00:00"}]"#
+            ),
+            now
+        ));
+        assert!(is_in_maintenance(
+            Some(r#"[{"type": "weekly", "days": ["Mon"], "start": "10:00", "end": "11:00"}]"#),
+            now
+        ));
+        assert!(!is_in_maintenance(
+            Some(r#"[{"type": "weekly", "days": ["Tue"], "start": "10:00", "end": "11:00"}]"#),
+            now
+        ));
+        assert!(is_in_maintenance(
+            Some(r#"[{"type": "daily", "start": "22:00", "end": "11:00"}]"#),
+            now
+        ));
+        assert!(!is_in_maintenance(
+            Some(r#"[5, {"type": "daily", "start": "00:00", "end": "23:59"}]"#),
+            now
+        ));
+        assert_eq!(
+            normalize_tenant_match_value(" HTTPS://Contoso.COM./x "),
+            "contoso.com"
+        );
         assert_eq!(normalize_tenant_match_value("user@Straße.de"), "strasse.de");
         assert!(fnmatchcase("a.contoso.com", "*.contoso.com"));
         assert!(fnmatchcase("b", "[a-c]") && !fnmatchcase("b", "[!a-c]") && fnmatchcase("[", "["));
-        let maps = vec![("*.contoso.com".to_string(), "C1".to_string()), ("x.contoso.com".to_string(), "C2".to_string()), ("*contoso.com".to_string(), "C1".to_string())];
-        assert_eq!(global_mapping_for_tenant("x.contoso.com", &maps), Some("C2".into()));
-        assert_eq!(global_mapping_for_tenant("y.contoso.com", &maps), Some("C1".into()));
+        let maps = vec![
+            ("*.contoso.com".to_string(), "C1".to_string()),
+            ("x.contoso.com".to_string(), "C2".to_string()),
+            ("*contoso.com".to_string(), "C1".to_string()),
+        ];
+        assert_eq!(
+            global_mapping_for_tenant("x.contoso.com", &maps),
+            Some("C2".into())
+        );
+        assert_eq!(
+            global_mapping_for_tenant("y.contoso.com", &maps),
+            Some("C1".into())
+        );
         assert_eq!(cw_company("Server #CW-ACME1 down"), Some("ACME1".into()));
         assert_eq!(cw_company("#CW-"), None);
-        assert_eq!(fromisoformat("2026-11-30 10:00:00.5+01:00"), Ok((NaiveDate::from_ymd_opt(2026, 11, 30).unwrap().and_hms_micro_opt(10, 0, 0, 500000).unwrap(), Some(3600))));
+        assert_eq!(
+            fromisoformat("2026-11-30 10:00:00.5+01:00"),
+            Ok((
+                NaiveDate::from_ymd_opt(2026, 11, 30)
+                    .unwrap()
+                    .and_hms_micro_opt(10, 0, 0, 500000)
+                    .unwrap(),
+                Some(3600)
+            ))
+        );
     }
 }

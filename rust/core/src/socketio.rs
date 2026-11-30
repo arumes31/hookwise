@@ -51,7 +51,11 @@ async fn live(app: Arc<App>) -> &'static Live {
         let on_connect = move |s: SocketRef| {
             let reg = reg.clone();
             async move {
-                let room = reg.lock().expect("registry").get(&s.id.to_string()).map(|c| c.room);
+                let room = reg
+                    .lock()
+                    .expect("registry")
+                    .get(&s.id.to_string())
+                    .map(|c| c.room);
                 if let Some(room) = room {
                     s.join(room);
                 }
@@ -61,7 +65,10 @@ async fn live(app: Arc<App>) -> &'static Live {
                 });
             }
         };
-        io.ns("/", on_connect.with(refuse_unauthorised(app.clone(), registry.clone())));
+        io.ns(
+            "/",
+            on_connect.with(refuse_unauthorised(app.clone(), registry.clone())),
+        );
         tokio::spawn(forward_events(app.clone(), io.clone()));
         tokio::spawn(sweep(app, io, registry));
         Live { svc }
@@ -71,14 +78,26 @@ async fn live(app: Arc<App>) -> &'static Live {
 
 /// Connect middleware: refuse before the namespace connect is acknowledged, like returning
 /// False from Flask-SocketIO's connect handler.
-fn refuse_unauthorised(app: Arc<App>, registry: Registry) -> impl Fn(SocketRef) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), anyhow::Error>> + Send>> + Clone + Send + Sync + 'static {
+fn refuse_unauthorised(
+    app: Arc<App>,
+    registry: Registry,
+) -> impl Fn(
+    SocketRef,
+) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), anyhow::Error>> + Send>>
++ Clone
++ Send
++ Sync
++ 'static {
     move |s: SocketRef| {
         let (app, registry) = (app.clone(), registry.clone());
         Box::pin(async move {
             let parts = s.req_parts().clone();
             match authorize(&app, &parts).await {
                 Some((_, conn)) => {
-                    registry.lock().expect("registry").insert(s.id.to_string(), conn);
+                    registry
+                        .lock()
+                        .expect("registry")
+                        .insert(s.id.to_string(), conn);
                     Ok(())
                 }
                 None => Err(anyhow::anyhow!("Connection rejected by server")),
@@ -88,7 +107,10 @@ fn refuse_unauthorised(app: Arc<App>, registry: Registry) -> impl Fn(SocketRef) 
 }
 
 /// `authorize_live_connection` with the handshake request's cookie and address.
-async fn authorize(app: &Arc<App>, parts: &axum::http::request::Parts) -> Option<(&'static str, Conn)> {
+async fn authorize(
+    app: &Arc<App>,
+    parts: &axum::http::request::Parts,
+) -> Option<(&'static str, Conn)> {
     let mut cx = Ctx::for_socket(app.clone(), parts);
     if !crate::auth::client_ip_trusted(&cx.remote_addr) {
         return None;
@@ -96,15 +118,31 @@ async fn authorize(app: &Arc<App>, parts: &axum::http::request::Parts) -> Option
     if !cx.session.contains("user_id") || !crate::user_sessions::ensure(&mut cx).await {
         return None;
     }
-    if !crate::rbac::has_permission(&mut cx, "dashboard:read").await.ok()? {
+    if !crate::rbac::has_permission(&mut cx, "dashboard:read")
+        .await
+        .ok()?
+    {
         return None;
     }
-    let room = if crate::rbac::has_permission(&mut cx, "history:read").await.ok()? { LIVE_PAYLOAD_ROOM } else { LIVE_ROOM };
-    let id = |v: Option<&Json>| v.filter(|v| crate::rbac::truthy(v)).map(|v| v.as_str().map_or_else(|| v.to_string(), str::to_string));
+    let room = if crate::rbac::has_permission(&mut cx, "history:read")
+        .await
+        .ok()?
+    {
+        LIVE_PAYLOAD_ROOM
+    } else {
+        LIVE_ROOM
+    };
+    let id = |v: Option<&Json>| {
+        v.filter(|v| crate::rbac::truthy(v))
+            .map(|v| v.as_str().map_or_else(|| v.to_string(), str::to_string))
+    };
     let conn = Conn {
         user_id: id(cx.session.peek("user_id")).unwrap_or_default(),
         session_id: id(cx.session.peek("session_id")),
-        started_at: cx.session.peek(crate::user_sessions::SESSION_STARTED_AT).and_then(Json::as_f64),
+        started_at: cx
+            .session
+            .peek(crate::user_sessions::SESSION_STARTED_AT)
+            .and_then(Json::as_f64),
         room,
     };
     Some((room, conn))
@@ -112,7 +150,9 @@ async fn authorize(app: &Arc<App>, parts: &axum::http::request::Parts) -> Option
 
 /// `connection_room` for an established socket.
 async fn connection_room(app: &App, c: &Conn) -> anyhow::Result<Option<&'static str>> {
-    let Some(user) = crate::models::User::get(&app.db, &c.user_id).await? else { return Ok(None) };
+    let Some(user) = crate::models::User::get(&app.db, &c.user_id).await? else {
+        return Ok(None);
+    };
     if !user.aktiv() {
         return Ok(None);
     }
@@ -122,17 +162,30 @@ async fn connection_room(app: &App, c: &Conn) -> anyhow::Result<Option<&'static 
     {
         return Ok(None);
     }
-    if crate::user_sessions::session_superseded(&mut r, &c.user_id, c.session_id.as_deref(), c.started_at).await {
+    if crate::user_sessions::session_superseded(
+        &mut r,
+        &c.user_id,
+        c.session_id.as_deref(),
+        c.started_at,
+    )
+    .await
+    {
         return Ok(None);
     }
     if app.rbac_mode() == "off" {
         return Ok(Some(LIVE_PAYLOAD_ROOM));
     }
-    let perms = crate::rbac::resolve_permissions(&app.db, &user).await.unwrap_or_default();
+    let perms = crate::rbac::resolve_permissions(&app.db, &user)
+        .await
+        .unwrap_or_default();
     if !perms.contains("dashboard:read") {
         return Ok(None);
     }
-    Ok(Some(if perms.contains("history:read") { LIVE_PAYLOAD_ROOM } else { LIVE_ROOM }))
+    Ok(Some(if perms.contains("history:read") {
+        LIVE_PAYLOAD_ROOM
+    } else {
+        LIVE_ROOM
+    }))
 }
 
 async fn sweep(app: Arc<App>, io: SocketIo, registry: Registry) {
@@ -142,7 +195,17 @@ async fn sweep(app: Arc<App>, io: SocketIo, registry: Registry) {
             .lock()
             .expect("registry")
             .iter()
-            .map(|(k, c)| (k.clone(), Conn { user_id: c.user_id.clone(), session_id: c.session_id.clone(), started_at: c.started_at, room: c.room }))
+            .map(|(k, c)| {
+                (
+                    k.clone(),
+                    Conn {
+                        user_id: c.user_id.clone(),
+                        session_id: c.session_id.clone(),
+                        started_at: c.started_at,
+                        room: c.room,
+                    },
+                )
+            })
             .collect();
         for (sid, conn) in snapshot {
             let room = match connection_room(&app, &conn).await {
@@ -152,7 +215,10 @@ async fn sweep(app: Arc<App>, io: SocketIo, registry: Registry) {
                     None
                 }
             };
-            let socket = sid.parse().ok().and_then(|id| io.of("/").and_then(|ns| ns.get_socket(id)));
+            let socket = sid
+                .parse()
+                .ok()
+                .and_then(|id| io.of("/").and_then(|ns| ns.get_socket(id)));
             match room {
                 None => {
                     registry.lock().expect("registry").remove(&sid);
@@ -185,7 +251,9 @@ async fn forward_events(app: Arc<App>, io: SocketIo) {
             let mut stream = pubsub.on_message();
             while let Some(msg) = futures_util::StreamExt::next(&mut stream).await {
                 let raw: String = msg.get_payload()?;
-                let Ok(mut event) = serde_json::from_str::<Json>(&raw) else { continue };
+                let Ok(mut event) = serde_json::from_str::<Json>(&raw) else {
+                    continue;
+                };
                 let _ = io.to(LIVE_PAYLOAD_ROOM).emit("new_log", &event).await;
                 event["payload"] = Json::Null;
                 let _ = io.to(LIVE_ROOM).emit("new_log", &event).await;
@@ -202,22 +270,45 @@ async fn forward_events(app: Arc<App>, io: SocketIo) {
 
 /// python-engineio's origin check: unset SOCKETIO_ALLOWED_ORIGINS means the page's own origin.
 fn origin_allowed(req: &Request) -> bool {
-    let Some(origin) = req.headers().get("origin").and_then(|v| v.to_str().ok()) else { return true };
+    let Some(origin) = req.headers().get("origin").and_then(|v| v.to_str().ok()) else {
+        return true;
+    };
     let raw = std::env::var("SOCKETIO_ALLOWED_ORIGINS").unwrap_or_default();
     let raw = raw.trim();
     if raw == "*" {
         return true;
     }
-    let configured: Vec<String> = raw.split(',').map(|o| o.trim().to_string()).filter(|o| !o.is_empty()).collect();
+    let configured: Vec<String> = raw
+        .split(',')
+        .map(|o| o.trim().to_string())
+        .filter(|o| !o.is_empty())
+        .collect();
     if !configured.is_empty() {
         return configured.iter().any(|o| o == origin);
     }
-    let h = |k: &str| req.headers().get(k).and_then(|v| v.to_str().ok()).map(str::to_string);
+    let h = |k: &str| {
+        req.headers()
+            .get(k)
+            .and_then(|v| v.to_str().ok())
+            .map(str::to_string)
+    };
     let Some(host) = h("host") else { return false };
     let mut allowed = vec![format!("http://{host}")];
     if h("x-forwarded-proto").is_some() || h("x-forwarded-host").is_some() {
-        let scheme = h("x-forwarded-proto").unwrap_or_else(|| "http".into()).split(',').next().unwrap_or("").trim().to_string();
-        let fhost = h("x-forwarded-host").unwrap_or(host).split(',').next().unwrap_or("").trim().to_string();
+        let scheme = h("x-forwarded-proto")
+            .unwrap_or_else(|| "http".into())
+            .split(',')
+            .next()
+            .unwrap_or("")
+            .trim()
+            .to_string();
+        let fhost = h("x-forwarded-host")
+            .unwrap_or(host)
+            .split(',')
+            .next()
+            .unwrap_or("")
+            .trim()
+            .to_string();
         allowed.push(format!("{scheme}://{fhost}"));
     }
     allowed.iter().any(|o| o == origin)
@@ -226,8 +317,15 @@ fn origin_allowed(req: &Request) -> bool {
 /// Answer a `/socket.io/` request (polling or WebSocket upgrade).
 pub async fn handle(app: Arc<App>, req: Request) -> Response {
     if !origin_allowed(&req) {
-        let mut r = (axum::http::StatusCode::BAD_REQUEST, "\"Not an accepted origin.\"").into_response();
-        r.headers_mut().insert("content-type", axum::http::HeaderValue::from_static("text/plain"));
+        let mut r = (
+            axum::http::StatusCode::BAD_REQUEST,
+            "\"Not an accepted origin.\"",
+        )
+            .into_response();
+        r.headers_mut().insert(
+            "content-type",
+            axum::http::HeaderValue::from_static("text/plain"),
+        );
         return r;
     }
     let live = live(app).await;

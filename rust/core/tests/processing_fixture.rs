@@ -15,7 +15,9 @@ fn jsonpath_matches_jsonpath_ng() {
     for case in f["jsonpath"].as_array().unwrap() {
         let path = case[0].as_str().unwrap();
         let want = case[1].as_str().map(str::to_string);
-        let got = jsonpath::resolve(data, path).filter(|v| !v.is_null() || want.as_deref() == Some("None")).map(jsonpath::py_str);
+        let got = jsonpath::resolve(data, path)
+            .filter(|v| !v.is_null() || want.as_deref() == Some("None"))
+            .map(jsonpath::py_str);
         assert_eq!(got, want, "path {path:?}");
     }
 }
@@ -30,10 +32,19 @@ fn routing_matches_python() {
     }
     for case in f["rules"].as_array().unwrap() {
         let (o, m) = routing::apply_rules(data, case[0].as_str());
-        assert_eq!(Json::Array(vec![Json::Object(o), Json::Array(m)]), case[1], "rules {}", case[0]);
+        assert_eq!(
+            Json::Array(vec![Json::Object(o), Json::Array(m)]),
+            case[1],
+            "rules {}",
+            case[0]
+        );
     }
     for case in f["regex"].as_array().unwrap() {
-        assert_eq!(routing::regex_matches(case[0].as_str().unwrap(), case[1].as_str().unwrap()), case[2].as_bool().unwrap(), "regex {case}");
+        assert_eq!(
+            routing::regex_matches(case[0].as_str().unwrap(), case[1].as_str().unwrap()),
+            case[2].as_bool().unwrap(),
+            "regex {case}"
+        );
     }
 }
 
@@ -41,14 +52,29 @@ fn routing_matches_python() {
 fn cipp_and_hints_match_python() {
     let f = fixture();
     for case in f["cipp"].as_array().unwrap() {
-        assert_eq!(cipp::format_results(&case[0]), case[1].as_str().unwrap(), "cipp {}", case[0]);
+        assert_eq!(
+            cipp::format_results(&case[0]),
+            case[1].as_str().unwrap(),
+            "cipp {}",
+            case[0]
+        );
     }
     for case in f["hints"].as_array().unwrap() {
         let mapped: Map<String, Json> = case[1].as_object().cloned().unwrap_or_default();
-        let h = configuration::extract_hints(&case[0], &mapped, case[2].as_str().unwrap(), case[3].as_str().unwrap());
+        let h = configuration::extract_hints(
+            &case[0],
+            &mapped,
+            case[2].as_str().unwrap(),
+            case[3].as_str().unwrap(),
+        );
         for field in configuration::FIELDS {
             let got: Vec<Json> = h.field(field).iter().map(|c| c.to_json()).collect();
-            assert_eq!(Json::Array(got), case[4][field], "hints {field} for {}", case[0]);
+            assert_eq!(
+                Json::Array(got),
+                case[4][field],
+                "hints {field} for {}",
+                case[0]
+            );
         }
     }
 }

@@ -9,7 +9,15 @@ pub const CHANNEL: &str = "hookwise:live";
 
 /// `mask_secrets`: replace values under sensitive keys with "***", recursively.
 pub fn mask_secrets(v: &Json) -> Json {
-    const PARTS: [&str; 7] = ["password", "secret", "token", "key", "auth", "authorization", "bearer"];
+    const PARTS: [&str; 7] = [
+        "password",
+        "secret",
+        "token",
+        "key",
+        "auth",
+        "authorization",
+        "bearer",
+    ];
     match v {
         Json::Array(items) => Json::Array(items.iter().map(mask_secrets).collect()),
         Json::Object(m) => Json::Object(
@@ -32,7 +40,14 @@ pub fn mask_secrets(v: &Json) -> Json {
 }
 
 /// `log_to_web(message, level, config_name, data, ticket_id)`; `data` is a dict or a JSON string.
-pub async fn log_to_web(redis: &redis::aio::ConnectionManager, message: &str, level: &str, config_name: &str, data: Option<&Json>, ticket_id: Option<i64>) {
+pub async fn log_to_web(
+    redis: &redis::aio::ConnectionManager,
+    message: &str,
+    level: &str,
+    config_name: &str,
+    data: Option<&Json>,
+    ticket_id: Option<i64>,
+) {
     let payload = match data {
         None => Json::Null,
         Some(Json::String(s)) => match crate::pyjson::loads(s) {
@@ -51,7 +66,13 @@ pub async fn log_to_web(redis: &redis::aio::ConnectionManager, message: &str, le
         "ticket_id": ticket_id,
     });
     let mut r = redis.clone();
-    if let Err(e) = r.publish::<_, _, ()>(CHANNEL, crate::pyjson::dumps(&event, crate::pyjson::COMPACT)).await {
+    if let Err(e) = r
+        .publish::<_, _, ()>(
+            CHANNEL,
+            crate::pyjson::dumps(&event, crate::pyjson::COMPACT),
+        )
+        .await
+    {
         tracing::debug!("live event not published: {e}");
     }
 }

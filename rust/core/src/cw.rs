@@ -21,10 +21,19 @@ pub struct CwError {
 
 impl CwError {
     fn new(type_name: &'static str, message: impl Into<String>) -> CwError {
-        CwError { type_name, message: message.into(), retryable: None, outcome_unknown: false, retry_after_seconds: None }
+        CwError {
+            type_name,
+            message: message.into(),
+            retryable: None,
+            outcome_unknown: false,
+            retry_after_seconds: None,
+        }
     }
     pub fn not_found(ticket_id: i64) -> CwError {
-        CwError::new("TicketNotFoundError", format!("Ticket {ticket_id} not found"))
+        CwError::new(
+            "TicketNotFoundError",
+            format!("Ticket {ticket_id} not found"),
+        )
     }
     pub fn is_not_found(&self) -> bool {
         self.type_name == "TicketNotFoundError"
@@ -72,42 +81,107 @@ impl HttpResp {
         if self.status < 400 {
             return Ok(());
         }
-        let kind = if self.status < 500 { "Client Error" } else { "Server Error" };
-        Err(ReqErr { status: Some(self.status), body: Some(self.text()), connect: false, message: format!("{} {kind}: {} for url: {}", self.status, self.reason, self.url) })
+        let kind = if self.status < 500 {
+            "Client Error"
+        } else {
+            "Server Error"
+        };
+        Err(ReqErr {
+            status: Some(self.status),
+            body: Some(self.text()),
+            connect: false,
+            message: format!(
+                "{} {kind}: {} for url: {}",
+                self.status, self.reason, self.url
+            ),
+        })
     }
     /// `response.json()`; a decode error is a RequestException (requests.JSONDecodeError).
     fn json(&self) -> Result<Json, ReqErr> {
         let text = String::from_utf8_lossy(&self.body);
-        crate::pyjson::loads(text.trim_start_matches('\u{feff}')).map_err(|e| ReqErr { status: None, body: None, connect: false, message: json_error_message(&e) })
+        crate::pyjson::loads(text.trim_start_matches('\u{feff}')).map_err(|e| ReqErr {
+            status: None,
+            body: None,
+            connect: false,
+            message: json_error_message(&e),
+        })
     }
 }
 
 /// `json.JSONDecodeError` text for the common cases.
 fn json_error_message(e: &serde_json::Error) -> String {
-    format!("Expecting value: line {} column {} (char {})", e.line(), e.column(), e.column().saturating_sub(1))
+    format!(
+        "Expecting value: line {} column {} (char {})",
+        e.line(),
+        e.column(),
+        e.column().saturating_sub(1)
+    )
 }
 
 const QUOTA_ALIASES: [(&str, [&str; 4]); 3] = [
-    ("limit", ["x-ratelimit-limit", "ratelimit-limit", "x-rate-limit-limit", "x-quota-limit"]),
-    ("remaining", ["x-ratelimit-remaining", "ratelimit-remaining", "x-rate-limit-remaining", "x-quota-remaining"]),
-    ("reset", ["x-ratelimit-reset", "ratelimit-reset", "x-rate-limit-reset", "x-quota-reset"]),
+    (
+        "limit",
+        [
+            "x-ratelimit-limit",
+            "ratelimit-limit",
+            "x-rate-limit-limit",
+            "x-quota-limit",
+        ],
+    ),
+    (
+        "remaining",
+        [
+            "x-ratelimit-remaining",
+            "ratelimit-remaining",
+            "x-rate-limit-remaining",
+            "x-quota-remaining",
+        ],
+    ),
+    (
+        "reset",
+        [
+            "x-ratelimit-reset",
+            "ratelimit-reset",
+            "x-rate-limit-reset",
+            "x-quota-reset",
+        ],
+    ),
 ];
-const CONFIGURATION_QUERY_FIELDS: [&str; 7] = ["id", "deviceIdentifier", "serialNumber", "macAddress", "tagNumber", "ipAddress", "name"];
-const CONFIGURATION_RESPONSE_FIELDS: &str = "id,name,company,deviceIdentifier,serialNumber,macAddress,tagNumber,ipAddress,activeFlag";
+const CONFIGURATION_QUERY_FIELDS: [&str; 7] = [
+    "id",
+    "deviceIdentifier",
+    "serialNumber",
+    "macAddress",
+    "tagNumber",
+    "ipAddress",
+    "name",
+];
+const CONFIGURATION_RESPONSE_FIELDS: &str =
+    "id,name,company,deviceIdentifier,serialNumber,macAddress,tagNumber,ipAddress,activeFlag";
 const MAX_CONFIGURATION_MATCH_CRITERIA: usize = 16;
 const MAX_CONFIGURATION_MATCH_RESULTS: i64 = 129;
 
 static HTTP: LazyLock<reqwest::Client> = LazyLock::new(|| {
     reqwest::Client::builder()
-        .connect_timeout(Duration::from_secs_f64(env_timeout("CW_CONNECT_TIMEOUT", 5.0)))
-        .read_timeout(Duration::from_secs_f64(env_timeout("CW_READ_TIMEOUT", 30.0)))
+        .connect_timeout(Duration::from_secs_f64(env_timeout(
+            "CW_CONNECT_TIMEOUT",
+            5.0,
+        )))
+        .read_timeout(Duration::from_secs_f64(env_timeout(
+            "CW_READ_TIMEOUT",
+            30.0,
+        )))
         .redirect(reqwest::redirect::Policy::limited(30))
         .build()
         .expect("http client")
 });
 
 fn env_timeout(name: &str, default: f64) -> f64 {
-    std::env::var(name).ok().and_then(|v| crate::pyint::parse_float(&v)).unwrap_or(default).max(1.0)
+    std::env::var(name)
+        .ok()
+        .and_then(|v| crate::pyint::parse_float(&v))
+        .unwrap_or(default)
+        .max(1.0)
 }
 
 fn env(name: &str) -> Option<String> {
@@ -119,7 +193,9 @@ pub fn quote_plus(s: &str) -> String {
     let mut out = String::new();
     for b in s.as_bytes() {
         match *b {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'_' | b'.' | b'-' | b'~' => out.push(*b as char),
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'_' | b'.' | b'-' | b'~' => {
+                out.push(*b as char)
+            }
             b' ' => out.push('+'),
             other => out.push_str(&format!("%{other:02X}")),
         }
@@ -128,7 +204,11 @@ pub fn quote_plus(s: &str) -> String {
 }
 
 fn encode_params(params: &[(&str, String)]) -> String {
-    params.iter().map(|(k, v)| format!("{}={}", quote_plus(k), quote_plus(v))).collect::<Vec<_>>().join("&")
+    params
+        .iter()
+        .map(|(k, v)| format!("{}={}", quote_plus(k), quote_plus(v)))
+        .collect::<Vec<_>>()
+        .join("&")
 }
 
 /// Python `str.replace("'", "''")`.
@@ -163,7 +243,8 @@ impl Client {
             }
         }
         Client {
-            base_url: env("CW_URL").unwrap_or_else(|| "https://api-na.myconnectwise.net/v4_6_release/apis/3.0".into()),
+            base_url: env("CW_URL")
+                .unwrap_or_else(|| "https://api-na.myconnectwise.net/v4_6_release/apis/3.0".into()),
             status_closed: env("CW_STATUS_CLOSED").unwrap_or_else(|| "Closed".into()),
             status_new: env("CW_STATUS_NEW").unwrap_or_else(|| "New".into()),
             service_board_name: env("CW_SERVICE_BOARD").unwrap_or_else(|| "Service Board".into()),
@@ -172,7 +253,12 @@ impl Client {
         }
     }
 
-    async fn send_once(&self, method: &reqwest::Method, url: &str, body: Option<&Json>) -> Result<HttpResp, ReqErr> {
+    async fn send_once(
+        &self,
+        method: &reqwest::Method,
+        url: &str,
+        body: Option<&Json>,
+    ) -> Result<HttpResp, ReqErr> {
         let mut req = HTTP.request(method.clone(), url);
         let mut has_ct = false;
         for (k, v) in &self.headers {
@@ -185,18 +271,43 @@ impl Client {
             }
             req = req.body(crate::pyjson::dumps(b, crate::pyjson::DUMPS));
         }
-        let resp = req.send().await.map_err(|e| ReqErr { status: None, body: None, connect: e.is_connect(), message: connection_message(url, &e) })?;
+        let resp = req.send().await.map_err(|e| ReqErr {
+            status: None,
+            body: None,
+            connect: e.is_connect(),
+            message: connection_message(url, &e),
+        })?;
         let status = resp.status();
         let headers = resp.headers().clone();
-        let body = resp.bytes().await.map_err(|e| ReqErr { status: None, body: None, connect: e.is_connect(), message: connection_message(url, &e) })?.to_vec();
+        let body = resp
+            .bytes()
+            .await
+            .map_err(|e| ReqErr {
+                status: None,
+                body: None,
+                connect: e.is_connect(),
+                message: connection_message(url, &e),
+            })?
+            .to_vec();
         self.capture_quota(&headers).await;
         let reason = status.canonical_reason().unwrap_or("").to_string();
-        Ok(HttpResp { status: status.as_u16(), reason, url: url.to_string(), body })
+        Ok(HttpResp {
+            status: status.as_u16(),
+            reason,
+            url: url.to_string(),
+            body,
+        })
     }
 
     /// One request through the urllib3 Retry policy: 5 retries, backoff factor 2, status
     /// retries for idempotent methods on 429/500/502/503/504, Retry-After respected.
-    async fn send(&self, method: reqwest::Method, path: &str, params: &[(&str, String)], body: Option<Json>) -> Result<HttpResp, ReqErr> {
+    async fn send(
+        &self,
+        method: reqwest::Method,
+        path: &str,
+        params: &[(&str, String)],
+        body: Option<Json>,
+    ) -> Result<HttpResp, ReqErr> {
         let mut url = format!("{}{path}", self.base_url);
         if !params.is_empty() {
             url.push(if url.contains('?') { '&' } else { '?' });
@@ -214,11 +325,23 @@ impl Client {
             errors += 1;
             if errors > 5 {
                 return Err(match attempt {
-                    Ok(r) => ReqErr { status: None, body: None, connect: false, message: max_retries_message(&url, &format!("ResponseError('too many {} error responses')", r.status)) },
+                    Ok(r) => ReqErr {
+                        status: None,
+                        body: None,
+                        connect: false,
+                        message: max_retries_message(
+                            &url,
+                            &format!("ResponseError('too many {} error responses')", r.status),
+                        ),
+                    },
                     Err(e) => e,
                 });
             }
-            let backoff = if errors <= 1 { 0.0 } else { (2.0 * 2f64.powi(errors as i32 - 1)).min(120.0) + rand::random::<f64>() * 0.1 };
+            let backoff = if errors <= 1 {
+                0.0
+            } else {
+                (2.0 * 2f64.powi(errors as i32 - 1)).min(120.0) + rand::random::<f64>() * 0.1
+            };
             tokio::time::sleep(Duration::from_secs_f64(backoff)).await;
         }
     }
@@ -228,25 +351,60 @@ impl Client {
             let value = aliases.iter().find_map(|a| {
                 let raw = headers.get(*a)?.to_str().ok()?;
                 let f = crate::pyint::parse_float(raw)?;
-                f.is_finite().then(|| if f.fract() == 0.0 { format!("{}", f as i128) } else { crate::pyjson::float_repr(f) })
+                f.is_finite().then(|| {
+                    if f.fract() == 0.0 {
+                        format!("{}", f as i128)
+                    } else {
+                        crate::pyjson::float_repr(f)
+                    }
+                })
             });
             if let Some(v) = value {
                 let mut r = self.redis.clone();
-                let _: redis::RedisResult<()> = r.set_ex(format!("hookwise:cw:quota:{metric}"), v, 3600).await;
+                let _: redis::RedisResult<()> = r
+                    .set_ex(format!("hookwise:cw:quota:{metric}"), v, 3600)
+                    .await;
             }
         }
     }
 
-    pub async fn find_open_ticket(&self, summary: &str, close_status: Option<&str>, company: Option<&str>) -> Result<Option<Json>, CwError> {
-        let mut excluded = vec![self.status_closed.clone(), "Cancelled".into(), "Completed".into()];
+    pub async fn find_open_ticket(
+        &self,
+        summary: &str,
+        close_status: Option<&str>,
+        company: Option<&str>,
+    ) -> Result<Option<Json>, CwError> {
+        let mut excluded = vec![
+            self.status_closed.clone(),
+            "Cancelled".into(),
+            "Completed".into(),
+        ];
         if let Some(c) = close_status.filter(|c| !c.is_empty()) {
             excluded.push(c.to_string());
         }
-        let status_clauses = excluded.iter().map(|s| format!("status/name != '{}'", sq(s))).collect::<Vec<_>>().join(" AND ");
-        let company_clause = company.filter(|c| !c.is_empty()).map_or(String::new(), |c| format!("company/identifier = '{}' AND ", sq(c)));
-        let conditions = format!("closedFlag=false AND {company_clause}{status_clauses} AND summary contains '{}'", sq(summary));
+        let status_clauses = excluded
+            .iter()
+            .map(|s| format!("status/name != '{}'", sq(s)))
+            .collect::<Vec<_>>()
+            .join(" AND ");
+        let company_clause = company
+            .filter(|c| !c.is_empty())
+            .map_or(String::new(), |c| {
+                format!("company/identifier = '{}' AND ", sq(c))
+            });
+        let conditions = format!(
+            "closedFlag=false AND {company_clause}{status_clauses} AND summary contains '{}'",
+            sq(summary)
+        );
         let res: Result<Json, ReqErr> = async {
-            let r = self.send(reqwest::Method::GET, "/service/tickets", &[("conditions", conditions), ("pageSize", "1".into())], None).await?;
+            let r = self
+                .send(
+                    reqwest::Method::GET,
+                    "/service/tickets",
+                    &[("conditions", conditions), ("pageSize", "1".into())],
+                    None,
+                )
+                .await?;
             r.raise_for_status()?;
             r.json()
         }
@@ -256,7 +414,10 @@ impl Client {
             Ok(_) => Ok(None),
             Err(e) => {
                 tracing::error!("Error finding ticket: {}", e.message);
-                Err(CwError::new("TicketRequestError", "Unable to determine whether an open ticket exists"))
+                Err(CwError::new(
+                    "TicketRequestError",
+                    "Unable to determine whether an open ticket exists",
+                ))
             }
         }
     }
@@ -264,9 +425,21 @@ impl Client {
     /// `get_ticket`: the ticket JSON (any JSON value), TicketNotFoundError or TicketRequestError.
     pub async fn get_ticket(&self, ticket_id: i64) -> Result<Json, CwError> {
         let res: Result<Json, ReqErr> = async {
-            let r = self.send(reqwest::Method::GET, &format!("/service/tickets/{ticket_id}"), &[], None).await?;
+            let r = self
+                .send(
+                    reqwest::Method::GET,
+                    &format!("/service/tickets/{ticket_id}"),
+                    &[],
+                    None,
+                )
+                .await?;
             if r.status == 404 {
-                return Err(ReqErr { status: Some(404), body: None, connect: false, message: String::new() });
+                return Err(ReqErr {
+                    status: Some(404),
+                    body: None,
+                    connect: false,
+                    message: String::new(),
+                });
             }
             r.raise_for_status()?;
             r.json()
@@ -284,13 +457,32 @@ impl Client {
 
     /// `_build_ticket_payload`; the optional values are the Python objects routing produced.
     #[allow(clippy::too_many_arguments)]
-    pub fn build_ticket_payload(&self, summary: &str, description: &str, company_id: Option<&str>, board: Option<&Json>, status: Option<&Json>, ticket_type: Option<&Json>, subtype: Option<&Json>, item: Option<&Json>, priority: Option<&Json>, severity: Option<&Json>, impact: Option<&Json>) -> Json {
+    pub fn build_ticket_payload(
+        &self,
+        summary: &str,
+        description: &str,
+        company_id: Option<&str>,
+        board: Option<&Json>,
+        status: Option<&Json>,
+        ticket_type: Option<&Json>,
+        subtype: Option<&Json>,
+        item: Option<&Json>,
+        priority: Option<&Json>,
+        severity: Option<&Json>,
+        impact: Option<&Json>,
+    ) -> Json {
         let truthy = |v: Option<&Json>| v.filter(|v| crate::jsonpath::truthy(v)).cloned();
         let mut p = serde_json::Map::new();
         p.insert("summary".into(), json!(summary));
         p.insert("recordType".into(), json!("ServiceTicket"));
-        p.insert("board".into(), json!({"name": truthy(board).unwrap_or_else(|| json!(self.service_board_name))}));
-        p.insert("status".into(), json!({"name": truthy(status).unwrap_or_else(|| json!(self.status_new))}));
+        p.insert(
+            "board".into(),
+            json!({"name": truthy(board).unwrap_or_else(|| json!(self.service_board_name))}),
+        );
+        p.insert(
+            "status".into(),
+            json!({"name": truthy(status).unwrap_or_else(|| json!(self.status_new))}),
+        );
         p.insert("initialDescription".into(), json!(description));
         if let Some(v) = truthy(ticket_type) {
             p.insert("type".into(), json!({"name": v}));
@@ -310,7 +502,10 @@ impl Client {
         if let Some(v) = truthy(impact) {
             p.insert("impact".into(), v);
         }
-        let target = company_id.filter(|c| !c.is_empty()).map(str::to_string).or_else(|| env("CW_DEFAULT_COMPANY_ID").filter(|c| !c.is_empty()));
+        let target = company_id
+            .filter(|c| !c.is_empty())
+            .map(str::to_string)
+            .or_else(|| env("CW_DEFAULT_COMPANY_ID").filter(|c| !c.is_empty()));
         if let Some(t) = target {
             p.insert("company".into(), json!({"identifier": t}));
         }
@@ -320,21 +515,35 @@ impl Client {
     /// `create_ticket(...)`: the created ticket JSON, or a typed failure.
     pub async fn create_ticket(&self, payload: Json, monitor_name: &str) -> Result<Json, CwError> {
         let res: Result<Json, ReqErr> = async {
-            let r = self.send(reqwest::Method::POST, "/service/tickets", &[], Some(payload)).await?;
+            let r = self
+                .send(
+                    reqwest::Method::POST,
+                    "/service/tickets",
+                    &[],
+                    Some(payload),
+                )
+                .await?;
             r.raise_for_status()?;
             r.json()
         }
         .await;
         let e = match res {
             Ok(t) => {
-                tracing::info!("Created ticket #{} for {}", t.get("id").map_or("None".into(), crate::jsonpath::py_str), monitor_name.escape_default());
+                tracing::info!(
+                    "Created ticket #{} for {}",
+                    t.get("id").map_or("None".into(), crate::jsonpath::py_str),
+                    monitor_name.escape_default()
+                );
                 return Ok(t);
             }
             Err(e) => e,
         };
         tracing::error!("Error creating ticket: {}", e.message);
         let Some(status) = e.status else {
-            return Err(outcome_unknown("ConnectWise ticket creation outcome is unknown because no response was received".into()));
+            return Err(outcome_unknown(
+                "ConnectWise ticket creation outcome is unknown because no response was received"
+                    .into(),
+            ));
         };
         let mut detail = String::new();
         if let Some(Ok(data)) = e.body.as_deref().map(crate::pyjson::loads) {
@@ -348,7 +557,10 @@ impl Client {
                 detail = msgs.into_iter().take(3).collect::<Vec<_>>().join("; ");
             }
             if detail.is_empty()
-                && let Some(m) = data.as_object().and_then(|o| o.get("message")).filter(|m| crate::jsonpath::truthy(m))
+                && let Some(m) = data
+                    .as_object()
+                    .and_then(|o| o.get("message"))
+                    .filter(|m| crate::jsonpath::truthy(m))
             {
                 detail = crate::jsonpath::py_str(m).chars().take(500).collect();
             }
@@ -358,7 +570,9 @@ impl Client {
             message.push_str(&format!(": {detail}"));
         }
         if status == 408 || status == 409 || status >= 500 {
-            return Err(outcome_unknown(message.replace("rejected", "returned an ambiguous response for")));
+            return Err(outcome_unknown(
+                message.replace("rejected", "returned an ambiguous response for"),
+            ));
         }
         let mut err = CwError::new("TicketCreationRejected", message);
         err.retryable = Some(status == 425 || status == 429);
@@ -366,25 +580,63 @@ impl Client {
     }
 
     /// `close_ticket`: PATCH the status, then add the resolution note.
-    pub async fn close_ticket(&self, ticket_id: i64, resolution: &str, status_name: Option<&str>) -> Result<bool, CwError> {
-        let target = status_name.filter(|s| !s.is_empty()).unwrap_or(&self.status_closed).to_string();
+    pub async fn close_ticket(
+        &self,
+        ticket_id: i64,
+        resolution: &str,
+        status_name: Option<&str>,
+    ) -> Result<bool, CwError> {
+        let target = status_name
+            .filter(|s| !s.is_empty())
+            .unwrap_or(&self.status_closed)
+            .to_string();
         let patch = json!([{"op": "replace", "path": "/status/name", "value": target}]);
-        match self.send(reqwest::Method::PATCH, &format!("/service/tickets/{ticket_id}"), &[], Some(patch)).await {
+        match self
+            .send(
+                reqwest::Method::PATCH,
+                &format!("/service/tickets/{ticket_id}"),
+                &[],
+                Some(patch),
+            )
+            .await
+        {
             Ok(r) if r.status == 404 => return Err(CwError::not_found(ticket_id)),
             Ok(r) if !r.ok() => {
-                tracing::error!("Error closing ticket #{ticket_id} with status '{target}': {} - {}", r.status, r.text());
+                tracing::error!(
+                    "Error closing ticket #{ticket_id} with status '{target}': {} - {}",
+                    r.status,
+                    r.text()
+                );
                 return Ok(false);
             }
             Ok(_) => {}
             Err(e) => {
-                tracing::error!("Request exception closing ticket #{ticket_id}: {}", e.message);
+                tracing::error!(
+                    "Request exception closing ticket #{ticket_id}: {}",
+                    e.message
+                );
                 return Err(CwError::new("TicketRequestError", e.message));
             }
         }
         let note = json!({"text": resolution, "detailDescriptionFlag": true, "internalAnalysisFlag": false, "resolutionFlag": true});
-        match self.send(reqwest::Method::POST, &format!("/service/tickets/{ticket_id}/notes"), &[], Some(note)).await {
-            Ok(r) if r.status != 200 && r.status != 201 => tracing::error!("Error adding closing note to ticket #{ticket_id}: {} - {}", r.status, r.text()),
-            Err(e) => tracing::error!("Request exception adding closing note to ticket #{ticket_id}: {}", e.message),
+        match self
+            .send(
+                reqwest::Method::POST,
+                &format!("/service/tickets/{ticket_id}/notes"),
+                &[],
+                Some(note),
+            )
+            .await
+        {
+            Ok(r) if r.status != 200 && r.status != 201 => tracing::error!(
+                "Error adding closing note to ticket #{ticket_id}: {} - {}",
+                r.status,
+                r.text()
+            ),
+            Err(e) => tracing::error!(
+                "Request exception adding closing note to ticket #{ticket_id}: {}",
+                e.message
+            ),
             _ => {}
         }
         Ok(true)
@@ -392,14 +644,29 @@ impl Client {
 
     pub async fn add_ticket_note(&self, ticket_id: i64, text: &str, is_internal: bool) -> bool {
         let note = json!({"text": text, "detailDescriptionFlag": true, "internalAnalysisFlag": is_internal, "resolutionFlag": false});
-        match self.send(reqwest::Method::POST, &format!("/service/tickets/{ticket_id}/notes"), &[], Some(note)).await {
+        match self
+            .send(
+                reqwest::Method::POST,
+                &format!("/service/tickets/{ticket_id}/notes"),
+                &[],
+                Some(note),
+            )
+            .await
+        {
             Ok(r) if r.status == 200 || r.status == 201 => true,
             Ok(r) => {
-                tracing::error!("Error adding note to ticket #{ticket_id}: {} - {}", r.status, r.text());
+                tracing::error!(
+                    "Error adding note to ticket #{ticket_id}: {} - {}",
+                    r.status,
+                    r.text()
+                );
                 false
             }
             Err(e) => {
-                tracing::error!("Request exception adding note to ticket #{ticket_id}: {}", e.message);
+                tracing::error!(
+                    "Request exception adding note to ticket #{ticket_id}: {}",
+                    e.message
+                );
                 false
             }
         }
@@ -426,48 +693,79 @@ impl Client {
         self.list("/service/priorities", &[]).await
     }
     pub async fn get_board_statuses(&self, board_id: i64) -> Json {
-        self.list(&format!("/service/boards/{board_id}/statuses"), &[]).await
+        self.list(&format!("/service/boards/{board_id}/statuses"), &[])
+            .await
     }
     pub async fn get_board_types(&self, board_id: i64) -> Json {
-        self.list(&format!("/service/boards/{board_id}/types"), &[]).await
+        self.list(&format!("/service/boards/{board_id}/types"), &[])
+            .await
     }
     pub async fn get_board_subtypes(&self, board_id: i64) -> Json {
-        self.list(&format!("/service/boards/{board_id}/subtypes"), &[]).await
+        self.list(&format!("/service/boards/{board_id}/subtypes"), &[])
+            .await
     }
     pub async fn get_board_items(&self, board_id: i64) -> Json {
-        self.list(&format!("/service/boards/{board_id}/items"), &[]).await
+        self.list(&format!("/service/boards/{board_id}/items"), &[])
+            .await
     }
     pub async fn get_companies(&self, search: Option<&str>) -> Json {
         let mut params = vec![("pageSize", "50".to_string())];
         if let Some(s) = search.filter(|s| !s.is_empty()) {
             let s = sq(s);
-            params.push(("conditions", format!("identifier contains '{s}' OR name contains '{s}'")));
+            params.push((
+                "conditions",
+                format!("identifier contains '{s}' OR name contains '{s}'"),
+            ));
         }
         self.list("/company/companies", &params).await
     }
 
     fn configuration_query_clause(field: &str, value: &Json) -> Result<String, CwError> {
         if !CONFIGURATION_QUERY_FIELDS.contains(&field) {
-            return Err(CwError::new("ValueError", "field is not allowed for configuration lookup"));
+            return Err(CwError::new(
+                "ValueError",
+                "field is not allowed for configuration lookup",
+            ));
         }
         if field == "id" {
-            return Ok(format!("{field} = {}", positive_id(value, "configuration id")?));
+            return Ok(format!(
+                "{field} = {}",
+                positive_id(value, "configuration id")?
+            ));
         }
-        let Json::String(s) = value else { return Err(CwError::new("ValueError", "configuration query value must be a string")) };
+        let Json::String(s) = value else {
+            return Err(CwError::new(
+                "ValueError",
+                "configuration query value must be a string",
+            ));
+        };
         let v = crate::processing::py_strip(s);
         if v.is_empty() || v.chars().count() > 255 {
-            return Err(CwError::new("ValueError", "configuration query value must contain 1 to 255 characters"));
+            return Err(CwError::new(
+                "ValueError",
+                "configuration query value must contain 1 to 255 characters",
+            ));
         }
         Ok(format!("{field} = '{}'", sq(&v)))
     }
 
     /// `find_matching_configurations(company_id, searches)`.
-    pub async fn find_matching_configurations(&self, company_id: i64, searches: &[(String, Json)]) -> Result<Vec<Json>, CwError> {
+    pub async fn find_matching_configurations(
+        &self,
+        company_id: i64,
+        searches: &[(String, Json)],
+    ) -> Result<Vec<Json>, CwError> {
         if company_id <= 0 {
-            return Err(CwError::new("ValueError", "company_id must be a positive integer"));
+            return Err(CwError::new(
+                "ValueError",
+                "company_id must be a positive integer",
+            ));
         }
         if searches.is_empty() || searches.len() > MAX_CONFIGURATION_MATCH_CRITERIA {
-            return Err(CwError::new("ValueError", "configuration search requires 1 to 16 criteria"));
+            return Err(CwError::new(
+                "ValueError",
+                "configuration search requires 1 to 16 criteria",
+            ));
         }
         let mut clauses: Vec<String> = Vec::new();
         for (f, v) in searches {
@@ -476,14 +774,33 @@ impl Client {
                 clauses.push(c);
             }
         }
-        let conditions = format!("company/id = {company_id} AND activeFlag = true AND ({})", clauses.join(" OR "));
-        let params = [("conditions", conditions), ("fields", CONFIGURATION_RESPONSE_FIELDS.to_string()), ("pageSize", MAX_CONFIGURATION_MATCH_RESULTS.to_string())];
-        let r = match self.send(reqwest::Method::GET, "/company/configurations", &params, None).await.and_then(|r| r.raise_for_status().map(|_| r)) {
+        let conditions = format!(
+            "company/id = {company_id} AND activeFlag = true AND ({})",
+            clauses.join(" OR ")
+        );
+        let params = [
+            ("conditions", conditions),
+            ("fields", CONFIGURATION_RESPONSE_FIELDS.to_string()),
+            ("pageSize", MAX_CONFIGURATION_MATCH_RESULTS.to_string()),
+        ];
+        let r = match self
+            .send(
+                reqwest::Method::GET,
+                "/company/configurations",
+                &params,
+                None,
+            )
+            .await
+            .and_then(|r| r.raise_for_status().map(|_| r))
+        {
             Ok(r) => r,
             Err(e) => return Err(configuration_error("search", e.status, false)),
         };
         let unexpected = || {
-            let mut e = CwError::new("ConfigurationRequestError", "ConnectWise configuration search returned an unexpected response");
+            let mut e = CwError::new(
+                "ConfigurationRequestError",
+                "ConnectWise configuration search returned an unexpected response",
+            );
             e.retryable = Some(false);
             e
         };
@@ -495,24 +812,50 @@ impl Client {
         }
     }
 
-    pub async fn is_configuration_attached(&self, ticket_id: i64, configuration_id: i64) -> Result<bool, CwError> {
+    pub async fn is_configuration_attached(
+        &self,
+        ticket_id: i64,
+        configuration_id: i64,
+    ) -> Result<bool, CwError> {
         let t = positive_id(&json!(ticket_id), "ticket_id")?;
         let c = positive_id(&json!(configuration_id), "configuration_id")?;
-        match self.send(reqwest::Method::GET, &format!("/service/tickets/{t}/configurations/{c}"), &[], None).await {
+        match self
+            .send(
+                reqwest::Method::GET,
+                &format!("/service/tickets/{t}/configurations/{c}"),
+                &[],
+                None,
+            )
+            .await
+        {
             Ok(r) if r.status == 404 => Ok(false),
             Ok(r) => match r.raise_for_status() {
                 Err(e) => Err(configuration_error("readback", e.status, false)),
-                Ok(()) if r.status != 200 => Err(configuration_error("readback", Some(r.status), false)),
+                Ok(()) if r.status != 200 => {
+                    Err(configuration_error("readback", Some(r.status), false))
+                }
                 Ok(()) => Ok(true),
             },
             Err(e) => Err(configuration_error("readback", e.status, false)),
         }
     }
 
-    pub async fn attach_configuration(&self, ticket_id: i64, configuration_id: i64) -> Result<Json, CwError> {
+    pub async fn attach_configuration(
+        &self,
+        ticket_id: i64,
+        configuration_id: i64,
+    ) -> Result<Json, CwError> {
         let t = positive_id(&json!(ticket_id), "ticket_id")?;
         let c = positive_id(&json!(configuration_id), "configuration_id")?;
-        let r = match self.send(reqwest::Method::POST, &format!("/service/tickets/{t}/configurations"), &[], Some(json!({"id": c}))).await {
+        let r = match self
+            .send(
+                reqwest::Method::POST,
+                &format!("/service/tickets/{t}/configurations"),
+                &[],
+                Some(json!({"id": c})),
+            )
+            .await
+        {
             Ok(r) => r,
             Err(e) => return Err(configuration_error("attach", e.status, true)),
         };
@@ -523,13 +866,22 @@ impl Client {
             return Err(configuration_error("attach", Some(r.status), true));
         }
         let unexpected = || {
-            let mut e = CwError::new("ConfigurationRequestError", "ConnectWise configuration attach returned an unexpected response");
+            let mut e = CwError::new(
+                "ConfigurationRequestError",
+                "ConnectWise configuration attach returned an unexpected response",
+            );
             e.retryable = Some(false);
             e.outcome_unknown = true;
             e
         };
         match r.json() {
-            Ok(d) if d.is_object() && d.get("id").and_then(Json::as_i64) == Some(c) && !d["id"].is_boolean() => Ok(d),
+            Ok(d)
+                if d.is_object()
+                    && d.get("id").and_then(Json::as_i64) == Some(c)
+                    && !d["id"].is_boolean() =>
+            {
+                Ok(d)
+            }
             Ok(_) => Err(unexpected()),
             Err(_) => Err(configuration_error("attach", None, true)),
         }
@@ -546,7 +898,10 @@ fn configuration_error(operation: &str, status: Option<u16>, mutation: bool) -> 
     let retryable = status.is_none_or(|s| [408, 425, 429].contains(&s) || s >= 500);
     let outcome_unknown = mutation && status.is_none_or(|s| s == 408 || s == 409 || s >= 500);
     let suffix = status.map_or(String::new(), |s| format!(" (HTTP {s})"));
-    let mut e = CwError::new("ConfigurationRequestError", format!("ConnectWise configuration {operation} failed{suffix}"));
+    let mut e = CwError::new(
+        "ConfigurationRequestError",
+        format!("ConnectWise configuration {operation} failed{suffix}"),
+    );
     e.retryable = Some(retryable);
     e.outcome_unknown = outcome_unknown;
     e
@@ -559,7 +914,9 @@ fn positive_id(value: &Json, field: &str) -> Result<i64, CwError> {
         Json::String(s) if !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()) => s.parse().ok(),
         _ => None,
     };
-    parsed.filter(|p| *p > 0).ok_or_else(|| CwError::new("ValueError", format!("{field} must be a positive integer")))
+    parsed
+        .filter(|p| *p > 0)
+        .ok_or_else(|| CwError::new("ValueError", format!("{field} must be a positive integer")))
 }
 
 fn connection_message(url: &str, e: &reqwest::Error) -> String {
@@ -570,14 +927,26 @@ fn connection_message(url: &str, e: &reqwest::Error) -> String {
 fn max_retries_message(url: &str, cause: &str) -> String {
     let parsed = reqwest::Url::parse(url).ok();
     let scheme = parsed.as_ref().map_or("http", |u| u.scheme());
-    let pool = if scheme == "https" { "HTTPSConnectionPool" } else { "HTTPConnectionPool" };
-    let host = parsed.as_ref().and_then(|u| u.host_str().map(str::to_string)).unwrap_or_default();
-    let port = parsed.as_ref().and_then(|u| u.port_or_known_default()).unwrap_or(80);
+    let pool = if scheme == "https" {
+        "HTTPSConnectionPool"
+    } else {
+        "HTTPConnectionPool"
+    };
+    let host = parsed
+        .as_ref()
+        .and_then(|u| u.host_str().map(str::to_string))
+        .unwrap_or_default();
+    let port = parsed
+        .as_ref()
+        .and_then(|u| u.port_or_known_default())
+        .unwrap_or(80);
     let path = parsed.as_ref().map_or(String::new(), |u| match u.query() {
         Some(q) => format!("{}?{q}", u.path()),
         None => u.path().to_string(),
     });
-    format!("{pool}(host='{host}', port={port}): Max retries exceeded with url: {path} (Caused by {cause})")
+    format!(
+        "{pool}(host='{host}', port={port}): Max retries exceeded with url: {path} (Caused by {cause})"
+    )
 }
 
 #[cfg(test)]
@@ -587,7 +956,13 @@ mod tests {
     #[test]
     fn query_encoding_matches_requests() {
         assert_eq!(
-            encode_params(&[("pageSize", "50".into()), ("conditions", "identifier contains 'O''Brien & Co' OR x/y = ü".into())]),
+            encode_params(&[
+                ("pageSize", "50".into()),
+                (
+                    "conditions",
+                    "identifier contains 'O''Brien & Co' OR x/y = ü".into()
+                )
+            ]),
             "pageSize=50&conditions=identifier+contains+%27O%27%27Brien+%26+Co%27+OR+x%2Fy+%3D+%C3%BC"
         );
     }

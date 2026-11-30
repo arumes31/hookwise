@@ -18,13 +18,19 @@ pub async fn send_static_file(cx: &mut Ctx) -> Result<Resp> {
 /// uses this unnormalised spelling; files are read from `static/` itself, which keeps working once
 /// the Python package is gone.
 fn flask_static_folder(cx: &Ctx) -> String {
-    format!("{}/hookwise/../static", cx.app.root.to_string_lossy().trim_end_matches('/'))
+    format!(
+        "{}/hookwise/../static",
+        cx.app.root.to_string_lossy().trim_end_matches('/')
+    )
 }
 
 /// `send_from_directory(static_folder, rel, mimetype=...)`.
 pub async fn send_from_static(cx: &mut Ctx, rel: &str, mimetype: Option<&str>) -> Result<Resp> {
     let static_root = cx.app.static_assets.root.to_string_lossy().into_owned();
-    let (Some(path), Some(flask_path)) = (safe_join(&static_root, rel), safe_join(&flask_static_folder(cx), rel)) else {
+    let (Some(path), Some(flask_path)) = (
+        safe_join(&static_root, rel),
+        safe_join(&flask_static_folder(cx), rel),
+    ) else {
         return Err(Fail::Abort(404));
     };
     let meta = match tokio::fs::metadata(&path).await {
@@ -33,7 +39,10 @@ pub async fn send_from_static(cx: &mut Ctx, rel: &str, mimetype: Option<&str>) -
     };
     let data = tokio::fs::read(&path).await?;
     let size = meta.len();
-    let since = meta.modified()?.duration_since(UNIX_EPOCH).unwrap_or_default();
+    let since = meta
+        .modified()?
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default();
     // os.stat().st_mtime: (double)sec + nsec * 1e-9
     let mtime = since.as_secs() as f64 + f64::from(since.subsec_nanos()) * 1e-9;
     let download_name = path.rsplit('/').next().unwrap_or("").to_string();
@@ -41,18 +50,31 @@ pub async fn send_from_static(cx: &mut Ctx, rel: &str, mimetype: Option<&str>) -
         Some(m) => content_type_with_charset(m),
         None => content_type_with_charset(guess_type(&download_name)),
     };
-    let mut r = Resp { status: 200, headers: Vec::new(), body: data };
+    let mut r = Resp {
+        status: 200,
+        headers: Vec::new(),
+        body: data,
+    };
     // shortcut: non-ASCII file names (filename* form) are not handled; static/ has none.
-    r.add_header("Content-Disposition", &format!("inline; filename={}", quote_header_value(&download_name)));
+    r.add_header(
+        "Content-Disposition",
+        &format!("inline; filename={}", quote_header_value(&download_name)),
+    );
     r.add_header("Content-Type", &content_type);
     let last_modified = http_date(since.as_secs() as i64);
     r.add_header("Last-Modified", &last_modified);
     r.add_header("Cache-Control", "no-cache");
     let etag = etag_for(mtime, size, &flask_path);
     r.add_header("ETag", &format!("\"{etag}\""));
-    if (cx.method == Method::GET || cx.method == Method::HEAD) && !make_conditional(cx, &mut r, &etag, &last_modified, size) {
+    if (cx.method == Method::GET || cx.method == Method::HEAD)
+        && !make_conditional(cx, &mut r, &etag, &last_modified, size)
+    {
         // RequestedRangeNotSatisfiable: Flask answers with werkzeug's default page.
-        let mut e = crate::web::werkzeug_error(416, "Requested Range Not Satisfiable", "The server cannot provide the requested range.");
+        let mut e = crate::web::werkzeug_error(
+            416,
+            "Requested Range Not Satisfiable",
+            "The server cannot provide the requested range.",
+        );
         e.add_header("Content-Range", &format!("bytes */{size}"));
         return Ok(e);
     }
@@ -61,7 +83,11 @@ pub async fn send_from_static(cx: &mut Ctx, rel: &str, mimetype: Option<&str>) -
 
 /// werkzeug's ETag body: `{mtime}-{size}-{adler32(path)}`.
 pub fn etag_for(mtime: f64, size: u64, path: &str) -> String {
-    format!("{}-{size}-{}", crate::pyjson::float_repr(mtime), adler32(path.as_bytes()))
+    format!(
+        "{}-{size}-{}",
+        crate::pyjson::float_repr(mtime),
+        adler32(path.as_bytes())
+    )
 }
 
 fn adler32(data: &[u8]) -> u32 {
@@ -75,12 +101,17 @@ fn adler32(data: &[u8]) -> u32 {
 
 /// `email.utils.formatdate(ts, usegmt=True)`.
 pub fn http_date(secs: i64) -> String {
-    DateTime::<Utc>::from_timestamp(secs, 0).unwrap_or_default().format("%a, %d %b %Y %H:%M:%S GMT").to_string()
+    DateTime::<Utc>::from_timestamp(secs, 0)
+        .unwrap_or_default()
+        .format("%a, %d %b %Y %H:%M:%S GMT")
+        .to_string()
 }
 
 /// werkzeug `parse_date` (RFC 2822, naive means UTC); None when unparsable.
 fn parse_date(value: &str) -> Option<DateTime<Utc>> {
-    DateTime::parse_from_rfc2822(value.trim()).ok().map(|d| d.with_timezone(&Utc))
+    DateTime::parse_from_rfc2822(value.trim())
+        .ok()
+        .map(|d| d.with_timezone(&Utc))
 }
 
 /// posixpath.normpath.
@@ -88,7 +119,13 @@ fn normpath(p: &str) -> String {
     if p.is_empty() {
         return ".".into();
     }
-    let initial = if p.starts_with("//") && !p.starts_with("///") { 2 } else if p.starts_with('/') { 1 } else { 0 };
+    let initial = if p.starts_with("//") && !p.starts_with("///") {
+        2
+    } else if p.starts_with('/') {
+        1
+    } else {
+        0
+    };
     let mut out: Vec<&str> = Vec::new();
     for comp in p.split('/') {
         if comp.is_empty() || comp == "." {
@@ -101,7 +138,11 @@ fn normpath(p: &str) -> String {
         }
     }
     let joined = format!("{}{}", "/".repeat(initial), out.join("/"));
-    if joined.is_empty() { ".".into() } else { joined }
+    if joined.is_empty() {
+        ".".into()
+    } else {
+        joined
+    }
 }
 
 /// werkzeug `safe_join(directory, untrusted)` on POSIX.
@@ -113,12 +154,19 @@ pub fn safe_join(directory: &str, untrusted: &str) -> Option<String> {
     if part.starts_with('/') || part == ".." || part.starts_with("../") {
         return None;
     }
-    Some(if directory.ends_with('/') { format!("{directory}{part}") } else { format!("{directory}/{part}") })
+    Some(if directory.ends_with('/') {
+        format!("{directory}{part}")
+    } else {
+        format!("{directory}/{part}")
+    })
 }
 
 /// `mimetypes.guess_type` as the recording image answers it, for the types static/ serves.
 fn guess_type(name: &str) -> &'static str {
-    let ext = name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).unwrap_or_default();
+    let ext = name
+        .rsplit_once('.')
+        .map(|(_, e)| e.to_ascii_lowercase())
+        .unwrap_or_default();
     match ext.as_str() {
         "css" => "text/css",
         "js" | "mjs" => "text/javascript",
@@ -149,7 +197,9 @@ fn content_type_with_charset(m: &str) -> String {
         "application/xml-dtd",
         "application/xml-external-parsed-entity",
     ];
-    if (m.starts_with("text/") || CHARSET.contains(&m) || m.ends_with("+xml")) && !m.contains("charset") {
+    if (m.starts_with("text/") || CHARSET.contains(&m) || m.ends_with("+xml"))
+        && !m.contains("charset")
+    {
         format!("{m}; charset=utf-8")
     } else {
         m.to_string()
@@ -168,7 +218,9 @@ fn quote_header_value(v: &str) -> String {
 
 /// werkzeug `parse_etags`: (strong, weak, star).
 fn parse_etags(value: Option<&str>) -> (Vec<String>, Vec<String>, bool) {
-    let Some(value) = value.filter(|v| !v.is_empty()) else { return (vec![], vec![], false) };
+    let Some(value) = value.filter(|v| !v.is_empty()) else {
+        return (vec![], vec![], false);
+    };
     if value == "*" {
         return (vec![], vec![], true);
     }
@@ -189,7 +241,11 @@ fn parse_etags(value: Option<&str>) -> (Vec<String>, Vec<String>, bool) {
         } else {
             continue;
         };
-        if is_weak { weak.push(tag.to_string()) } else { strong.push(tag.to_string()) }
+        if is_weak {
+            weak.push(tag.to_string())
+        } else {
+            strong.push(tag.to_string())
+        }
     }
     (strong, weak, false)
 }
@@ -199,7 +255,11 @@ fn is_resource_modified(cx: &Ctx, etag: &str, last_modified: &str, ignore_if_ran
     let mut unmodified = false;
     let last = parse_date(last_modified);
     // If-Range only counts when a Range header came with it.
-    let if_range = if !ignore_if_range && cx.header("range").is_some() { cx.header("if-range").filter(|v| !v.is_empty()) } else { None };
+    let if_range = if !ignore_if_range && cx.header("range").is_some() {
+        cx.header("if-range").filter(|v| !v.is_empty())
+    } else {
+        None
+    };
     let (if_range_date, if_range_etag) = match if_range {
         Some(v) => match parse_date(v) {
             Some(d) => (Some(d), None),
@@ -233,9 +293,17 @@ fn is_resource_modified(cx: &Ctx, etag: &str, last_modified: &str, ignore_if_ran
 }
 
 fn unquote_etag(v: &str) -> String {
-    let start = if v.starts_with("W/") || v.starts_with("w/") { 2 } else { 0 };
+    let start = if v.starts_with("W/") || v.starts_with("w/") {
+        2
+    } else {
+        0
+    };
     let rest = &v[start..];
-    if rest.len() >= 2 && rest.starts_with('"') && rest.ends_with('"') { rest[1..rest.len() - 1].to_string() } else { rest.to_string() }
+    if rest.len() >= 2 && rest.starts_with('"') && rest.ends_with('"') {
+        rest[1..rest.len() - 1].to_string()
+    } else {
+        rest.to_string()
+    }
 }
 
 /// werkzeug `parse_range_header` + `Range.range_for_length`: Ok((start, stop)) for one
@@ -243,7 +311,9 @@ fn unquote_etag(v: &str) -> String {
 fn byte_range(value: &str, length: u64) -> std::result::Result<(u64, u64), ()> {
     let plain_int = |s: &str| -> Option<i64> {
         let digits = s.strip_prefix('-').unwrap_or(s);
-        (!digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit())).then(|| s.parse().ok()).flatten()
+        (!digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()))
+            .then(|| s.parse().ok())
+            .flatten()
     };
     let (units, rng) = value.split_once('=').ok_or(())?;
     let units = units.trim_matches([' ', '\t']).to_lowercase();
@@ -312,25 +382,43 @@ fn make_conditional(cx: &Ctx, r: &mut Resp, etag: &str, last_modified: &str, siz
     let mut is206 = false;
     if size > 0
         && let Some(range) = cx.header("range")
-        && (cx.header("if-range").is_none() || !is_resource_modified(cx, etag, last_modified, false))
+        && (cx.header("if-range").is_none()
+            || !is_resource_modified(cx, etag, last_modified, false))
     {
         let Ok((start, stop)) = byte_range(range, size) else {
             return false;
         };
         r.body = r.body[start as usize..stop as usize].to_vec();
-        r.add_header("Content-Range", &format!("bytes {start}-{}/{size}", stop - 1));
+        r.add_header(
+            "Content-Range",
+            &format!("bytes {start}-{}/{size}", stop - 1),
+        );
         r.status = 206;
         is206 = true;
     }
     if !is206 && !is_resource_modified(cx, etag, last_modified, true) {
         let (strong, weak, star) = parse_etags(cx.header("if-match"));
-        r.status = if star || !strong.is_empty() || !weak.is_empty() { 412 } else { 304 };
+        r.status = if star || !strong.is_empty() || !weak.is_empty() {
+            412
+        } else {
+            304
+        };
     }
     if r.status == 304 {
         r.body.clear();
-        const ENTITY: &[&str] =
-            &["allow", "content-encoding", "content-language", "content-length", "content-location", "content-md5", "content-range", "content-type", "last-modified"];
-        r.headers.retain(|(k, _)| !ENTITY.contains(&k.to_ascii_lowercase().as_str()));
+        const ENTITY: &[&str] = &[
+            "allow",
+            "content-encoding",
+            "content-language",
+            "content-length",
+            "content-location",
+            "content-md5",
+            "content-range",
+            "content-type",
+            "last-modified",
+        ];
+        r.headers
+            .retain(|(k, _)| !ENTITY.contains(&k.to_ascii_lowercase().as_str()));
     }
     true
 }
@@ -343,18 +431,33 @@ mod tests {
     fn werkzeug_etag_and_dates() {
         // Python: f"{1764531191.1234567}-{30706}-{zlib.adler32(path.encode()) & 0xFFFFFFFF}"
         assert_eq!(adler32(b"Wikipedia"), 0x11E6_0398);
-        assert_eq!(etag_for(1764531191.1234567, 30706, "x"), format!("1764531191.1234567-30706-{}", adler32(b"x")));
+        assert_eq!(
+            etag_for(1764531191.1234567, 30706, "x"),
+            format!("1764531191.1234567-30706-{}", adler32(b"x"))
+        );
         assert_eq!(http_date(1764531191), "Sun, 30 Nov 2025 19:33:11 GMT");
-        assert_eq!(parse_date("Sun, 30 Nov 2025 19:33:11 GMT").map(|d| d.timestamp()), Some(1764531191));
+        assert_eq!(
+            parse_date("Sun, 30 Nov 2025 19:33:11 GMT").map(|d| d.timestamp()),
+            Some(1764531191)
+        );
     }
 
     #[test]
     fn paths_and_types() {
-        assert_eq!(safe_join("/r/hookwise/../static", "css/./style.css").as_deref(), Some("/r/hookwise/../static/css/style.css"));
+        assert_eq!(
+            safe_join("/r/hookwise/../static", "css/./style.css").as_deref(),
+            Some("/r/hookwise/../static/css/style.css")
+        );
         assert_eq!(safe_join("/r/static", "../app.py"), None);
         assert_eq!(safe_join("/r/static", "a/../../x"), None);
-        assert_eq!(content_type_with_charset(guess_type("a.svg")), "image/svg+xml; charset=utf-8");
-        assert_eq!(content_type_with_charset(guess_type("a.woff2")), "font/woff2");
+        assert_eq!(
+            content_type_with_charset(guess_type("a.svg")),
+            "image/svg+xml; charset=utf-8"
+        );
+        assert_eq!(
+            content_type_with_charset(guess_type("a.woff2")),
+            "font/woff2"
+        );
     }
 
     #[test]
@@ -365,6 +468,9 @@ mod tests {
         assert_eq!(byte_range("bytes=1000-", 1000), Err(()));
         assert_eq!(byte_range("bytes=0-1,5-6", 1000), Err(()));
         assert_eq!(byte_range("bytes=-0", 1000), Err(()));
-        assert_eq!(parse_etags(Some("\"a\", W/\"b\"")), (vec!["a".into()], vec!["b".into()], false));
+        assert_eq!(
+            parse_etags(Some("\"a\", W/\"b\"")),
+            (vec!["a".into()], vec!["b".into()], false)
+        );
     }
 }

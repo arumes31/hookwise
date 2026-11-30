@@ -40,7 +40,10 @@ pub async fn dispatch(endpoint: &str, cx: &mut Ctx) -> Option<Result<Resp>> {
     Some(match r {
         Ok(resp) => Ok(resp),
         // InvariantProtectionUnavailable: fail closed (the dropped transaction rolls back).
-        Err(Stop::Unavailable) => Ok(Resp::json(503, &json!({"status": "error", "message": "Authorization safety check is unavailable."}))),
+        Err(Stop::Unavailable) => Ok(Resp::json(
+            503,
+            &json!({"status": "error", "message": "Authorization safety check is unavailable."}),
+        )),
         Err(Stop::Fail(f)) => Err(f),
     })
 }
@@ -115,7 +118,10 @@ fn body(cx: &Ctx) -> R<Map<String, Json>> {
 /// `(d.get(key) or "")` as a string; a truthy non-string breaks on `.strip()` (500).
 fn text(d: &Map<String, Json>, key: &str) -> R<String> {
     match d.get(key) {
-        Some(v) if truthy(v) => v.as_str().map(str::to_string).ok_or_else(|| crash("'object' has no attribute 'strip'")),
+        Some(v) if truthy(v) => v
+            .as_str()
+            .map(str::to_string)
+            .ok_or_else(|| crash("'object' has no attribute 'strip'")),
         _ => Ok(String::new()),
     }
 }
@@ -123,7 +129,14 @@ fn text(d: &Map<String, Json>, key: &str) -> R<String> {
 /// `d.get(key) or []` as a list of strings (anything else fails in SQLAlchemy's `in_`).
 fn str_list(d: &Map<String, Json>, key: &str) -> R<Vec<String>> {
     match d.get(key) {
-        Some(Json::Array(a)) if !a.is_empty() => a.iter().map(|v| v.as_str().map(str::to_string).ok_or_else(|| crash("list item is not a string"))).collect(),
+        Some(Json::Array(a)) if !a.is_empty() => a
+            .iter()
+            .map(|v| {
+                v.as_str()
+                    .map(str::to_string)
+                    .ok_or_else(|| crash("list item is not a string"))
+            })
+            .collect(),
         Some(v) if truthy(v) => Err(crash("expected a list")),
         _ => Ok(Vec::new()),
     }
@@ -144,7 +157,10 @@ fn user_dict(u: &User) -> Map<String, Json> {
     m.insert("upn".into(), json!(u.upn));
     m.insert("is_active".into(), json!(u.aktiv()));
     m.insert("mfa_enabled".into(), json!(u.is_2fa_enabled));
-    m.insert("entra_bound".into(), json!(u.entra_oid.as_deref().is_some_and(|s| !s.is_empty())));
+    m.insert(
+        "entra_bound".into(),
+        json!(u.entra_oid.as_deref().is_some_and(|s| !s.is_empty())),
+    );
     m.insert("entra_role".into(), json!(u.entra_role));
     m.insert("entra_role_synced_at".into(), iso(u.entra_role_synced_at));
     m.insert("is_override_active".into(), json!(u.is_override_active));
@@ -154,11 +170,15 @@ fn user_dict(u: &User) -> Map<String, Json> {
 }
 
 async fn user_or_404(db: &mut PgConnection, id: &str) -> R<User> {
-    User::get(&mut *db, id).await?.ok_or(Stop::Fail(Fail::Abort(404)))
+    User::get(&mut *db, id)
+        .await?
+        .ok_or(Stop::Fail(Fail::Abort(404)))
 }
 
 async fn reload(cx: &Ctx, id: &str) -> R<User> {
-    User::get(&cx.app.db, id).await?.ok_or(Stop::Fail(Fail::Abort(404)))
+    User::get(&cx.app.db, id)
+        .await?
+        .ok_or(Stop::Fail(Fail::Abort(404)))
 }
 
 // ---------------- settings in Redis -------------------------------------
@@ -171,7 +191,12 @@ async fn redis_get(cx: &Ctx, key: &str) -> Option<String> {
 /// `auto_provision_aktiv()`.
 async fn auto_provision_active(cx: &Ctx) -> bool {
     match redis_get(cx, ENTRA_AUTO_KEY).await {
-        None => env_or("ENTRA_AUTO_PROVISION", "false").trim().to_lowercase() == "true",
+        None => {
+            env_or("ENTRA_AUTO_PROVISION", "false")
+                .trim()
+                .to_lowercase()
+                == "true"
+        }
         Some(v) => py_strip(&v).to_lowercase() == "true",
     }
 }
@@ -179,13 +204,20 @@ async fn auto_provision_active(cx: &Ctx) -> bool {
 fn redis_text(v: Option<String>, env: &str, default: &str) -> String {
     let raw = v.unwrap_or_else(|| env_or(env, default));
     let s = py_strip(&raw);
-    if s.is_empty() { default.to_string() } else { s.to_string() }
+    if s.is_empty() {
+        default.to_string()
+    } else {
+        s.to_string()
+    }
 }
 
 /// `entra_app_rollen()`: claim value -> role, as a dict (equal values collapse into one entry).
 async fn entra_app_roles(cx: &Ctx) -> Vec<(String, String)> {
     let mut r = cx.app.redis.clone();
-    let mut vals: Vec<Option<String>> = r.mget(&[ENTRA_VIEWER_ROLE_KEY, ENTRA_OPERATOR_ROLE_KEY]).await.unwrap_or_default();
+    let mut vals: Vec<Option<String>> = r
+        .mget(&[ENTRA_VIEWER_ROLE_KEY, ENTRA_OPERATOR_ROLE_KEY])
+        .await
+        .unwrap_or_default();
     vals.resize(2, None);
     let (o, v) = (vals.pop().flatten(), vals.pop().flatten());
     let viewer = redis_text(v, "ENTRA_VIEWER_APP_ROLE", "Hookwise.Viewer");
@@ -202,21 +234,36 @@ async fn entra_app_roles(cx: &Ctx) -> Vec<(String, String)> {
 
 /// `_nutzer_mit(permission)`: active users who hold it through a role.
 async fn users_with(db: &mut PgConnection, permission: &str) -> R<Vec<String>> {
-    let roles: Vec<String> = sqlx::query_scalar("SELECT role_id FROM rbac_role_permission WHERE permission = $1").bind(permission).fetch_all(&mut *db).await?;
+    let roles: Vec<String> =
+        sqlx::query_scalar("SELECT role_id FROM rbac_role_permission WHERE permission = $1")
+            .bind(permission)
+            .fetch_all(&mut *db)
+            .await?;
     if roles.is_empty() {
         return Ok(Vec::new());
     }
-    let ids: Vec<String> = sqlx::query_scalar("SELECT user_id FROM rbac_user_role WHERE role_id = ANY($1)").bind(&roles).fetch_all(&mut *db).await?;
+    let ids: Vec<String> =
+        sqlx::query_scalar("SELECT user_id FROM rbac_user_role WHERE role_id = ANY($1)")
+            .bind(&roles)
+            .fetch_all(&mut *db)
+            .await?;
     if ids.is_empty() {
         return Ok(Vec::new());
     }
-    let users: Vec<User> = sqlx::query_as(&format!("SELECT {USER_COLUMNS} FROM \"user\" WHERE id = ANY($1)")).bind(&ids).fetch_all(&mut *db).await?;
+    let users: Vec<User> = sqlx::query_as(&format!(
+        "SELECT {USER_COLUMNS} FROM \"user\" WHERE id = ANY($1)"
+    ))
+    .bind(&ids)
+    .fetch_all(&mut *db)
+    .await?;
     let mut out = Vec::new();
     for u in users {
         if !u.aktiv() {
             continue;
         }
-        let perms = rbac::resolve_permissions_in(db, &u).await.ok_or(Stop::Unavailable)?;
+        let perms = rbac::resolve_permissions_in(db, &u)
+            .await
+            .ok_or(Stop::Unavailable)?;
         if perms.contains(permission) {
             out.push(u.id);
         }
@@ -226,14 +273,25 @@ async fn users_with(db: &mut PgConnection, permission: &str) -> R<Vec<String>> {
 
 /// `_invariante_sperren()`.
 async fn lock_invariant(db: &mut PgConnection) -> R<()> {
-    sqlx::query("SELECT pg_advisory_xact_lock($1)").bind(INVARIANT_LOCK_ID).execute(&mut *db).await.map(|_| ()).map_err(|e| {
-        tracing::error!("Beratungssperre fuer die user:manage-Invariante nicht erhalten: {e}");
-        Stop::Unavailable
-    })
+    sqlx::query("SELECT pg_advisory_xact_lock($1)")
+        .bind(INVARIANT_LOCK_ID)
+        .execute(&mut *db)
+        .await
+        .map(|_| ())
+        .map_err(|e| {
+            tracing::error!("Beratungssperre fuer die user:manage-Invariante nicht erhalten: {e}");
+            Stop::Unavailable
+        })
 }
 
 /// `_wuerde_aussperren`; `before` is `g.manage_halter_vorher`.
-async fn would_lock_out(db: &mut PgConnection, before: &mut Option<BTreeSet<String>>, user_id: &str, new_roles: &[String], deactivate: bool) -> R<bool> {
+async fn would_lock_out(
+    db: &mut PgConnection,
+    before: &mut Option<BTreeSet<String>>,
+    user_id: &str,
+    new_roles: &[String],
+    deactivate: bool,
+) -> R<bool> {
     lock_invariant(db).await?;
     let holders: BTreeSet<String> = users_with(db, "user:manage").await?.into_iter().collect();
     *before = Some(holders.clone());
@@ -245,7 +303,12 @@ async fn would_lock_out(db: &mut PgConnection, before: &mut Option<BTreeSet<Stri
     }
     let mut keeps = false;
     if !new_roles.is_empty() {
-        let perms: Vec<String> = sqlx::query_scalar("SELECT permission FROM rbac_role_permission WHERE role_id = ANY($1)").bind(new_roles).fetch_all(&mut *db).await?;
+        let perms: Vec<String> = sqlx::query_scalar(
+            "SELECT permission FROM rbac_role_permission WHERE role_id = ANY($1)",
+        )
+        .bind(new_roles)
+        .fetch_all(&mut *db)
+        .await?;
         keeps = perms.iter().any(|p| p == "user:manage");
     }
     Ok(!keeps && holders.len() <= 1)
@@ -270,15 +333,26 @@ fn legacy_role(keys: &[String]) -> &'static str {
 }
 
 /// `_rollen_setzen`: replace a user's assignments.
-async fn set_roles(db: &mut PgConnection, granted_by: &str, user_id: &str, keys: &[String]) -> R<()> {
+async fn set_roles(
+    db: &mut PgConnection,
+    granted_by: &str,
+    user_id: &str,
+    keys: &[String],
+) -> R<()> {
     if !rbac::schema_ready() {
         return Ok(());
     }
-    sqlx::query("DELETE FROM rbac_user_role WHERE user_id = $1").bind(user_id).execute(&mut *db).await?;
+    sqlx::query("DELETE FROM rbac_user_role WHERE user_id = $1")
+        .bind(user_id)
+        .execute(&mut *db)
+        .await?;
     if keys.is_empty() {
         return Ok(());
     }
-    let ids: Vec<String> = sqlx::query_scalar("SELECT id FROM rbac_role WHERE key = ANY($1)").bind(keys).fetch_all(&mut *db).await?;
+    let ids: Vec<String> = sqlx::query_scalar("SELECT id FROM rbac_role WHERE key = ANY($1)")
+        .bind(keys)
+        .fetch_all(&mut *db)
+        .await?;
     for id in ids {
         sqlx::query("INSERT INTO rbac_user_role (user_id, role_id, granted_by, granted_at) VALUES ($1, $2, $3, $4)")
             .bind(user_id)
@@ -311,35 +385,77 @@ async fn end_sessions(cx: &mut Ctx, user_id: &str) {
 async fn identity_settings(cx: &mut Ctx) -> R<Resp> {
     auth_required!(cx);
     let roles = entra_app_roles(cx).await;
-    let pick = |want: &str| roles.iter().find(|(_, r)| r == want).map(|(v, _)| v.clone()).unwrap_or_default();
+    let pick = |want: &str| {
+        roles
+            .iter()
+            .find(|(_, r)| r == want)
+            .map(|(v, _)| v.clone())
+            .unwrap_or_default()
+    };
     let (viewer, operator) = (pick("viewer"), pick("operator"));
     let auto = auto_provision_active(cx).await;
-    let groups: Vec<Json> = rbac::PERMISSION_GROUPS.iter().map(|(n, p)| json!([n, p.iter().map(|(k, t)| json!([k, t])).collect::<Vec<_>>()])).collect();
-    Ok(render_page(cx, 200, "identity.html", vec![
-        ("schema_ok", Value::from(rbac::schema_ready())),
-        ("entra_enabled", Value::from(env_or("ENTRA_ENABLED", "false").trim().to_lowercase() == "true")),
-        ("entra_tenant", Value::from(env_or("ENTRA_TENANT_ID", ""))),
-        ("entra_client", Value::from(env_or("ENTRA_CLIENT_ID", ""))),
-        ("entra_redirect", Value::from(env_or("ENTRA_REDIRECT_URL", ""))),
-        ("entra_secret_file", Value::from(env_or("ENTRA_CLIENT_SECRET_FILE", ""))),
-        ("entra_scopes", Value::from(env_or("ENTRA_SCOPES", "openid profile email"))),
-        ("entra_ready", Value::from(crate::auth::entra_active())),
-        ("auto_provision", Value::from(auto)),
-        ("viewer_app_role", Value::from(viewer)),
-        ("operator_app_role", Value::from(operator)),
-        ("permission_groups", Value::from_serialize(&groups)),
-    ])
+    let groups: Vec<Json> = rbac::PERMISSION_GROUPS
+        .iter()
+        .map(|(n, p)| json!([n, p.iter().map(|(k, t)| json!([k, t])).collect::<Vec<_>>()]))
+        .collect();
+    Ok(render_page(
+        cx,
+        200,
+        "identity.html",
+        vec![
+            ("schema_ok", Value::from(rbac::schema_ready())),
+            (
+                "entra_enabled",
+                Value::from(env_or("ENTRA_ENABLED", "false").trim().to_lowercase() == "true"),
+            ),
+            ("entra_tenant", Value::from(env_or("ENTRA_TENANT_ID", ""))),
+            ("entra_client", Value::from(env_or("ENTRA_CLIENT_ID", ""))),
+            (
+                "entra_redirect",
+                Value::from(env_or("ENTRA_REDIRECT_URL", "")),
+            ),
+            (
+                "entra_secret_file",
+                Value::from(env_or("ENTRA_CLIENT_SECRET_FILE", "")),
+            ),
+            (
+                "entra_scopes",
+                Value::from(env_or("ENTRA_SCOPES", "openid profile email")),
+            ),
+            ("entra_ready", Value::from(crate::auth::entra_active())),
+            ("auto_provision", Value::from(auto)),
+            ("viewer_app_role", Value::from(viewer)),
+            ("operator_app_role", Value::from(operator)),
+            ("permission_groups", Value::from_serialize(&groups)),
+        ],
+    )
     .await?)
 }
 
 async fn users_list(cx: &mut Ctx) -> R<Resp> {
     auth_required!(cx);
-    let users: Vec<User> = sqlx::query_as(&format!("SELECT {USER_COLUMNS} FROM \"user\" ORDER BY \"user\".username")).fetch_all(&cx.app.db).await?;
+    let users: Vec<User> = sqlx::query_as(&format!(
+        "SELECT {USER_COLUMNS} FROM \"user\" ORDER BY \"user\".username"
+    ))
+    .fetch_all(&cx.app.db)
+    .await?;
     let mut assigned: BTreeMap<String, Vec<String>> = BTreeMap::new();
     if rbac::schema_ready() {
-        let roles: BTreeMap<String, String> = sqlx::query_as::<_, (String, String)>("SELECT id, key FROM rbac_role").fetch_all(&cx.app.db).await?.into_iter().collect();
-        for (uid, rid) in sqlx::query_as::<_, (String, String)>("SELECT user_id, role_id FROM rbac_user_role").fetch_all(&cx.app.db).await? {
-            assigned.entry(uid).or_default().push(roles.get(&rid).cloned().unwrap_or_else(|| "?".into()));
+        let roles: BTreeMap<String, String> =
+            sqlx::query_as::<_, (String, String)>("SELECT id, key FROM rbac_role")
+                .fetch_all(&cx.app.db)
+                .await?
+                .into_iter()
+                .collect();
+        for (uid, rid) in
+            sqlx::query_as::<_, (String, String)>("SELECT user_id, role_id FROM rbac_user_role")
+                .fetch_all(&cx.app.db)
+                .await?
+        {
+            assigned
+                .entry(uid)
+                .or_default()
+                .push(roles.get(&rid).cloned().unwrap_or_else(|| "?".into()));
         }
     }
     let list: Vec<Json> = users
@@ -352,7 +468,9 @@ async fn users_list(cx: &mut Ctx) -> R<Resp> {
             d.insert("effective_role".into(), json!(rbac::effective_role_key(u)));
             let source = if u.is_override_active {
                 "manual_override"
-            } else if u.quelle() == "entra" && u.entra_role.as_deref().is_some_and(|r| !r.is_empty()) {
+            } else if u.quelle() == "entra"
+                && u.entra_role.as_deref().is_some_and(|r| !r.is_empty())
+            {
                 "entra_app_role"
             } else {
                 "local"
@@ -361,7 +479,10 @@ async fn users_list(cx: &mut Ctx) -> R<Resp> {
             Json::Object(d)
         })
         .collect();
-    Ok(Resp::json(200, &json!({"users": list, "schema_ok": rbac::schema_ready()})))
+    Ok(Resp::json(
+        200,
+        &json!({"users": list, "schema_ok": rbac::schema_ready()}),
+    ))
 }
 
 async fn user_create(cx: &mut Ctx) -> R<Resp> {
@@ -369,7 +490,12 @@ async fn user_create(cx: &mut Ctx) -> R<Resp> {
     let d = body(cx)?;
     let username = py_strip(&text(&d, "username")?).to_string();
     let raw_source = text(&d, "auth_source")?;
-    let source = py_strip(if raw_source.is_empty() { "local" } else { &raw_source }).to_lowercase();
+    let source = py_strip(if raw_source.is_empty() {
+        "local"
+    } else {
+        &raw_source
+    })
+    .to_lowercase();
     if username.is_empty() {
         return Ok(error(400, "username is required"));
     }
@@ -380,7 +506,10 @@ async fn user_create(cx: &mut Ctx) -> R<Resp> {
         return Ok(error(409, "username already exists"));
     }
     if source == "entra" && !crate::auth::entra_active() {
-        return Ok(error(409, "Entra ID is not configured. Set up the connection before creating Entra accounts."));
+        return Ok(error(
+            409,
+            "Entra ID is not configured. Set up the connection before creating Entra accounts.",
+        ));
     }
     let upn = py_strip(&text(&d, "upn")?).to_string();
     let upn = (!upn.is_empty()).then_some(upn);
@@ -416,10 +545,19 @@ async fn user_create(cx: &mut Ctx) -> R<Resp> {
     .await?;
     set_roles(&mut tx, &by, &id, &roles).await?;
     tx.commit().await?;
-    audit(cx, "user_create", None, &format!("User {username} created ({source})")).await?;
+    audit(
+        cx,
+        "user_create",
+        None,
+        &format!("User {username} created ({source})"),
+    )
+    .await?;
     rbac::bump_epoch(&cx.app.db).await?;
     let u = reload(cx, &id).await?;
-    Ok(Resp::json(201, &json!({"status": "success", "user": user_dict(&u)})))
+    Ok(Resp::json(
+        201,
+        &json!({"status": "success", "user": user_dict(&u)}),
+    ))
 }
 
 async fn user_update(cx: &mut Ctx) -> R<Resp> {
@@ -434,37 +572,66 @@ async fn user_update(cx: &mut Ctx) -> R<Resp> {
         if !active && would_lock_out(&mut tx, &mut before, &user_id, &[], true).await? {
             return Ok(error(409, LAST_MANAGER));
         }
-        sqlx::query("UPDATE \"user\" SET is_active = $1 WHERE id = $2").bind(active).bind(&user_id).execute(&mut *tx).await?;
+        sqlx::query("UPDATE \"user\" SET is_active = $1 WHERE id = $2")
+            .bind(active)
+            .bind(&user_id)
+            .execute(&mut *tx)
+            .await?;
     }
     if d.contains_key("username") {
         let name = py_strip(&text(&d, "username")?).to_string();
         if name.is_empty() {
             return Ok(error(400, "username must not be empty"));
         }
-        let taken: Option<String> = sqlx::query_scalar("SELECT id FROM \"user\" WHERE username = $1 AND id != $2 LIMIT 1").bind(&name).bind(&user_id).fetch_optional(&mut *tx).await?;
+        let taken: Option<String> =
+            sqlx::query_scalar("SELECT id FROM \"user\" WHERE username = $1 AND id != $2 LIMIT 1")
+                .bind(&name)
+                .bind(&user_id)
+                .fetch_optional(&mut *tx)
+                .await?;
         if taken.is_some() {
             return Ok(error(409, "username already exists"));
         }
-        sqlx::query("UPDATE \"user\" SET username = $1 WHERE id = $2").bind(&name).bind(&user_id).execute(&mut *tx).await?;
+        sqlx::query("UPDATE \"user\" SET username = $1 WHERE id = $2")
+            .bind(&name)
+            .bind(&user_id)
+            .execute(&mut *tx)
+            .await?;
     }
     if d.contains_key("upn") {
         if user.entra_oid.as_deref().is_some_and(|s| !s.is_empty()) {
-            return Ok(error(409, "This account is bound to Entra; clear the binding to edit the UPN."));
+            return Ok(error(
+                409,
+                "This account is bound to Entra; clear the binding to edit the UPN.",
+            ));
         }
         let upn = py_strip(&text(&d, "upn")?).to_string();
-        sqlx::query("UPDATE \"user\" SET upn = $1 WHERE id = $2").bind((!upn.is_empty()).then_some(upn)).bind(&user_id).execute(&mut *tx).await?;
+        sqlx::query("UPDATE \"user\" SET upn = $1 WHERE id = $2")
+            .bind((!upn.is_empty()).then_some(upn))
+            .bind(&user_id)
+            .execute(&mut *tx)
+            .await?;
     }
     if invariant_broken(&mut tx, &before).await? {
         return Ok(error(409, LAST_MANAGER));
     }
     tx.commit().await?;
     let u = reload(cx, &user_id).await?;
-    audit(cx, "user_update", None, &format!("User {} updated", u.username)).await?;
+    audit(
+        cx,
+        "user_update",
+        None,
+        &format!("User {} updated", u.username),
+    )
+    .await?;
     rbac::bump_epoch(&cx.app.db).await?;
     if u.is_active == Some(false) {
         end_sessions(cx, &user_id).await;
     }
-    Ok(Resp::json(200, &json!({"status": "success", "user": user_dict(&u)})))
+    Ok(Resp::json(
+        200,
+        &json!({"status": "success", "user": user_dict(&u)}),
+    ))
 }
 
 async fn user_delete(cx: &mut Ctx) -> R<Resp> {
@@ -479,15 +646,32 @@ async fn user_delete(cx: &mut Ctx) -> R<Resp> {
     if would_lock_out(&mut tx, &mut before, &user_id, &[], true).await? {
         return Ok(error(409, LAST_MANAGER));
     }
-    for table in ["rbac_user_role", "user_preference", "saved_history_search", "event_annotation"] {
-        sqlx::query(&format!("DELETE FROM {table} WHERE user_id = $1")).bind(&user_id).execute(&mut *tx).await?;
+    for table in [
+        "rbac_user_role",
+        "user_preference",
+        "saved_history_search",
+        "event_annotation",
+    ] {
+        sqlx::query(&format!("DELETE FROM {table} WHERE user_id = $1"))
+            .bind(&user_id)
+            .execute(&mut *tx)
+            .await?;
     }
-    sqlx::query("DELETE FROM \"user\" WHERE id = $1").bind(&user_id).execute(&mut *tx).await?;
+    sqlx::query("DELETE FROM \"user\" WHERE id = $1")
+        .bind(&user_id)
+        .execute(&mut *tx)
+        .await?;
     if invariant_broken(&mut tx, &before).await? {
         return Ok(error(409, LAST_MANAGER));
     }
     tx.commit().await?;
-    audit(cx, "user_delete", None, &format!("User {} deleted", user.username)).await?;
+    audit(
+        cx,
+        "user_delete",
+        None,
+        &format!("User {} deleted", user.username),
+    )
+    .await?;
     rbac::bump_epoch(&cx.app.db).await?;
     end_sessions(cx, &user_id).await;
     Ok(Resp::json(200, &json!({"status": "success"})))
@@ -498,7 +682,10 @@ async fn user_set_password(cx: &mut Ctx) -> R<Resp> {
     let user_id = cx.view_arg("user_id").to_string();
     let user = reload(cx, &user_id).await?;
     if user.quelle() == "entra" {
-        return Ok(error(409, "Entra accounts sign in through Microsoft; there is no local password."));
+        return Ok(error(
+            409,
+            "Entra accounts sign in through Microsoft; there is no local password.",
+        ));
     }
     let password = match body(cx)?.get("password") {
         Some(Json::String(s)) => s.clone(),
@@ -508,10 +695,26 @@ async fn user_set_password(cx: &mut Ctx) -> R<Resp> {
     if password.chars().count() < 8 {
         return Ok(error(400, "Password needs at least 8 characters."));
     }
-    sqlx::query("UPDATE \"user\" SET password_hash = $1 WHERE id = $2").bind(crate::crypto::generate_password_hash(&password)).bind(&user_id).execute(&cx.app.db).await?;
-    audit(cx, "user_password_reset", None, &format!("Password reset for {}", user.username)).await?;
-    if user_sessions::revoke_others(cx, &user_id, "").await.is_err() {
-        return Ok(error(503, "Password was changed, but existing sessions could not be signed out. Retry."));
+    sqlx::query("UPDATE \"user\" SET password_hash = $1 WHERE id = $2")
+        .bind(crate::crypto::generate_password_hash(&password))
+        .bind(&user_id)
+        .execute(&cx.app.db)
+        .await?;
+    audit(
+        cx,
+        "user_password_reset",
+        None,
+        &format!("Password reset for {}", user.username),
+    )
+    .await?;
+    if user_sessions::revoke_others(cx, &user_id, "")
+        .await
+        .is_err()
+    {
+        return Ok(error(
+            503,
+            "Password was changed, but existing sessions could not be signed out. Retry.",
+        ));
     }
     Ok(Resp::json(200, &json!({"status": "success"})))
 }
@@ -521,13 +724,25 @@ async fn user_reset_mfa(cx: &mut Ctx) -> R<Resp> {
     let user_id = cx.view_arg("user_id").to_string();
     let user = reload(cx, &user_id).await?;
     if user.quelle() == "entra" {
-        return Ok(error(409, "Entra accounts manage multifactor authentication in Microsoft 365."));
+        return Ok(error(
+            409,
+            "Entra accounts manage multifactor authentication in Microsoft 365.",
+        ));
     }
     if !user.is_2fa_enabled && user.otp_secret.as_deref().is_none_or(str::is_empty) {
         return Ok(error(409, "No MFA is set up for this account."));
     }
-    sqlx::query("UPDATE \"user\" SET otp_secret = NULL, is_2fa_enabled = false WHERE id = $1").bind(&user_id).execute(&cx.app.db).await?;
-    audit(cx, "user_mfa_reset", None, &format!("MFA reset for {}", user.username)).await?;
+    sqlx::query("UPDATE \"user\" SET otp_secret = NULL, is_2fa_enabled = false WHERE id = $1")
+        .bind(&user_id)
+        .execute(&cx.app.db)
+        .await?;
+    audit(
+        cx,
+        "user_mfa_reset",
+        None,
+        &format!("MFA reset for {}", user.username),
+    )
+    .await?;
     Ok(Resp::json(200, &json!({"status": "success"})))
 }
 
@@ -540,7 +755,10 @@ async fn user_roles_set(cx: &mut Ctx) -> R<Resp> {
     let mut tx = cx.app.db.begin().await?;
     let user = user_or_404(&mut tx, &user_id).await?;
     let wanted = str_list(&body(cx)?, "roles")?;
-    let roles: Vec<String> = sqlx::query_scalar("SELECT id FROM rbac_role WHERE key = ANY($1)").bind(&wanted).fetch_all(&mut *tx).await?;
+    let roles: Vec<String> = sqlx::query_scalar("SELECT id FROM rbac_role WHERE key = ANY($1)")
+        .bind(&wanted)
+        .fetch_all(&mut *tx)
+        .await?;
     if roles.len() != wanted.iter().collect::<BTreeSet<_>>().len() {
         return Ok(error(400, "unknown role"));
     }
@@ -550,17 +768,34 @@ async fn user_roles_set(cx: &mut Ctx) -> R<Resp> {
     }
     let by = granted_by(cx);
     set_roles(&mut tx, &by, &user_id, &wanted).await?;
-    sqlx::query("UPDATE \"user\" SET role = $1 WHERE id = $2").bind(legacy_role(&wanted)).bind(&user_id).execute(&mut *tx).await?;
+    sqlx::query("UPDATE \"user\" SET role = $1 WHERE id = $2")
+        .bind(legacy_role(&wanted))
+        .bind(&user_id)
+        .execute(&mut *tx)
+        .await?;
     if invariant_broken(&mut tx, &before).await? {
         return Ok(error(409, LAST_MANAGER));
     }
     tx.commit().await?;
     let mut sorted = wanted.clone();
     sorted.sort();
-    let shown = if sorted.is_empty() { "none".to_string() } else { sorted.join(", ") };
-    audit(cx, "role_grant", None, &format!("{} -> {shown}", user.username)).await?;
+    let shown = if sorted.is_empty() {
+        "none".to_string()
+    } else {
+        sorted.join(", ")
+    };
+    audit(
+        cx,
+        "role_grant",
+        None,
+        &format!("{} -> {shown}", user.username),
+    )
+    .await?;
     rbac::bump_epoch(&cx.app.db).await?;
-    Ok(Resp::json(200, &json!({"status": "success", "roles": sorted})))
+    Ok(Resp::json(
+        200,
+        &json!({"status": "success", "roles": sorted}),
+    ))
 }
 
 async fn user_authorization_override(cx: &mut Ctx) -> R<Resp> {
@@ -571,7 +806,10 @@ async fn user_authorization_override(cx: &mut Ctx) -> R<Resp> {
     let user_id = cx.view_arg("user_id").to_string();
     let user = reload(cx, &user_id).await?;
     if user.quelle() != "entra" {
-        return Ok(error(409, "Local accounts use their normal role assignment."));
+        return Ok(error(
+            409,
+            "Local accounts use their normal role assignment.",
+        ));
     }
     let d = body(cx)?;
     let Some(Json::Bool(active)) = d.get("is_override_active") else {
@@ -579,7 +817,11 @@ async fn user_authorization_override(cx: &mut Ctx) -> R<Resp> {
     };
     let active = *active;
     let given = text(&d, "override_role")?;
-    let raw = if !given.is_empty() { given } else { user.override_role.clone().unwrap_or_default() };
+    let raw = if !given.is_empty() {
+        given
+    } else {
+        user.override_role.clone().unwrap_or_default()
+    };
     let key = py_strip(&raw).to_lowercase();
     let allowed = ["viewer", "operator"];
     if active && !allowed.contains(&key.as_str()) {
@@ -589,33 +831,56 @@ async fn user_authorization_override(cx: &mut Ctx) -> R<Resp> {
         return Ok(error(400, "unknown override role"));
     }
     if !key.is_empty() {
-        let exists: Option<String> = sqlx::query_scalar("SELECT id FROM rbac_role WHERE key = $1 LIMIT 1").bind(&key).fetch_optional(&cx.app.db).await?;
+        let exists: Option<String> =
+            sqlx::query_scalar("SELECT id FROM rbac_role WHERE key = $1 LIMIT 1")
+                .bind(&key)
+                .fetch_optional(&cx.app.db)
+                .await?;
         if exists.is_none() {
             return Ok(error(409, "override role is unavailable"));
         }
     }
-    let role = if active { Some(key.clone()) } else { user.entra_role.clone().filter(|r| !r.is_empty()).or(user.role.clone()) };
-    sqlx::query("UPDATE \"user\" SET is_override_active = $1, override_role = $2, role = $3 WHERE id = $4")
-        .bind(active)
-        .bind((!key.is_empty()).then_some(&key))
-        .bind(role)
-        .bind(&user_id)
-        .execute(&cx.app.db)
-        .await?;
+    let role = if active {
+        Some(key.clone())
+    } else {
+        user.entra_role
+            .clone()
+            .filter(|r| !r.is_empty())
+            .or(user.role.clone())
+    };
+    sqlx::query(
+        "UPDATE \"user\" SET is_override_active = $1, override_role = $2, role = $3 WHERE id = $4",
+    )
+    .bind(active)
+    .bind((!key.is_empty()).then_some(&key))
+    .bind(role)
+    .bind(&user_id)
+    .execute(&cx.app.db)
+    .await?;
     let details = if active {
         format!("{}: override={key}", user.username)
     } else {
-        format!("{}: override=off entra_role={}", user.username, user.entra_role.clone().filter(|r| !r.is_empty()).unwrap_or_else(|| "none".into()))
+        format!(
+            "{}: override=off entra_role={}",
+            user.username,
+            user.entra_role
+                .clone()
+                .filter(|r| !r.is_empty())
+                .unwrap_or_else(|| "none".into())
+        )
     };
     audit(cx, "authorization_override_update", None, &details).await?;
     rbac::bump_epoch(&cx.app.db).await?;
     let u = reload(cx, &user_id).await?;
-    Ok(Resp::json(200, &json!({
-        "status": "success",
-        "is_override_active": active,
-        "override_role": u.override_role,
-        "effective_role": rbac::effective_role_key(&u),
-    })))
+    Ok(Resp::json(
+        200,
+        &json!({
+            "status": "success",
+            "is_override_active": active,
+            "override_role": u.override_role,
+            "effective_role": rbac::effective_role_key(&u),
+        }),
+    ))
 }
 
 async fn user_reset_entra(cx: &mut Ctx) -> R<Resp> {
@@ -623,7 +888,13 @@ async fn user_reset_entra(cx: &mut Ctx) -> R<Resp> {
     let user_id = cx.view_arg("user_id").to_string();
     let user = reload(cx, &user_id).await?;
     sqlx::query("UPDATE \"user\" SET entra_tid = NULL, entra_oid = NULL, entra_role = NULL, entra_role_synced_at = NULL WHERE id = $1").bind(&user_id).execute(&cx.app.db).await?;
-    audit(cx, "entra_binding_reset", None, &format!("Entra binding reset for {}", user.username)).await?;
+    audit(
+        cx,
+        "entra_binding_reset",
+        None,
+        &format!("Entra binding reset for {}", user.username),
+    )
+    .await?;
     rbac::bump_epoch(&cx.app.db).await?;
     Ok(Resp::json(200, &json!({"status": "success"})))
 }
@@ -631,8 +902,15 @@ async fn user_reset_entra(cx: &mut Ctx) -> R<Resp> {
 /// `RbacRole.to_dict()`.
 async fn role_dict(db: &mut PgConnection, id: &str) -> R<Map<String, Json>> {
     let (key, name, description, builtin): (String, String, Option<String>, bool) =
-        sqlx::query_as("SELECT key, name, description, is_builtin FROM rbac_role WHERE id = $1").bind(id).fetch_one(&mut *db).await?;
-    let mut perms: Vec<String> = sqlx::query_scalar("SELECT permission FROM rbac_role_permission WHERE role_id = $1").bind(id).fetch_all(&mut *db).await?;
+        sqlx::query_as("SELECT key, name, description, is_builtin FROM rbac_role WHERE id = $1")
+            .bind(id)
+            .fetch_one(&mut *db)
+            .await?;
+    let mut perms: Vec<String> =
+        sqlx::query_scalar("SELECT permission FROM rbac_role_permission WHERE role_id = $1")
+            .bind(id)
+            .fetch_all(&mut *db)
+            .await?;
     perms.sort();
     let mut m = Map::new();
     m.insert("id".into(), json!(id));
@@ -650,15 +928,25 @@ async fn roles_list(cx: &mut Ctx) -> R<Resp> {
         return Ok(Resp::json(200, &json!({"roles": [], "schema_ok": false})));
     }
     let mut conn = cx.app.db.acquire().await?;
-    let ids: Vec<String> = sqlx::query_scalar("SELECT id FROM rbac_role ORDER BY rbac_role.is_builtin DESC, rbac_role.key").fetch_all(&mut *conn).await?;
+    let ids: Vec<String> = sqlx::query_scalar(
+        "SELECT id FROM rbac_role ORDER BY rbac_role.is_builtin DESC, rbac_role.key",
+    )
+    .fetch_all(&mut *conn)
+    .await?;
     let mut counts: BTreeMap<String, i64> = BTreeMap::new();
-    for rid in sqlx::query_scalar::<_, String>("SELECT role_id FROM rbac_user_role").fetch_all(&mut *conn).await? {
+    for rid in sqlx::query_scalar::<_, String>("SELECT role_id FROM rbac_user_role")
+        .fetch_all(&mut *conn)
+        .await?
+    {
         *counts.entry(rid).or_default() += 1;
     }
     let mut roles = Vec::new();
     for id in ids {
         let mut d = role_dict(&mut conn, &id).await?;
-        d.insert("user_count".into(), json!(counts.get(&id).copied().unwrap_or(0)));
+        d.insert(
+            "user_count".into(),
+            json!(counts.get(&id).copied().unwrap_or(0)),
+        );
         roles.push(Json::Object(d));
     }
     Ok(Resp::json(200, &json!({"roles": roles, "schema_ok": true})))
@@ -666,7 +954,11 @@ async fn roles_list(cx: &mut Ctx) -> R<Resp> {
 
 /// `f"unknown permissions: {sorted(unbekannt)}"`.
 fn unknown_permissions(perms: &BTreeSet<String>) -> Option<String> {
-    let unknown: Vec<String> = perms.iter().filter(|p| !rbac::ALL_PERMISSIONS.contains(&p.as_str())).map(|p| crate::pyrepr::repr_str(p)).collect();
+    let unknown: Vec<String> = perms
+        .iter()
+        .filter(|p| !rbac::ALL_PERMISSIONS.contains(&p.as_str()))
+        .map(|p| crate::pyrepr::repr_str(p))
+        .collect();
     (!unknown.is_empty()).then(|| format!("unknown permissions: [{}]", unknown.join(", ")))
 }
 
@@ -680,7 +972,11 @@ async fn role_create(cx: &mut Ctx) -> R<Resp> {
     if key.is_empty() {
         return Ok(error(400, "key is required"));
     }
-    let exists: Option<String> = sqlx::query_scalar("SELECT id FROM rbac_role WHERE key = $1 LIMIT 1").bind(&key).fetch_optional(&cx.app.db).await?;
+    let exists: Option<String> =
+        sqlx::query_scalar("SELECT id FROM rbac_role WHERE key = $1 LIMIT 1")
+            .bind(&key)
+            .fetch_optional(&cx.app.db)
+            .await?;
     if exists.is_some() {
         return Ok(error(409, "role already exists"));
     }
@@ -702,7 +998,11 @@ async fn role_create(cx: &mut Ctx) -> R<Resp> {
         .execute(&mut *tx)
         .await?;
     for p in &perms {
-        sqlx::query("INSERT INTO rbac_role_permission (role_id, permission) VALUES ($1, $2)").bind(&id).bind(p).execute(&mut *tx).await?;
+        sqlx::query("INSERT INTO rbac_role_permission (role_id, permission) VALUES ($1, $2)")
+            .bind(&id)
+            .bind(p)
+            .execute(&mut *tx)
+            .await?;
     }
     tx.commit().await?;
     audit(cx, "role_create", None, &format!("Role {key} created")).await?;
@@ -716,8 +1016,14 @@ async fn role_update(cx: &mut Ctx) -> R<Resp> {
     auth_required!(cx);
     let role_id = cx.view_arg("role_id").to_string();
     let mut tx = cx.app.db.begin().await?;
-    let row: Option<(String, bool)> = sqlx::query_as("SELECT key, is_builtin FROM rbac_role WHERE id = $1").bind(&role_id).fetch_optional(&mut *tx).await?;
-    let Some((key, builtin)) = row else { return Err(Stop::Fail(Fail::Abort(404))) };
+    let row: Option<(String, bool)> =
+        sqlx::query_as("SELECT key, is_builtin FROM rbac_role WHERE id = $1")
+            .bind(&role_id)
+            .fetch_optional(&mut *tx)
+            .await?;
+    let Some((key, builtin)) = row else {
+        return Err(Stop::Fail(Fail::Abort(404)));
+    };
     if builtin {
         return Ok(error(409, "built-in roles are read-only"));
     }
@@ -725,11 +1031,19 @@ async fn role_update(cx: &mut Ctx) -> R<Resp> {
     if d.contains_key("name") {
         let name = text(&d, "name")?;
         let name = py_strip(if name.is_empty() { &key } else { &name }).to_string();
-        sqlx::query("UPDATE rbac_role SET name = $1 WHERE id = $2").bind(name).bind(&role_id).execute(&mut *tx).await?;
+        sqlx::query("UPDATE rbac_role SET name = $1 WHERE id = $2")
+            .bind(name)
+            .bind(&role_id)
+            .execute(&mut *tx)
+            .await?;
     }
     if d.contains_key("description") {
         let description = py_strip(&text(&d, "description")?).to_string();
-        sqlx::query("UPDATE rbac_role SET description = $1 WHERE id = $2").bind((!description.is_empty()).then_some(description)).bind(&role_id).execute(&mut *tx).await?;
+        sqlx::query("UPDATE rbac_role SET description = $1 WHERE id = $2")
+            .bind((!description.is_empty()).then_some(description))
+            .bind(&role_id)
+            .execute(&mut *tx)
+            .await?;
     }
     let mut before = None;
     if d.contains_key("permissions") {
@@ -739,20 +1053,42 @@ async fn role_update(cx: &mut Ctx) -> R<Resp> {
         }
         if !new.contains("user:manage") {
             lock_invariant(&mut tx).await?;
-            let affected: BTreeSet<String> = sqlx::query_scalar("SELECT user_id FROM rbac_user_role WHERE role_id = $1").bind(&role_id).fetch_all(&mut *tx).await?.into_iter().collect();
-            let holders: BTreeSet<String> = users_with(&mut tx, "user:manage").await?.into_iter().collect();
+            let affected: BTreeSet<String> =
+                sqlx::query_scalar("SELECT user_id FROM rbac_user_role WHERE role_id = $1")
+                    .bind(&role_id)
+                    .fetch_all(&mut *tx)
+                    .await?
+                    .into_iter()
+                    .collect();
+            let holders: BTreeSet<String> = users_with(&mut tx, "user:manage")
+                .await?
+                .into_iter()
+                .collect();
             before = Some(holders.clone());
             if !holders.is_empty() && holders.is_subset(&affected) {
-                return Ok(error(409, "This role holds the last user:manage assignment."));
+                return Ok(error(
+                    409,
+                    "This role holds the last user:manage assignment.",
+                ));
             }
         }
-        sqlx::query("DELETE FROM rbac_role_permission WHERE role_id = $1").bind(&role_id).execute(&mut *tx).await?;
+        sqlx::query("DELETE FROM rbac_role_permission WHERE role_id = $1")
+            .bind(&role_id)
+            .execute(&mut *tx)
+            .await?;
         for p in &new {
-            sqlx::query("INSERT INTO rbac_role_permission (role_id, permission) VALUES ($1, $2)").bind(&role_id).bind(p).execute(&mut *tx).await?;
+            sqlx::query("INSERT INTO rbac_role_permission (role_id, permission) VALUES ($1, $2)")
+                .bind(&role_id)
+                .bind(p)
+                .execute(&mut *tx)
+                .await?;
         }
     }
     if invariant_broken(&mut tx, &before).await? {
-        return Ok(error(409, "This role change would remove the last user:manage assignment."));
+        return Ok(error(
+            409,
+            "This role change would remove the last user:manage assignment.",
+        ));
     }
     tx.commit().await?;
     audit(cx, "role_update", None, &format!("Role {key} updated")).await?;
@@ -765,18 +1101,33 @@ async fn role_update(cx: &mut Ctx) -> R<Resp> {
 async fn role_delete(cx: &mut Ctx) -> R<Resp> {
     auth_required!(cx);
     let role_id = cx.view_arg("role_id").to_string();
-    let row: Option<(String, bool)> = sqlx::query_as("SELECT key, is_builtin FROM rbac_role WHERE id = $1").bind(&role_id).fetch_optional(&cx.app.db).await?;
-    let Some((key, builtin)) = row else { return Err(Stop::Fail(Fail::Abort(404))) };
+    let row: Option<(String, bool)> =
+        sqlx::query_as("SELECT key, is_builtin FROM rbac_role WHERE id = $1")
+            .bind(&role_id)
+            .fetch_optional(&cx.app.db)
+            .await?;
+    let Some((key, builtin)) = row else {
+        return Err(Stop::Fail(Fail::Abort(404)));
+    };
     if builtin {
         return Ok(error(409, "built-in roles cannot be deleted"));
     }
-    let held: i64 = sqlx::query_scalar("SELECT count(*) FROM rbac_user_role WHERE role_id = $1").bind(&role_id).fetch_one(&cx.app.db).await?;
+    let held: i64 = sqlx::query_scalar("SELECT count(*) FROM rbac_user_role WHERE role_id = $1")
+        .bind(&role_id)
+        .fetch_one(&cx.app.db)
+        .await?;
     if held > 0 {
         return Ok(error(409, &format!("{held} users still hold this role")));
     }
     let mut tx = cx.app.db.begin().await?;
-    sqlx::query("DELETE FROM rbac_role_permission WHERE role_id = $1").bind(&role_id).execute(&mut *tx).await?;
-    sqlx::query("DELETE FROM rbac_role WHERE id = $1").bind(&role_id).execute(&mut *tx).await?;
+    sqlx::query("DELETE FROM rbac_role_permission WHERE role_id = $1")
+        .bind(&role_id)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("DELETE FROM rbac_role WHERE id = $1")
+        .bind(&role_id)
+        .execute(&mut *tx)
+        .await?;
     tx.commit().await?;
     audit(cx, "role_delete", None, &format!("Role {key} deleted")).await?;
     rbac::bump_epoch(&cx.app.db).await?;
@@ -789,7 +1140,10 @@ async fn permission_matrix(cx: &mut Ctx) -> R<Resp> {
         .iter()
         .map(|(name, perms)| json!({"name": name, "permissions": perms.iter().map(|(k, t)| json!({"key": k, "text": t})).collect::<Vec<_>>()}))
         .collect();
-    Ok(Resp::json(200, &json!({"groups": groups, "schema_ok": rbac::schema_ready()})))
+    Ok(Resp::json(
+        200,
+        &json!({"groups": groups, "schema_ok": rbac::schema_ready()}),
+    ))
 }
 
 async fn entra_settings_update(cx: &mut Ctx) -> R<Resp> {
@@ -819,9 +1173,15 @@ async fn entra_settings_update(cx: &mut Ctx) -> R<Resp> {
         tracing::error!("Entra-Einstellungen konnten nicht gespeichert werden: {e}");
         return Ok(error(503, "settings store unavailable"));
     }
-    let details = format!("auto_provision={} viewer_app_role={viewer} operator_app_role={operator}", if auto { "on" } else { "off" });
+    let details = format!(
+        "auto_provision={} viewer_app_role={viewer} operator_app_role={operator}",
+        if auto { "on" } else { "off" }
+    );
     audit(cx, "entra_settings_update", None, &details).await?;
-    Ok(Resp::json(200, &json!({"status": "success", "auto_provision": auto, "viewer_app_role": viewer, "operator_app_role": operator})))
+    Ok(Resp::json(
+        200,
+        &json!({"status": "success", "auto_provision": auto, "viewer_app_role": viewer, "operator_app_role": operator}),
+    ))
 }
 
 // ---------------- Entra sign-in ------------------------------------------
@@ -829,7 +1189,10 @@ async fn entra_settings_update(cx: &mut Ctx) -> R<Resp> {
 /// `_abweisen`.
 async fn refuse(cx: &mut Ctx, reason: &str, upn: &str) -> Result<Resp> {
     audit(cx, "entra_login_denied", None, &format!("{upn}: {reason}")).await?;
-    cx.session.flash("Sign-in was refused. Contact an administrator if this is unexpected.", "message");
+    cx.session.flash(
+        "Sign-in was refused. Contact an administrator if this is unexpected.",
+        "message",
+    );
     Ok(Resp::redirect(&url("main.login", &[]), 302))
 }
 
@@ -840,7 +1203,10 @@ async fn entra_login(cx: &mut Ctx) -> Result<Resp> {
     let cfg = entra::Config::from_env();
     let http = entra::client();
     let disc = entra::discovery(&http, entra::AUTHORITY_HOST, &cfg.tenant).await?;
-    let endpoint = disc.get("authorization_endpoint").and_then(Json::as_str).ok_or_else(|| anyhow::anyhow!("authorization_endpoint not found"))?;
+    let endpoint = disc
+        .get("authorization_endpoint")
+        .and_then(Json::as_str)
+        .ok_or_else(|| anyhow::anyhow!("authorization_endpoint not found"))?;
     let flow = entra::initiate(&cfg, endpoint)?;
     let target = flow["auth_uri"].as_str().unwrap_or_default().to_string();
     cx.session.set(entra::SESSION_FLOW, flow);
@@ -848,7 +1214,11 @@ async fn entra_login(cx: &mut Ctx) -> Result<Resp> {
 }
 
 fn claim_text(claims: &Map<String, Json>, key: &str) -> String {
-    claims.get(key).filter(|v| truthy(v)).map(entra::py_str).unwrap_or_default()
+    claims
+        .get(key)
+        .filter(|v| truthy(v))
+        .map(entra::py_str)
+        .unwrap_or_default()
 }
 
 async fn entra_callback(cx: &mut Ctx) -> Result<Resp> {
@@ -882,13 +1252,23 @@ async fn entra_callback(cx: &mut Ctx) -> Result<Resp> {
 
 /// Everything after a validated token: tenant, oid, App Role, account lookup/binding/provisioning,
 /// role sync, the session.
-async fn sign_in(cx: &mut Ctx, cfg: &entra::Config, claims: &Map<String, Json>, mapping: &[(String, String)], auto: bool) -> Result<Resp> {
+async fn sign_in(
+    cx: &mut Ctx,
+    cfg: &entra::Config,
+    claims: &Map<String, Json>,
+    mapping: &[(String, String)],
+    auto: bool,
+) -> Result<Resp> {
     let mut token_upn = claim_text(claims, "preferred_username");
     if token_upn.is_empty() {
         token_upn = claim_text(claims, "upn");
     }
     let token_upn = py_strip(&token_upn).to_string();
-    let upn = if token_upn.is_empty() { "?".to_string() } else { token_upn.clone() };
+    let upn = if token_upn.is_empty() {
+        "?".to_string()
+    } else {
+        token_upn.clone()
+    };
     if claim_text(claims, "tid") != cfg.tenant {
         return refuse(cx, "foreign tenant", &upn).await;
     }
@@ -921,7 +1301,16 @@ async fn sign_in(cx: &mut Ctx, cfg: &entra::Config, claims: &Map<String, Json>, 
         .bind(now)
         .execute(&mut *tx)
         .await?;
-        insert_audit(&mut *tx, &audit_user, "entra_auto_provisioned", None, Some(&format!("{token_upn} created from App Role with role {role_key}"))).await?;
+        insert_audit(
+            &mut *tx,
+            &audit_user,
+            "entra_auto_provisioned",
+            None,
+            Some(&format!(
+                "{token_upn} created from App Role with role {role_key}"
+            )),
+        )
+        .await?;
         user = User::get(&mut *tx, &id).await?;
     }
     let Some(user) = user else {
@@ -933,30 +1322,54 @@ async fn sign_in(cx: &mut Ctx, cfg: &entra::Config, claims: &Map<String, Json>, 
         return refuse(cx, "account disabled", &upn).await;
     }
     if user.entra_oid.as_deref().is_none_or(str::is_empty) {
-        sqlx::query("UPDATE \"user\" SET entra_oid = $1, entra_tid = $2 WHERE id = $3").bind(&oid).bind(claim_text(claims, "tid")).bind(&user.id).execute(&mut *tx).await?;
+        sqlx::query("UPDATE \"user\" SET entra_oid = $1, entra_tid = $2 WHERE id = $3")
+            .bind(&oid)
+            .bind(claim_text(claims, "tid"))
+            .bind(&user.id)
+            .execute(&mut *tx)
+            .await?;
     }
     if !token_upn.is_empty() {
-        sqlx::query("UPDATE \"user\" SET upn = $1 WHERE id = $2").bind(&token_upn).bind(&user.id).execute(&mut *tx).await?;
+        sqlx::query("UPDATE \"user\" SET upn = $1 WHERE id = $2")
+            .bind(&token_upn)
+            .bind(&user.id)
+            .execute(&mut *tx)
+            .await?;
     }
     if !save_entra_role(&mut tx, &user, role_key).await? {
         drop(tx);
         return refuse(cx, "Hookwise target role unavailable", &upn).await;
     }
-    sqlx::query("UPDATE \"user\" SET last_login_at = $1 WHERE id = $2").bind(now_naive()).bind(&user.id).execute(&mut *tx).await?;
+    sqlx::query("UPDATE \"user\" SET last_login_at = $1 WHERE id = $2")
+        .bind(now_naive())
+        .bind(&user.id)
+        .execute(&mut *tx)
+        .await?;
     tx.commit().await?;
-    let mut user = User::get(&cx.app.db, &user.id).await?.ok_or(Fail::Abort(404))?;
+    let mut user = User::get(&cx.app.db, &user.id)
+        .await?
+        .ok_or(Fail::Abort(404))?;
     cx.session.clear();
     cx.session.set("user_id", json!(user.id));
     cx.session.set("username", json!(user.username));
     cx.session.set("auth_source", json!("entra"));
     crate::auth::finish_sign_in(cx, &mut user).await?;
     user_sessions::start(cx, &user).await;
-    audit(cx, "entra_login", None, &format!("{upn} signed in via Entra ID with App Role {role_key}")).await?;
+    audit(
+        cx,
+        "entra_login",
+        None,
+        &format!("{upn} signed in via Entra ID with App Role {role_key}"),
+    )
+    .await?;
     Ok(Resp::redirect(&url("main.index", &[]), 302))
 }
 
 /// `_nutzer_finden`: the tid/oid binding, else once by UPN for unbound Entra accounts.
-async fn find_user(db: &mut PgConnection, claims: &Map<String, Json>) -> sqlx::Result<Option<User>> {
+async fn find_user(
+    db: &mut PgConnection,
+    claims: &Map<String, Json>,
+) -> sqlx::Result<Option<User>> {
     let (tid, oid) = (claim_text(claims, "tid"), claim_text(claims, "oid"));
     let mut upn = claim_text(claims, "preferred_username");
     if upn.is_empty() {
@@ -964,11 +1377,13 @@ async fn find_user(db: &mut PgConnection, claims: &Map<String, Json>) -> sqlx::R
     }
     let upn = py_strip(&upn).to_string();
     if !tid.is_empty() && !oid.is_empty() {
-        let bound = sqlx::query_as::<_, User>(&format!("SELECT {USER_COLUMNS} FROM \"user\" WHERE entra_tid = $1 AND entra_oid = $2 LIMIT 1"))
-            .bind(&tid)
-            .bind(&oid)
-            .fetch_optional(&mut *db)
-            .await?;
+        let bound = sqlx::query_as::<_, User>(&format!(
+            "SELECT {USER_COLUMNS} FROM \"user\" WHERE entra_tid = $1 AND entra_oid = $2 LIMIT 1"
+        ))
+        .bind(&tid)
+        .bind(&oid)
+        .fetch_optional(&mut *db)
+        .await?;
         if bound.is_some() {
             return Ok(bound);
         }
@@ -993,20 +1408,42 @@ async fn find_user(db: &mut PgConnection, claims: &Map<String, Json>) -> sqlx::R
 /// `_entra_rolle_speichern`: materialise the App Role and replace older Entra assignments.
 async fn save_entra_role(db: &mut PgConnection, user: &User, key: &str) -> sqlx::Result<bool> {
     let before = (user.entra_role.clone(), user.role.clone());
-    sqlx::query("UPDATE \"user\" SET entra_role = $1, entra_role_synced_at = $2, role = $1 WHERE id = $3").bind(key).bind(now_naive()).bind(&user.id).execute(&mut *db).await?;
+    sqlx::query(
+        "UPDATE \"user\" SET entra_role = $1, entra_role_synced_at = $2, role = $1 WHERE id = $3",
+    )
+    .bind(key)
+    .bind(now_naive())
+    .bind(&user.id)
+    .execute(&mut *db)
+    .await?;
     if !rbac::schema_ready() {
         return Ok(true);
     }
-    let role: Option<String> = sqlx::query_scalar("SELECT id FROM rbac_role WHERE key = $1 LIMIT 1").bind(key).fetch_optional(&mut *db).await?;
+    let role: Option<String> =
+        sqlx::query_scalar("SELECT id FROM rbac_role WHERE key = $1 LIMIT 1")
+            .bind(key)
+            .fetch_optional(&mut *db)
+            .await?;
     let Some(role_id) = role else {
         tracing::error!("Entra: eingebaute Zielrolle {key} existiert nicht");
         return Ok(false);
     };
-    let current: BTreeSet<String> = sqlx::query_scalar("SELECT role_id FROM rbac_user_role WHERE user_id = $1").bind(&user.id).fetch_all(&mut *db).await?.into_iter().collect();
-    if before != (Some(key.to_string()), Some(key.to_string())) || current != BTreeSet::from([role_id.clone()]) {
+    let current: BTreeSet<String> =
+        sqlx::query_scalar("SELECT role_id FROM rbac_user_role WHERE user_id = $1")
+            .bind(&user.id)
+            .fetch_all(&mut *db)
+            .await?
+            .into_iter()
+            .collect();
+    if before != (Some(key.to_string()), Some(key.to_string()))
+        || current != BTreeSet::from([role_id.clone()])
+    {
         rbac::bump_epoch_in_tx(db).await?;
     }
-    sqlx::query("DELETE FROM rbac_user_role WHERE user_id = $1").bind(&user.id).execute(&mut *db).await?;
+    sqlx::query("DELETE FROM rbac_user_role WHERE user_id = $1")
+        .bind(&user.id)
+        .execute(&mut *db)
+        .await?;
     sqlx::query("INSERT INTO rbac_user_role (user_id, role_id, granted_by, granted_at) VALUES ($1, $2, 'entra-app-role', $3)")
         .bind(&user.id)
         .bind(&role_id)
@@ -1026,21 +1463,39 @@ mod tests {
         assert_eq!(legacy_role(&["x".into()]), "user");
         assert_eq!(legacy_role(&["viewer".into(), "admin".into()]), "admin");
         assert_eq!(py_strip(" \x1fa b\t\n"), "a b");
-        let set: BTreeSet<String> = ["x:y", "a'b", "dashboard:read"].map(String::from).into_iter().collect();
-        assert_eq!(unknown_permissions(&set).as_deref(), Some("unknown permissions: [\"a'b\", 'x:y']"));
+        let set: BTreeSet<String> = ["x:y", "a'b", "dashboard:read"]
+            .map(String::from)
+            .into_iter()
+            .collect();
+        assert_eq!(
+            unknown_permissions(&set).as_deref(),
+            Some("unknown permissions: [\"a'b\", 'x:y']")
+        );
         assert_eq!(redis_text(Some("  ".into()), "UNSET_FOR_TEST_X", "D"), "D");
     }
 
     async fn epoch(db: &mut PgConnection) -> Option<i32> {
-        sqlx::query_scalar::<_, i32>("SELECT permissions_epoch FROM rbac_meta WHERE id = 1").fetch_optional(db).await.unwrap()
+        sqlx::query_scalar::<_, i32>("SELECT permissions_epoch FROM rbac_meta WHERE id = 1")
+            .fetch_optional(db)
+            .await
+            .unwrap()
     }
 
     /// Lookup, binding, auto-provisioning and role sync against the harness Postgres (skipped without DATABASE_URL).
     #[tokio::test]
     async fn entra_account_lookup_and_role_sync() {
-        let Ok(url) = std::env::var("DATABASE_URL") else { return eprintln!("skipped: no DATABASE_URL") };
-        let Ok(db) = sqlx::PgPool::connect(&url).await else { return };
-        let tables: Vec<String> = sqlx::query_scalar("SELECT tablename::text FROM pg_tables WHERE schemaname = current_schema()").fetch_all(&db).await.unwrap();
+        let Ok(url) = std::env::var("DATABASE_URL") else {
+            return eprintln!("skipped: no DATABASE_URL");
+        };
+        let Ok(db) = sqlx::PgPool::connect(&url).await else {
+            return;
+        };
+        let tables: Vec<String> = sqlx::query_scalar(
+            "SELECT tablename::text FROM pg_tables WHERE schemaname = current_schema()",
+        )
+        .fetch_all(&db)
+        .await
+        .unwrap();
         if !tables.iter().any(|t| t == "rbac_role") {
             return;
         }
@@ -1054,25 +1509,62 @@ mod tests {
             .execute(&mut *tx)
             .await
             .unwrap();
-        let claims = |tid: &str, oid: &str, upn: &str| json!({"tid": tid, "oid": oid, "preferred_username": upn}).as_object().unwrap().clone();
+        let claims = |tid: &str, oid: &str, upn: &str| {
+            json!({"tid": tid, "oid": oid, "preferred_username": upn})
+                .as_object()
+                .unwrap()
+                .clone()
+        };
         let upn = format!("unit-{id}@example.test");
-        let found = find_user(&mut tx, &claims("t", "o", &upn)).await.unwrap().expect("by upn, case-insensitive");
+        let found = find_user(&mut tx, &claims("t", "o", &upn))
+            .await
+            .unwrap()
+            .expect("by upn, case-insensitive");
         assert_eq!(found.id, id);
-        sqlx::query("UPDATE \"user\" SET entra_oid = 'o-unit', entra_tid = 't-unit' WHERE id = $1").bind(&id).execute(&mut *tx).await.unwrap();
-        assert!(find_user(&mut tx, &claims("t", "o", &upn)).await.unwrap().is_none(), "bound accounts are not found by upn");
-        assert_eq!(find_user(&mut tx, &claims("t-unit", "o-unit", "")).await.unwrap().map(|u| u.id), Some(id.clone()));
-        assert!(find_user(&mut tx, &claims("other", "o-unit", "")).await.unwrap().is_none(), "oid is tenant-scoped");
+        sqlx::query("UPDATE \"user\" SET entra_oid = 'o-unit', entra_tid = 't-unit' WHERE id = $1")
+            .bind(&id)
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+        assert!(
+            find_user(&mut tx, &claims("t", "o", &upn))
+                .await
+                .unwrap()
+                .is_none(),
+            "bound accounts are not found by upn"
+        );
+        assert_eq!(
+            find_user(&mut tx, &claims("t-unit", "o-unit", ""))
+                .await
+                .unwrap()
+                .map(|u| u.id),
+            Some(id.clone())
+        );
+        assert!(
+            find_user(&mut tx, &claims("other", "o-unit", ""))
+                .await
+                .unwrap()
+                .is_none(),
+            "oid is tenant-scoped"
+        );
         let e0 = epoch(&mut tx).await;
         let u = User::get(&mut *tx, &id).await.unwrap().unwrap();
         assert!(save_entra_role(&mut tx, &u, "operator").await.unwrap());
         let e1 = epoch(&mut tx).await;
         assert_ne!(e0, e1, "changed authority bumps the epoch");
         let u = User::get(&mut *tx, &id).await.unwrap().unwrap();
-        assert_eq!((u.entra_role.as_deref(), u.role.as_deref()), (Some("operator"), Some("operator")));
+        assert_eq!(
+            (u.entra_role.as_deref(), u.role.as_deref()),
+            (Some("operator"), Some("operator"))
+        );
         let keys: Vec<String> = sqlx::query_scalar("SELECT r.key FROM rbac_user_role a JOIN rbac_role r ON r.id = a.role_id WHERE a.user_id = $1").bind(&id).fetch_all(&mut *tx).await.unwrap();
         assert_eq!(keys, vec!["operator".to_string()]);
         assert!(save_entra_role(&mut tx, &u, "operator").await.unwrap());
-        assert_eq!(e1, epoch(&mut tx).await, "unchanged authority keeps the epoch");
+        assert_eq!(
+            e1,
+            epoch(&mut tx).await,
+            "unchanged authority keeps the epoch"
+        );
         assert!(!save_entra_role(&mut tx, &u, "no-such-role").await.unwrap());
         tx.rollback().await.unwrap();
     }

@@ -24,7 +24,11 @@ pub struct Resp {
 
 impl Resp {
     pub fn new(status: u16, content_type: &str, body: impl Into<Vec<u8>>) -> Resp {
-        Resp { status, headers: vec![("Content-Type".into(), content_type.into())], body: body.into() }
+        Resp {
+            status,
+            headers: vec![("Content-Type".into(), content_type.into())],
+            body: body.into(),
+        }
     }
     pub fn html(status: u16, body: String) -> Resp {
         Resp::new(status, "text/html; charset=utf-8", body)
@@ -49,7 +53,10 @@ impl Resp {
         r
     }
     pub fn header(&self, name: &str) -> Option<&str> {
-        self.headers.iter().find(|(k, _)| k.eq_ignore_ascii_case(name)).map(|(_, v)| v.as_str())
+        self.headers
+            .iter()
+            .find(|(k, _)| k.eq_ignore_ascii_case(name))
+            .map(|(_, v)| v.as_str())
     }
     pub fn set_header(&mut self, name: &str, value: &str) {
         self.headers.retain(|(k, _)| !k.eq_ignore_ascii_case(name));
@@ -121,7 +128,12 @@ impl Ctx {
             headers: parts.headers.clone(),
             body: bytes::Bytes::new(),
             remote_addr,
-            host: parts.headers.get("host").and_then(|v| v.to_str().ok()).unwrap_or("localhost").to_string(),
+            host: parts
+                .headers
+                .get("host")
+                .and_then(|v| v.to_str().ok())
+                .unwrap_or("localhost")
+                .to_string(),
             scheme: "http".into(),
             session,
             endpoint: None,
@@ -141,15 +153,24 @@ impl Ctx {
         self.headers.get(name).and_then(|v| v.to_str().ok())
     }
     pub fn arg(&self, name: &str) -> Option<&str> {
-        self.query.iter().find(|(k, _)| k == name).map(|(_, v)| v.as_str())
+        self.query
+            .iter()
+            .find(|(k, _)| k == name)
+            .map(|(_, v)| v.as_str())
     }
     pub fn view_arg(&self, name: &str) -> &str {
-        self.view_args.iter().find(|(k, _)| k == name).map_or("", |(_, v)| v.as_str())
+        self.view_args
+            .iter()
+            .find(|(k, _)| k == name)
+            .map_or("", |(_, v)| v.as_str())
     }
     /// werkzeug `request.form` (urlencoded bodies; multipart is parsed where a view needs it).
     pub fn form(&mut self) -> &[(String, String)] {
         if self.form_cache.is_none() {
-            let ct = self.header("content-type").unwrap_or("").to_ascii_lowercase();
+            let ct = self
+                .header("content-type")
+                .unwrap_or("")
+                .to_ascii_lowercase();
             let parsed = if ct.starts_with("application/x-www-form-urlencoded") {
                 parse_qs(std::str::from_utf8(&self.body).unwrap_or(""))
             } else if ct.starts_with("multipart/form-data") {
@@ -162,16 +183,24 @@ impl Ctx {
         self.form_cache.as_deref().unwrap_or_default()
     }
     pub fn form_get(&mut self, name: &str) -> Option<String> {
-        self.form().iter().find(|(k, _)| k == name).map(|(_, v)| v.clone())
+        self.form()
+            .iter()
+            .find(|(k, _)| k == name)
+            .map(|(_, v)| v.clone())
     }
     pub fn form_has(&mut self, name: &str) -> bool {
         self.form().iter().any(|(k, _)| k == name)
     }
     /// `request.get_json(silent=True)`.
     pub fn json_silent(&self) -> Option<Json> {
-        let ct = self.header("content-type").unwrap_or("").to_ascii_lowercase();
+        let ct = self
+            .header("content-type")
+            .unwrap_or("")
+            .to_ascii_lowercase();
         let mime = ct.split(';').next().unwrap_or("").trim();
-        if !(mime == "application/json" || (mime.starts_with("application/") && mime.ends_with("+json"))) {
+        if !(mime == "application/json"
+            || (mime.starts_with("application/") && mime.ends_with("+json")))
+        {
             return None;
         }
         pyjson::loads(std::str::from_utf8(&self.body).ok()?).ok()
@@ -198,7 +227,10 @@ impl Ctx {
         t
     }
     pub fn user_id(&mut self) -> Option<Json> {
-        self.session.get("user_id").cloned().filter(|v| !v.is_null())
+        self.session
+            .get("user_id")
+            .cloned()
+            .filter(|v| !v.is_null())
     }
 }
 
@@ -219,7 +251,10 @@ pub fn url_unquote_plus(s: &str) -> String {
     while i < bytes.len() {
         if bytes[i] == b'%'
             && i + 2 < bytes.len()
-            && let Ok(b) = u8::from_str_radix(std::str::from_utf8(&bytes[i + 1..i + 3]).unwrap_or("zz"), 16)
+            && let Ok(b) = u8::from_str_radix(
+                std::str::from_utf8(&bytes[i + 1..i + 3]).unwrap_or("zz"),
+                16,
+            )
         {
             out.push(b);
             i += 3;
@@ -250,7 +285,13 @@ pub fn urlencode(items: &[(String, String)]) -> String {
     const SAFE: &str = "!$'()*,/:;?@";
     items
         .iter()
-        .map(|(k, v)| format!("{}={}", quote(k, &format!("{SAFE} ")).replace(' ', "+"), quote(v, &format!("{SAFE} ")).replace(' ', "+")))
+        .map(|(k, v)| {
+            format!(
+                "{}={}",
+                quote(k, &format!("{SAFE} ")).replace(' ', "+"),
+                quote(v, &format!("{SAFE} ")).replace(' ', "+")
+            )
+        })
         .collect::<Vec<_>>()
         .join("&")
 }
@@ -273,12 +314,18 @@ fn accept_best(header: &str) -> Option<String> {
         items.push((mime.clone(), (a != "*", b != "*"), q, i));
     }
     // sorted(key=(specificity, quality), reverse=True) keeps equal items in header order.
-    items.sort_by(|x, y| y.1.cmp(&x.1).then(y.2.partial_cmp(&x.2).unwrap_or(std::cmp::Ordering::Equal)).then(x.3.cmp(&y.3)));
+    items.sort_by(|x, y| {
+        y.1.cmp(&x.1)
+            .then(y.2.partial_cmp(&x.2).unwrap_or(std::cmp::Ordering::Equal))
+            .then(x.3.cmp(&y.3))
+    });
     items.into_iter().next().map(|i| i.0)
 }
 
 pub fn bool_env(name: &str, default: &str) -> bool {
-    std::env::var(name).unwrap_or_else(|_| default.into()).eq_ignore_ascii_case("true")
+    std::env::var(name)
+        .unwrap_or_else(|_| default.into())
+        .eq_ignore_ascii_case("true")
 }
 
 /// Render a template with Flask's context: request, session, g, helpers and context processors.
@@ -310,17 +357,31 @@ pub async fn render(cx: &mut Ctx, name: &str, extra: Vec<(&str, Value)>) -> Resu
         let state = state.clone();
         ctx.insert(
             "get_flashed_messages".into(),
-            Value::from_function(move |kwargs: Kwargs| -> std::result::Result<Value, minijinja::Error> {
-                let with_categories: bool = kwargs.get::<Option<bool>>("with_categories")?.unwrap_or(false);
-                let _ = kwargs.get::<Option<Value>>("category_filter");
-                kwargs.assert_all_used()?;
-                let flashes = state.lock().expect("session").take_flashes();
-                Ok(if with_categories {
-                    Value::from(flashes.into_iter().map(|(c, m)| Value::from(vec![Value::from(c), Value::from(m)])).collect::<Vec<_>>())
-                } else {
-                    Value::from(flashes.into_iter().map(|(_, m)| Value::from(m)).collect::<Vec<_>>())
-                })
-            }),
+            Value::from_function(
+                move |kwargs: Kwargs| -> std::result::Result<Value, minijinja::Error> {
+                    let with_categories: bool = kwargs
+                        .get::<Option<bool>>("with_categories")?
+                        .unwrap_or(false);
+                    let _ = kwargs.get::<Option<Value>>("category_filter");
+                    kwargs.assert_all_used()?;
+                    let flashes = state.lock().expect("session").take_flashes();
+                    Ok(if with_categories {
+                        Value::from(
+                            flashes
+                                .into_iter()
+                                .map(|(c, m)| Value::from(vec![Value::from(c), Value::from(m)]))
+                                .collect::<Vec<_>>(),
+                        )
+                    } else {
+                        Value::from(
+                            flashes
+                                .into_iter()
+                                .map(|(_, m)| Value::from(m))
+                                .collect::<Vec<_>>(),
+                        )
+                    })
+                },
+            ),
         );
     }
     let session_view = {
@@ -340,13 +401,22 @@ pub async fn render(cx: &mut Ctx, name: &str, extra: Vec<(&str, Value)>) -> Resu
 
 fn url_for_fn(endpoint: String, kwargs: Kwargs) -> std::result::Result<String, minijinja::Error> {
     let pairs = templates::kwargs_pairs(&kwargs);
-    let args: Vec<(String, String)> = pairs.iter().map(|(k, v)| (k.clone(), templates::py_str(v))).collect();
+    let args: Vec<(String, String)> = pairs
+        .iter()
+        .map(|(k, v)| (k.clone(), templates::py_str(v)))
+        .collect();
     kwargs.assert_all_used().ok();
     let _ = &kwargs;
-    routes::url_for(&endpoint, &args).map_err(|e| minijinja::Error::new(minijinja::ErrorKind::InvalidOperation, e))
+    routes::url_for(&endpoint, &args)
+        .map_err(|e| minijinja::Error::new(minijinja::ErrorKind::InvalidOperation, e))
 }
 
-pub async fn render_page(cx: &mut Ctx, status: u16, name: &str, extra: Vec<(&str, Value)>) -> Result<Resp> {
+pub async fn render_page(
+    cx: &mut Ctx,
+    status: u16,
+    name: &str,
+    extra: Vec<(&str, Value)>,
+) -> Result<Resp> {
     Ok(Resp::html(status, render(cx, name, extra).await?))
 }
 
@@ -383,26 +453,46 @@ pub async fn error_response(cx: &mut Ctx, code: u16) -> Resp {
         Ok(r) => r,
         Err(e) => {
             tracing::error!("error handler for {code} failed: {e:?}");
-            werkzeug_error(500, "Internal Server Error", "The server encountered an internal error and was unable to complete your request. Either the server is overloaded or there is an error in the application.")
+            werkzeug_error(
+                500,
+                "Internal Server Error",
+                "The server encountered an internal error and was unable to complete your request. Either the server is overloaded or there is an error in the application.",
+            )
         }
     }
 }
 
 /// werkzeug's default HTML error page.
 pub fn werkzeug_error(code: u16, name: &str, description: &str) -> Resp {
-    Resp::html(code, format!("<!doctype html>\n<html lang=en>\n<title>{code} {name}</title>\n<h1>{name}</h1>\n<p>{description}</p>\n"))
+    Resp::html(
+        code,
+        format!(
+            "<!doctype html>\n<html lang=en>\n<title>{code} {name}</title>\n<h1>{name}</h1>\n<p>{description}</p>\n"
+        ),
+    )
 }
 
 /// Flask-WTF CSRFError handler.
 pub async fn csrf_error(cx: &mut Ctx, description: &str) -> Resp {
     if cx.path.starts_with("/api/") || cx.header("sec-fetch-dest") == Some("empty") {
-        return Resp::json(400, &serde_json::json!({"status": "error", "message": format!("CSRF validation failed: {description}")}));
+        return Resp::json(
+            400,
+            &serde_json::json!({"status": "error", "message": format!("CSRF validation failed: {description}")}),
+        );
     }
     let rid = Value::from(cx.request_id.clone());
-    match render_page(cx, 400, "400.html", vec![
-        ("message", Value::from("The page security token expired. Refresh the page and try again.")),
-        ("request_id", rid),
-    ])
+    match render_page(
+        cx,
+        400,
+        "400.html",
+        vec![
+            (
+                "message",
+                Value::from("The page security token expired. Refresh the page and try again."),
+            ),
+            ("request_id", rid),
+        ],
+    )
     .await
     {
         Ok(r) => r,
@@ -414,14 +504,29 @@ pub async fn csrf_error(cx: &mut Ctx, description: &str) -> Resp {
 pub async fn handle(app: Arc<App>, req: axum::extract::Request) -> Response {
     let (parts, body) = req.into_parts();
     let limit = app.config.max_content_length;
-    let declared = parts.headers.get("content-length").and_then(|v| v.to_str().ok()).and_then(|v| v.parse::<usize>().ok());
+    let declared = parts
+        .headers
+        .get("content-length")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.parse::<usize>().ok());
     let too_large = declared.is_some_and(|n| n > limit);
-    let body = if too_large { bytes::Bytes::new() } else { axum::body::to_bytes(body, limit + 1).await.unwrap_or_default() };
+    let body = if too_large {
+        bytes::Bytes::new()
+    } else {
+        axum::body::to_bytes(body, limit + 1)
+            .await
+            .unwrap_or_default()
+    };
     let too_large = too_large || body.len() > limit;
     let raw_path = parts.uri.path().to_string();
     let path = url_unquote_path(&raw_path);
     let raw_query = parts.uri.query().unwrap_or("").to_string();
-    let host = parts.headers.get("host").and_then(|v| v.to_str().ok()).unwrap_or("localhost").to_string();
+    let host = parts
+        .headers
+        .get("host")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("localhost")
+        .to_string();
     let remote_addr = parts
         .extensions
         .get::<axum::extract::ConnectInfo<std::net::SocketAddr>>()
@@ -511,7 +616,13 @@ async fn before_request(cx: &mut Ctx, too_large: bool) -> Result<Option<Resp>> {
     }
     // shortcut: werkzeug raises 413 lazily when a view reads the body; here any body-carrying
     // request to a route answers 413 up front. Upgrade if a route must ignore an oversized body.
-    if too_large && cx.endpoint.is_some() && matches!(cx.method, Method::POST | Method::PUT | Method::PATCH | Method::DELETE) {
+    if too_large
+        && cx.endpoint.is_some()
+        && matches!(
+            cx.method,
+            Method::POST | Method::PUT | Method::PATCH | Method::DELETE
+        )
+    {
         return Err(Fail::Abort(413));
     }
     if let Some(r) = crate::middleware::force_https(cx) {
@@ -526,10 +637,15 @@ async fn before_request(cx: &mut Ctx, too_large: bool) -> Result<Option<Resp>> {
 
 /// Flask-WTF CSRFProtect.protect for unsafe methods on non-exempt views.
 async fn csrf_protect(cx: &mut Ctx, too_large: bool) -> Result<Option<Resp>> {
-    if !matches!(cx.method, Method::POST | Method::PUT | Method::PATCH | Method::DELETE) {
+    if !matches!(
+        cx.method,
+        Method::POST | Method::PUT | Method::PATCH | Method::DELETE
+    ) {
         return Ok(None);
     }
-    let Some(endpoint) = cx.endpoint else { return Ok(None) };
+    let Some(endpoint) = cx.endpoint else {
+        return Ok(None);
+    };
     if routes::csrf_exempt(endpoint) {
         return Ok(None);
     }
@@ -540,8 +656,14 @@ async fn csrf_protect(cx: &mut Ctx, too_large: bool) -> Result<Option<Resp>> {
         .form_get("csrf_token")
         .or_else(|| cx.header("x-csrftoken").map(str::to_string))
         .or_else(|| cx.header("x-csrf-token").map(str::to_string));
-    let max_age = std::env::var("WTF_CSRF_TIME_LIMIT").ok().and_then(|v| v.parse().ok());
-    if let Err(description) = cx.app.codec.validate_csrf(&mut cx.session, token.as_deref(), max_age) {
+    let max_age = std::env::var("WTF_CSRF_TIME_LIMIT")
+        .ok()
+        .and_then(|v| v.parse().ok());
+    if let Err(description) = cx
+        .app
+        .codec
+        .validate_csrf(&mut cx.session, token.as_deref(), max_age)
+    {
         return Ok(Some(csrf_error(cx, description).await));
     }
     if cx.scheme == "https"
@@ -558,7 +680,10 @@ const CSP: &str = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-
 fn after_request(cx: &mut Ctx, r: &mut Resp) {
     r.set_header("Content-Security-Policy", CSP);
     if bool_env("ENABLE_HSTS", "true") {
-        r.set_header("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+        r.set_header(
+            "Strict-Transport-Security",
+            "max-age=31536000; includeSubDomains",
+        );
     }
     r.set_header("X-Content-Type-Options", "nosniff");
     r.set_header("X-Frame-Options", "SAMEORIGIN");
@@ -566,14 +691,29 @@ fn after_request(cx: &mut Ctx, r: &mut Resp) {
     if cx.endpoint == Some("static") {
         let filename = cx.view_arg("filename").to_string();
         let supplied = cx.arg("v").unwrap_or("").to_string();
-        let shaped = supplied.len() == 12 && supplied.chars().all(|c| "0123456789abcdef".contains(c));
+        let shaped =
+            supplied.len() == 12 && supplied.chars().all(|c| "0123456789abcdef".contains(c));
         let current = shaped
             && !filename.is_empty()
             && matches!(r.status, 200 | 304)
-            && cx.app.static_assets.version(&filename).is_some_and(|v| v == supplied);
-        r.set_header("Cache-Control", if current { "public, max-age=31536000, immutable" } else { "no-cache" });
+            && cx
+                .app
+                .static_assets
+                .version(&filename)
+                .is_some_and(|v| v == supplied);
+        r.set_header(
+            "Cache-Control",
+            if current {
+                "public, max-age=31536000, immutable"
+            } else {
+                "no-cache"
+            },
+        );
     } else if r.header("Cache-Control").is_none() {
-        r.set_header("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
+        r.set_header(
+            "Cache-Control",
+            "no-store, no-cache, must-revalidate, max-age=0",
+        );
         r.set_header("Pragma", "no-cache");
         r.set_header("Expires", "0");
     }
@@ -586,13 +726,21 @@ fn save_session(cx: &mut Ctx, r: &mut Resp) {
     }
     let s = &cx.session;
     let secure = cx.app.config.session_cookie_secure;
-    let flags = format!("{}HttpOnly; Path=/; SameSite=Lax", if secure { "Secure; " } else { "" });
+    let flags = format!(
+        "{}HttpOnly; Path=/; SameSite=Lax",
+        if secure { "Secure; " } else { "" }
+    );
     if s.accessed {
         add_vary_cookie(r);
     }
     if s.data.is_empty() {
         if s.modified {
-            r.add_header("Set-Cookie", &format!("{COOKIE_NAME}=; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Max-Age=0; {flags}"));
+            r.add_header(
+                "Set-Cookie",
+                &format!(
+                    "{COOKIE_NAME}=; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Max-Age=0; {flags}"
+                ),
+            );
         }
         return;
     }
@@ -605,14 +753,17 @@ fn save_session(cx: &mut Ctx, r: &mut Resp) {
 
 fn add_vary_cookie(r: &mut Resp) {
     match r.header("Vary").map(str::to_string) {
-        Some(v) if v.split(',').any(|p| p.trim().eq_ignore_ascii_case("cookie")) => {}
+        Some(v)
+            if v.split(',')
+                .any(|p| p.trim().eq_ignore_ascii_case("cookie")) => {}
         Some(v) => r.set_header("Vary", &format!("{v}, Cookie")),
         None => r.add_header("Vary", "Cookie"),
     }
 }
 
 fn into_axum(r: Resp, is_head: bool) -> Response {
-    let mut b = Response::builder().status(StatusCode::from_u16(r.status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR));
+    let mut b = Response::builder()
+        .status(StatusCode::from_u16(r.status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR));
     for (k, v) in &r.headers {
         b = b.header(k.as_str(), v.as_str());
     }
@@ -620,8 +771,17 @@ fn into_axum(r: Resp, is_head: bool) -> Response {
     if is_head {
         b = b.header("Content-Length", len.to_string());
     }
-    b.body(if is_head { Body::empty() } else { Body::from(r.body) })
-        .unwrap_or_else(|_| Response::builder().status(500).body(Body::empty()).expect("empty response"))
+    b.body(if is_head {
+        Body::empty()
+    } else {
+        Body::from(r.body)
+    })
+    .unwrap_or_else(|_| {
+        Response::builder()
+            .status(500)
+            .body(Body::empty())
+            .expect("empty response")
+    })
 }
 
 pub fn cookie_value(headers: &HeaderMap, name: &str) -> Option<String> {
@@ -663,14 +823,26 @@ mod tests {
 
     #[test]
     fn accept_best_follows_werkzeug() {
-        assert_eq!(accept_best("text/html,application/json").as_deref(), Some("text/html"));
-        assert_eq!(accept_best("*/*;q=1, application/json;q=0.5").as_deref(), Some("application/json"));
-        assert_eq!(accept_best("application/json").as_deref(), Some("application/json"));
+        assert_eq!(
+            accept_best("text/html,application/json").as_deref(),
+            Some("text/html")
+        );
+        assert_eq!(
+            accept_best("*/*;q=1, application/json;q=0.5").as_deref(),
+            Some("application/json")
+        );
+        assert_eq!(
+            accept_best("application/json").as_deref(),
+            Some("application/json")
+        );
     }
 
     #[test]
     fn quoting() {
-        assert_eq!(urlencode(&[("search".into(), "a b/c&d".into())]), "search=a+b/c%26d");
+        assert_eq!(
+            urlencode(&[("search".into(), "a b/c&d".into())]),
+            "search=a+b/c%26d"
+        );
         assert_eq!(url_unquote_plus("a+b%2Fc"), "a b/c");
     }
 }

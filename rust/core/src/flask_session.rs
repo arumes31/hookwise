@@ -62,7 +62,9 @@ struct Serializer {
 
 impl Serializer {
     fn new(secret: &str, salt: &str, how: Derivation) -> Self {
-        Serializer { key: derive(secret.as_bytes(), salt.as_bytes(), how) }
+        Serializer {
+            key: derive(secret.as_bytes(), salt.as_bytes(), how),
+        }
     }
 
     fn signature(&self, value: &[u8]) -> Vec<u8> {
@@ -98,7 +100,9 @@ impl Serializer {
         if ts_bytes.len() > 8 {
             return None;
         }
-        let ts = ts_bytes.iter().fold(0u64, |acc, b| (acc << 8) | u64::from(*b));
+        let ts = ts_bytes
+            .iter()
+            .fold(0u64, |acc, b| (acc << 8) | u64::from(*b));
         if let Some(max) = max_age
             && now.saturating_sub(ts) > max
         {
@@ -111,7 +115,9 @@ impl Serializer {
         let mut data = unb64(payload)?;
         if compressed {
             let mut out = Vec::new();
-            flate2::read::ZlibDecoder::new(&data[..]).read_to_end(&mut out).ok()?;
+            flate2::read::ZlibDecoder::new(&data[..])
+                .read_to_end(&mut out)
+                .ok()?;
             data = out;
         }
         Some((String::from_utf8(data).ok()?, ts))
@@ -119,7 +125,9 @@ impl Serializer {
 }
 
 pub fn now_secs() -> u64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs())
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
 }
 
 /// The session dict, kept in Flask's tagged JSON form (`{" t": [...]}` for tuples and so on),
@@ -190,7 +198,10 @@ impl Session {
             .iter()
             .filter_map(|item| {
                 let pair = item.get(" t").unwrap_or(item).as_array()?;
-                Some((pair.first()?.as_str()?.to_string(), pair.get(1)?.as_str()?.to_string()))
+                Some((
+                    pair.first()?.as_str()?.to_string(),
+                    pair.get(1)?.as_str()?.to_string(),
+                ))
             })
             .collect()
     }
@@ -204,7 +215,9 @@ pub struct Codec {
 
 impl Codec {
     pub fn new(secret: &str) -> Self {
-        Codec { secret: secret.to_string() }
+        Codec {
+            secret: secret.to_string(),
+        }
     }
 
     fn session_serializer(&self) -> Serializer {
@@ -214,22 +227,32 @@ impl Codec {
     /// Flask: a bad or expired cookie yields an empty session (lifetime 31 days).
     pub fn open(&self, cookie: Option<&str>) -> Session {
         let data = cookie
-            .and_then(|c| self.session_serializer().loads(c, Some(31 * 24 * 3600), now_secs()))
+            .and_then(|c| {
+                self.session_serializer()
+                    .loads(c, Some(31 * 24 * 3600), now_secs())
+            })
             .and_then(|(json, _)| serde_json::from_str::<Value>(&json).ok())
             .and_then(|v| match v {
                 Value::Object(m) => Some(m),
                 _ => None,
             })
             .unwrap_or_default();
-        Session { data, modified: false, accessed: false }
+        Session {
+            data,
+            modified: false,
+            accessed: false,
+        }
     }
 
     pub fn encode(&self, session: &Session) -> String {
-        let json = pyjson::dumps(&Value::Object(session.data.clone()), pyjson::Opts {
-            item_sep: ",",
-            key_sep: ":",
-            ..pyjson::FLASK_DUMPS
-        });
+        let json = pyjson::dumps(
+            &Value::Object(session.data.clone()),
+            pyjson::Opts {
+                item_sep: ",",
+                key_sep: ":",
+                ..pyjson::FLASK_DUMPS
+            },
+        );
         self.session_serializer().dumps(&json, now_secs())
     }
 
@@ -255,11 +278,22 @@ impl Codec {
     }
 
     /// Flask-WTF `validate_csrf()`; the error text is the CSRFError description.
-    pub fn validate_csrf(&self, session: &mut Session, token: Option<&str>, max_age: Option<u64>) -> Result<(), &'static str> {
-        let token = token.filter(|t| !t.is_empty()).ok_or("The CSRF token is missing.")?;
-        let raw = session.get_str("csrf_token").ok_or("The CSRF session token is missing.")?;
+    pub fn validate_csrf(
+        &self,
+        session: &mut Session,
+        token: Option<&str>,
+        max_age: Option<u64>,
+    ) -> Result<(), &'static str> {
+        let token = token
+            .filter(|t| !t.is_empty())
+            .ok_or("The CSRF token is missing.")?;
+        let raw = session
+            .get_str("csrf_token")
+            .ok_or("The CSRF session token is missing.")?;
         let s = self.csrf_serializer();
-        let (json, ts) = s.loads(token, None, now_secs()).ok_or("The CSRF token is invalid.")?;
+        let (json, ts) = s
+            .loads(token, None, now_secs())
+            .ok_or("The CSRF token is invalid.")?;
         if let Some(max) = max_age
             && now_secs().saturating_sub(ts) > max
         {
@@ -267,7 +301,11 @@ impl Codec {
         }
         let value: Value = serde_json::from_str(&json).map_err(|_| "The CSRF token is invalid.")?;
         let given = value.as_str().ok_or("The CSRF token is invalid.")?;
-        if hmac_eq(given.as_bytes(), raw.as_bytes()) { Ok(()) } else { Err("The CSRF tokens do not match.") }
+        if hmac_eq(given.as_bytes(), raw.as_bytes()) {
+            Ok(())
+        } else {
+            Err("The CSRF tokens do not match.")
+        }
     }
 }
 

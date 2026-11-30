@@ -10,20 +10,27 @@ use axum::extract::Request;
 pub async fn serve() -> anyhow::Result<()> {
     let app = crate::port::app().await;
     crate::startup::prepare_database(&app).await?;
-    let port: u16 = std::env::var("PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(5000);
+    let port: u16 = std::env::var("PORT")
+        .ok()
+        .and_then(|p| p.parse().ok())
+        .unwrap_or(5000);
     let router = Router::new().fallback(|req: Request| crate::port::handle(req));
     let listener = tokio::net::TcpListener::bind(SocketAddr::from(([0, 0, 0, 0], port))).await?;
     tracing::info!("Listening at: http://0.0.0.0:{port}");
-    axum::serve(listener, router.into_make_service_with_connect_info::<SocketAddr>())
-        .with_graceful_shutdown(shutdown_signal())
-        .await?;
+    axum::serve(
+        listener,
+        router.into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .with_graceful_shutdown(shutdown_signal())
+    .await?;
     Ok(())
 }
 
 pub async fn shutdown_signal() {
     #[cfg(unix)]
     {
-        let mut term = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()).expect("a SIGTERM handler");
+        let mut term = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+            .expect("a SIGTERM handler");
         tokio::select! {
             _ = tokio::signal::ctrl_c() => {}
             _ = term.recv() => {}
@@ -42,9 +49,15 @@ pub async fn healthcheck(what: &str) -> i32 {
         "web" => {
             let port = std::env::var("PORT").unwrap_or_else(|_| "5000".into());
             let ok = async {
-                let mut s = tokio::net::TcpStream::connect(format!("127.0.0.1:{port}")).await.ok()?;
+                let mut s = tokio::net::TcpStream::connect(format!("127.0.0.1:{port}"))
+                    .await
+                    .ok()?;
                 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-                s.write_all(b"GET /health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n").await.ok()?;
+                s.write_all(
+                    b"GET /health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n",
+                )
+                .await
+                .ok()?;
                 let mut buf = vec![0u8; 64];
                 let n = s.read(&mut buf).await.ok()?;
                 Some(buf[..n].starts_with(b"HTTP/1.1 200"))
@@ -55,11 +68,18 @@ pub async fn healthcheck(what: &str) -> i32 {
             }
         }
         "worker" | "beat" => {
-            let Ok(cfg) = crate::app::Config::from_env() else { return 1 };
-            let Ok(client) = redis::Client::open(cfg.redis_url.as_str()) else { return 1 };
-            let Ok(mut conn) = client.get_multiplexed_async_connection().await else { return 1 };
+            let Ok(cfg) = crate::app::Config::from_env() else {
+                return 1;
+            };
+            let Ok(client) = redis::Client::open(cfg.redis_url.as_str()) else {
+                return 1;
+            };
+            let Ok(mut conn) = client.get_multiplexed_async_connection().await else {
+                return 1;
+            };
             let key = format!("hookwise:{what}:heartbeat");
-            let exists: redis::RedisResult<bool> = redis::AsyncCommands::exists(&mut conn, key).await;
+            let exists: redis::RedisResult<bool> =
+                redis::AsyncCommands::exists(&mut conn, key).await;
             if exists.unwrap_or(false) { 0 } else { 1 }
         }
         _ => 2,
@@ -74,15 +94,24 @@ pub async fn check_regexes(app: &crate::app::App) -> anyhow::Result<i32> {
     let rows = sqlx::query("SELECT id, name, routing_rules FROM webhook_config WHERE routing_rules IS NOT NULL AND routing_rules <> '' ORDER BY id").fetch_all(&app.db).await?;
     let (mut checked, mut bad) = (0, 0);
     for row in rows {
-        let (id, name, raw): (String, String, String) = (row.get("id"), row.get("name"), row.get("routing_rules"));
-        let Ok(serde_json::Value::Array(rules)) = crate::pyjson::loads(&raw) else { continue };
+        let (id, name, raw): (String, String, String) =
+            (row.get("id"), row.get("name"), row.get("routing_rules"));
+        let Ok(serde_json::Value::Array(rules)) = crate::pyjson::loads(&raw) else {
+            continue;
+        };
         for (i, rule) in rules.iter().enumerate() {
-            let Some(pattern) = rule.get("regex").filter(|v| !v.is_null()) else { continue };
+            let Some(pattern) = rule.get("regex").filter(|v| !v.is_null()) else {
+                continue;
+            };
             let pattern = crate::jsonpath::py_str(pattern);
             checked += 1;
             if let Some(err) = crate::routing::regex_compile_error(&pattern) {
                 bad += 1;
-                println!("endpoint {id} ({name}) rule {}: {} does not compile under PCRE2: {err}", i + 1, crate::pyrepr::repr_str(&pattern));
+                println!(
+                    "endpoint {id} ({name}) rule {}: {} does not compile under PCRE2: {err}",
+                    i + 1,
+                    crate::pyrepr::repr_str(&pattern)
+                );
             }
         }
     }
@@ -107,7 +136,13 @@ pub async fn run(args: &[String]) -> i32 {
             "bootstrap-admin" | "clear-cw-cache" | "rotate-encryption-key" => {
                 let app = crate::port::app().await;
                 let outcome = match command {
-                    "bootstrap-admin" => crate::cli::bootstrap_admin(&app, args.iter().any(|a| a == "--reset-password")).await,
+                    "bootstrap-admin" => {
+                        crate::cli::bootstrap_admin(
+                            &app,
+                            args.iter().any(|a| a == "--reset-password"),
+                        )
+                        .await
+                    }
                     "clear-cw-cache" => crate::cli::clear_cw_cache(&app).await,
                     _ => crate::cli::rotate_encryption_key(&app).await,
                 };
@@ -123,7 +158,9 @@ pub async fn run(args: &[String]) -> i32 {
                 let app = crate::port::app().await;
                 check_regexes(&app).await
             }
-            "healthcheck" => Ok(healthcheck(args.get(1).map(String::as_str).unwrap_or("web")).await),
+            "healthcheck" => {
+                Ok(healthcheck(args.get(1).map(String::as_str).unwrap_or("web")).await)
+            }
             "-h" | "--help" | "help" => {
                 print!("{USAGE}");
                 Ok(0)

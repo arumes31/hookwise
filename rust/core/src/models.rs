@@ -34,21 +34,31 @@ impl User {
     }
     /// `quelle`.
     pub fn quelle(&self) -> String {
-        self.auth_source.clone().unwrap_or_else(|| "local".into()).to_lowercase()
+        self.auth_source
+            .clone()
+            .unwrap_or_else(|| "local".into())
+            .to_lowercase()
     }
 
     pub async fn get(db: impl PgExecutor<'_>, id: &str) -> sqlx::Result<Option<User>> {
-        sqlx::query_as::<_, User>(&format!("SELECT {USER_COLUMNS} FROM \"user\" WHERE id = $1"))
-            .bind(id)
-            .fetch_optional(db)
-            .await
+        sqlx::query_as::<_, User>(&format!(
+            "SELECT {USER_COLUMNS} FROM \"user\" WHERE id = $1"
+        ))
+        .bind(id)
+        .fetch_optional(db)
+        .await
     }
 
-    pub async fn by_username(db: impl PgExecutor<'_>, username: &str) -> sqlx::Result<Option<User>> {
-        sqlx::query_as::<_, User>(&format!("SELECT {USER_COLUMNS} FROM \"user\" WHERE username = $1 LIMIT 1"))
-            .bind(username)
-            .fetch_optional(db)
-            .await
+    pub async fn by_username(
+        db: impl PgExecutor<'_>,
+        username: &str,
+    ) -> sqlx::Result<Option<User>> {
+        sqlx::query_as::<_, User>(&format!(
+            "SELECT {USER_COLUMNS} FROM \"user\" WHERE username = $1 LIMIT 1"
+        ))
+        .bind(username)
+        .fetch_optional(db)
+        .await
     }
 }
 
@@ -62,7 +72,13 @@ pub fn new_id() -> String {
 }
 
 /// `log_audit(action, config_id, details)` with the identity the request carries.
-pub async fn insert_audit(db: impl PgExecutor<'_>, user: &str, action: &str, config_id: Option<&str>, details: Option<&str>) -> sqlx::Result<()> {
+pub async fn insert_audit(
+    db: impl PgExecutor<'_>,
+    user: &str,
+    action: &str,
+    config_id: Option<&str>,
+    details: Option<&str>,
+) -> sqlx::Result<()> {
     sqlx::query("INSERT INTO audit_log (id, config_id, action, \"user\", details, created_at) VALUES ($1, $2, $3, $4, $5, $6)")
         .bind(new_id())
         .bind(config_id)

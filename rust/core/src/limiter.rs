@@ -14,7 +14,11 @@ pub struct Limit {
 
 impl Limit {
     pub const fn per(amount: u64, granularity: &'static str) -> Limit {
-        Limit { amount, multiples: 1, granularity }
+        Limit {
+            amount,
+            multiples: 1,
+            granularity,
+        }
     }
     pub fn expiry(&self) -> u64 {
         self.multiples
@@ -29,7 +33,13 @@ impl Limit {
             }
     }
     pub fn key(&self, parts: &[&str]) -> String {
-        format!("LIMITS:LIMITER/{}/{}/{}/{}", parts.join("/"), self.amount, self.multiples, self.granularity)
+        format!(
+            "LIMITS:LIMITER/{}/{}/{}/{}",
+            parts.join("/"),
+            self.amount,
+            self.multiples,
+            self.granularity
+        )
     }
 }
 
@@ -38,7 +48,12 @@ const INCR_EXPIRE: &str = "local current = redis.call('incrby', KEYS[1], ARGV[2]
 /// `limiter.hit`: count one and say whether it is still within the limit.
 pub async fn hit(cx: &Ctx, limit: Limit, parts: &[&str]) -> bool {
     let mut r = cx.app.redis.clone();
-    let n: redis::RedisResult<u64> = redis::Script::new(INCR_EXPIRE).key(limit.key(parts)).arg(limit.expiry()).arg(1).invoke_async(&mut r).await;
+    let n: redis::RedisResult<u64> = redis::Script::new(INCR_EXPIRE)
+        .key(limit.key(parts))
+        .arg(limit.expiry())
+        .arg(1)
+        .invoke_async(&mut r)
+        .await;
     n.map(|n| n <= limit.amount).unwrap_or(true)
 }
 
@@ -62,11 +77,16 @@ fn decorated(endpoint: &str) -> Option<(Limit, &'static [&'static str])> {
 
 /// The before_request check. The request filter (`header_whitelist`) reads the session first.
 pub async fn check_request(cx: &mut Ctx) -> Result<Option<Resp>> {
-    let Some(endpoint) = cx.endpoint else { return Ok(None) };
+    let Some(endpoint) = cx.endpoint else {
+        return Ok(None);
+    };
     if endpoint == "static" {
         return Ok(None);
     }
-    let sensitive = matches!(endpoint, "main.login" | "main.change_own_password" | "main.disable_2fa");
+    let sensitive = matches!(
+        endpoint,
+        "main.login" | "main.change_own_password" | "main.disable_2fa"
+    );
     if cx.session.contains("user_id") && !sensitive {
         return Ok(None);
     }
@@ -75,7 +95,11 @@ pub async fn check_request(cx: &mut Ctx) -> Result<Option<Resp>> {
     }
     if endpoint == "main.dynamic_webhook" {
         // Two decorated limits, tested now and deducted by response status afterwards.
-        return if crate::views::ingest::check_limits(cx).await? { Ok(None) } else { Err(Fail::Abort(429)) };
+        return if crate::views::ingest::check_limits(cx).await? {
+            Ok(None)
+        } else {
+            Err(Fail::Abort(429))
+        };
     }
     let ip = cx.remote_addr.clone();
     let mut ok = true;

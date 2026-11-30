@@ -45,13 +45,18 @@ impl Filter {
         match bind {
             Some(b) => {
                 self.binds.push(b);
-                self.conds.push(cond.replace('?', &format!("${}", self.binds.len())));
+                self.conds
+                    .push(cond.replace('?', &format!("${}", self.binds.len())));
             }
             None => self.conds.push(cond.to_string()),
         }
     }
     pub fn where_sql(&self) -> String {
-        if self.conds.is_empty() { String::new() } else { format!(" WHERE {}", self.conds.join(" AND ")) }
+        if self.conds.is_empty() {
+            String::new()
+        } else {
+            format!(" WHERE {}", self.conds.join(" AND "))
+        }
     }
     pub fn bind<'q>(&'q self, mut q: Query<'q>) -> Query<'q> {
         for b in &self.binds {
@@ -65,7 +70,10 @@ impl Filter {
     }
     /// `WebhookLog.query.filter(db.false())`.
     pub fn none() -> Filter {
-        Filter { conds: vec!["false".into()], binds: Vec::new() }
+        Filter {
+            conds: vec!["false".into()],
+            binds: Vec::new(),
+        }
     }
 }
 
@@ -81,7 +89,16 @@ pub fn filter_logs(cx: &Ctx) -> std::result::Result<Filter, String> {
         f.push("config_id = ?", Some(Bind::S(take(&v, 64))));
     }
     if let Some(v) = get("status") {
-        if !["queued", "retrying", "processed", "skipped", "failed", "dlq"].contains(&v.as_str()) {
+        if ![
+            "queued",
+            "retrying",
+            "processed",
+            "skipped",
+            "failed",
+            "dlq",
+        ]
+        .contains(&v.as_str())
+        {
             return Err("Unsupported status".into());
         }
         f.push("status = ?", Some(Bind::S(v)));
@@ -92,7 +109,12 @@ pub fn filter_logs(cx: &Ctx) -> std::result::Result<Filter, String> {
     if let Some(v) = get("date_to") {
         // shortcut: 9999-12-31 + 1 day is an OverflowError (500) in Python; here it saturates.
         let t = parse_datetime(&v)?;
-        f.push("created_at <= ?", Some(Bind::T(t.checked_add_signed(Duration::days(1)).unwrap_or(t))));
+        f.push(
+            "created_at <= ?",
+            Some(Bind::T(
+                t.checked_add_signed(Duration::days(1)).unwrap_or(t),
+            )),
+        );
     }
     if let Some(v) = get("ticket") {
         // shortcut: str.isdigit() also accepts non-ASCII digits; ASCII only here.
@@ -102,30 +124,51 @@ pub fn filter_logs(cx: &Ctx) -> std::result::Result<Filter, String> {
         f.push("ticket_id = ?::numeric", Some(Bind::S(v)));
     }
     if let Some(v) = get("request_id") {
-        f.push("request_id ILIKE ?", Some(Bind::S(format!("%{}%", take(&v, 100)))));
+        f.push(
+            "request_id ILIKE ?",
+            Some(Bind::S(format!("%{}%", take(&v, 100)))),
+        );
     }
     if let Some(v) = get("search") {
-        f.push("(request_id ILIKE ? OR error_message ILIKE ?)", Some(Bind::S(format!("%{}%", take(&v, 200)))));
+        f.push(
+            "(request_id ILIKE ? OR error_message ILIKE ?)",
+            Some(Bind::S(format!("%{}%", take(&v, 200)))),
+        );
     }
     if let Some(v) = get("error_type") {
-        f.push("error_type ILIKE ?", Some(Bind::S(format!("%{}%", take(&v, 100)))));
+        f.push(
+            "error_type ILIKE ?",
+            Some(Bind::S(format!("%{}%", take(&v, 100)))),
+        );
     }
     if let Some(v) = get("http_status") {
-        let code: Option<u32> = if v.chars().all(|c| c.is_ascii_digit()) { v.parse().ok() } else { None };
+        let code: Option<u32> = if v.chars().all(|c| c.is_ascii_digit()) {
+            v.parse().ok()
+        } else {
+            None
+        };
         if !code.is_some_and(|c| (100..=599).contains(&c)) {
             return Err("http_status must be an HTTP status code".into());
         }
         f.push("error_message ILIKE ?", Some(Bind::S(format!("%{v}%"))));
     }
-    for (arg, cond) in [("min_processing", "processing_time >= ?"), ("max_processing", "processing_time <= ?")] {
+    for (arg, cond) in [
+        ("min_processing", "processing_time >= ?"),
+        ("max_processing", "processing_time <= ?"),
+    ] {
         if let Some(v) = get(arg) {
-            let parsed = crate::pyint::parse_float(&v).ok_or_else(|| format!("{arg} must be numeric"))?;
+            let parsed =
+                crate::pyint::parse_float(&v).ok_or_else(|| format!("{arg} must be numeric"))?;
             f.push(cond, Some(Bind::F(parsed)));
         }
     }
-    for (arg, cond) in [("min_retry", "retry_count >= ?::numeric"), ("max_retry", "retry_count <= ?::numeric")] {
+    for (arg, cond) in [
+        ("min_retry", "retry_count >= ?::numeric"),
+        ("max_retry", "retry_count <= ?::numeric"),
+    ] {
         if let Some(v) = get(arg) {
-            let parsed = crate::pyint::parse_int(&v).ok_or_else(|| format!("{arg} must be numeric"))?;
+            let parsed =
+                crate::pyint::parse_int(&v).ok_or_else(|| format!("{arg} must be numeric"))?;
             f.push(cond, Some(Bind::S(parsed.to_string())));
         }
     }
@@ -147,7 +190,11 @@ pub fn fromisoformat(s: &str) -> std::result::Result<DateTime<Utc>, String> {
     let c: Vec<char> = s.chars().collect();
     let digits = |from: usize, n: usize| -> Option<u32> {
         let part = c.get(from..from + n)?;
-        if part.iter().all(char::is_ascii_digit) { part.iter().collect::<String>().parse().ok() } else { None }
+        if part.iter().all(char::is_ascii_digit) {
+            part.iter().collect::<String>().parse().ok()
+        } else {
+            None
+        }
     };
     let (year, month, day, date_len) = if c.get(4) == Some(&'-') {
         if c.get(7) != Some(&'-') {
@@ -157,14 +204,19 @@ pub fn fromisoformat(s: &str) -> std::result::Result<DateTime<Utc>, String> {
     } else {
         (digits(0, 4), digits(4, 2), digits(6, 2), 8)
     };
-    let (Some(year), Some(month), Some(day)) = (year, month, day) else { return Err(invalid()) };
+    let (Some(year), Some(month), Some(day)) = (year, month, day) else {
+        return Err(invalid());
+    };
     let (mut hms, mut micro, mut offset) = ([0u32; 3], 0u32, 0i64);
     if c.len() > date_len {
         let t = &c[date_len + 1..];
         if t.is_empty() {
             return Err(invalid());
         }
-        let tz_at = t.iter().position(|ch| *ch == '+' || *ch == '-').unwrap_or(t.len());
+        let tz_at = t
+            .iter()
+            .position(|ch| *ch == '+' || *ch == '-')
+            .unwrap_or(t.len());
         let (body, tz) = t.split_at(tz_at);
         let (fields, frac) = parse_hms(body).ok_or_else(invalid)?;
         hms = fields;
@@ -175,7 +227,10 @@ pub fn fromisoformat(s: &str) -> std::result::Result<DateTime<Utc>, String> {
             if o[0] >= 24 {
                 return Err(invalid());
             }
-            offset = sign * (i64::from(o[0]) * 3600 + i64::from(o[1]) * 60 + i64::from(o[2])) * 1_000_000 + sign * i64::from(of);
+            offset = sign
+                * (i64::from(o[0]) * 3600 + i64::from(o[1]) * 60 + i64::from(o[2]))
+                * 1_000_000
+                + sign * i64::from(of);
         }
     }
     if !(1..=9999).contains(&year) {
@@ -188,7 +243,9 @@ pub fn fromisoformat(s: &str) -> std::result::Result<DateTime<Utc>, String> {
         .and_then(|n| n.pred_opt())
         .map_or(31, |d| chrono::Datelike::day(&d));
     if day < 1 || day > dim {
-        return Err(format!("day {day} must be in range 1..{dim} for month {month} in year {year}"));
+        return Err(format!(
+            "day {day} must be in range 1..{dim} for month {month} in year {year}"
+        ));
     }
     let next_day = hms == [24, 0, 0] && micro == 0;
     if hms[0] > 23 && !next_day {
@@ -201,7 +258,9 @@ pub fn fromisoformat(s: &str) -> std::result::Result<DateTime<Utc>, String> {
         return Err(format!("second must be in 0..59, not {}", hms[2]));
     }
     let date = NaiveDate::from_ymd_opt(year as i32, month, day).ok_or_else(invalid)?;
-    let time = NaiveTime::from_hms_micro_opt(if next_day { 0 } else { hms[0] }, hms[1], hms[2], micro).ok_or_else(invalid)?;
+    let time =
+        NaiveTime::from_hms_micro_opt(if next_day { 0 } else { hms[0] }, hms[1], hms[2], micro)
+            .ok_or_else(invalid)?;
     let mut naive = NaiveDateTime::new(date, time);
     if next_day {
         naive += Duration::days(1);
@@ -245,14 +304,23 @@ fn parse_hms(t: &[char]) -> Option<([u32; 3], u32)> {
 
 /// werkzeug `request.args.get(name, default, type=int)`.
 pub fn arg_int(cx: &Ctx, name: &str, default: i64) -> i64 {
-    cx.arg(name).and_then(crate::pyint::parse_int).map_or(default, |v| v.clamp(i64::MIN.into(), i64::MAX.into()) as i64)
+    cx.arg(name)
+        .and_then(crate::pyint::parse_int)
+        .map_or(default, |v| {
+            v.clamp(i64::MIN.into(), i64::MAX.into()) as i64
+        })
 }
 
 /// WebhookLog rows with the config name the `config` relationship gives.
 pub const LOG_SELECT: &str = "SELECT webhook_log.*, (SELECT c.name FROM webhook_config c WHERE c.id = webhook_log.config_id) AS config_name FROM webhook_log";
 
 pub async fn get_log(cx: &Ctx, id: &str) -> Result<Rec> {
-    db::one(&cx.app.db, sqlx::query(&format!("{LOG_SELECT} WHERE id = $1")).bind(id)).await?.ok_or(Fail::Abort(404))
+    db::one(
+        &cx.app.db,
+        sqlx::query(&format!("{LOG_SELECT} WHERE id = $1")).bind(id),
+    )
+    .await?
+    .ok_or(Fail::Abort(404))
 }
 
 /// `WebhookLog._masked_json`.
@@ -265,7 +333,9 @@ pub fn masked_json(value: Option<&str>) -> Option<String> {
 }
 
 pub fn masked_payload(rec: &Rec) -> String {
-    masked_json(rec.s("payload")).filter(|s| !s.is_empty()).unwrap_or_else(|| "{}".into())
+    masked_json(rec.s("payload"))
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "{}".into())
 }
 
 fn json_or_null(rec: &Rec, k: &str) -> Json {
@@ -279,7 +349,10 @@ pub fn log_to_dict(rec: &Rec) -> serde_json::Map<String, Json> {
         m.insert(k.into(), json_or_null(rec, k));
     }
     m.insert("payload".into(), Json::String(masked_payload(rec)));
-    m.insert("headers".into(), masked_json(rec.s("headers")).map_or(Json::Null, Json::String));
+    m.insert(
+        "headers".into(),
+        masked_json(rec.s("headers")).map_or(Json::Null, Json::String),
+    );
     for k in [
         "status",
         "action",
@@ -307,28 +380,44 @@ pub fn log_to_dict(rec: &Rec) -> serde_json::Map<String, Json> {
     ] {
         m.insert(k.into(), json_or_null(rec, k));
     }
-    m.insert("config_name".into(), json!(rec.s("config_name").unwrap_or("Unknown")));
+    m.insert(
+        "config_name".into(),
+        json!(rec.s("config_name").unwrap_or("Unknown")),
+    );
     m
 }
 
 /// A WebhookLog for templates: columns plus `config`, `masked_payload`, `masked_headers`.
 pub fn log_value(rec: &Rec) -> Value {
-    let config = rec.s("config_name").map_or(Value::from(()), |n| Value::from_serialize(json!({"name": n})));
+    let config = rec.s("config_name").map_or(Value::from(()), |n| {
+        Value::from_serialize(json!({"name": n}))
+    });
     let headers = masked_json(rec.s("headers")).map_or(Value::from(()), Value::from);
-    rec.value_with(vec![("config", config), ("masked_payload", Value::from(masked_payload(rec))), ("masked_headers", headers)])
+    rec.value_with(vec![
+        ("config", config),
+        ("masked_payload", Value::from(masked_payload(rec))),
+        ("masked_headers", headers),
+    ])
 }
 
 /// `endpoint_accepts_replay`: paused or archived endpoints take no replays.
 pub async fn endpoint_accepts_replay(cx: &Ctx, config_id: &str) -> Result<bool> {
-    let row: Option<(bool, bool)> = sqlx::query_as("SELECT is_enabled, archived_at IS NULL FROM webhook_config WHERE id = $1")
-        .bind(config_id)
-        .fetch_optional(&cx.app.db)
-        .await?;
+    let row: Option<(bool, bool)> =
+        sqlx::query_as("SELECT is_enabled, archived_at IS NULL FROM webhook_config WHERE id = $1")
+            .bind(config_id)
+            .fetch_optional(&cx.app.db)
+            .await?;
     Ok(row.is_some_and(|(enabled, live)| enabled && live))
 }
 
 /// The replay WebhookLog through `stage_delivery` + `commit_and_dispatch`: (log id, dispatched).
-pub async fn stage_replay(cx: &Ctx, src: &Rec, request_id: &str, correlation_id: &str, payload: &Json) -> anyhow::Result<(String, bool)> {
+pub async fn stage_replay(
+    cx: &Ctx,
+    src: &Rec,
+    request_id: &str,
+    correlation_id: &str,
+    payload: &Json,
+) -> anyhow::Result<(String, bool)> {
     let id = new_id();
     let config_id = src.str_or("config_id", "");
     let now = now_naive();
@@ -347,7 +436,9 @@ pub async fn stage_replay(cx: &Ctx, src: &Rec, request_id: &str, correlation_id:
     .bind(now_naive())
     .execute(&mut *tx)
     .await?;
-    let staged = crate::outbox::stage_delivery(&mut tx, &id, &config_id, request_id, payload, None, None).await?;
+    let staged =
+        crate::outbox::stage_delivery(&mut tx, &id, &config_id, request_id, payload, None, None)
+            .await?;
     tx.commit().await?;
     let ok = match staged.outbox_id {
         Some(o) => crate::outbox::dispatch_outbox(&cx.app, &o).await?,
@@ -363,9 +454,12 @@ pub fn token_hex4() -> String {
 
 /// The hard check (`routen_recht_fehlt`) the replay views answer with their own 403.
 pub async fn missing_permission(cx: &mut Ctx) -> Result<Option<Resp>> {
-    Ok(crate::rbac::route_permission_missing(cx)
-        .await?
-        .map(|p| Resp::json(403, &json!({"error": format!("Missing permission: {p}"), "required": p}))))
+    Ok(crate::rbac::route_permission_missing(cx).await?.map(|p| {
+        Resp::json(
+            403,
+            &json!({"error": format!("Missing permission: {p}"), "required": p}),
+        )
+    }))
 }
 
 /// Flask-SQLAlchemy `paginate(page=page, per_page=n, error_out=False)` over a ready query.
@@ -377,16 +471,30 @@ struct Page {
 
 impl Page {
     fn new(page: i64, per_page: i64, total: i64) -> Page {
-        Page { page: page.max(1), total, per_page }
+        Page {
+            page: page.max(1),
+            total,
+            per_page,
+        }
     }
     fn offset(&self) -> i64 {
         (self.page - 1).saturating_mul(self.per_page)
     }
     fn value(&self) -> Value {
-        let pages = if self.total == 0 { 0 } else { (self.total + self.per_page - 1) / self.per_page };
+        let pages = if self.total == 0 {
+            0
+        } else {
+            (self.total + self.per_page - 1) / self.per_page
+        };
         let (has_prev, has_next) = (self.page > 1, self.page < pages);
         // Built from Values: from_serialize(json!) would expose arbitrary_precision number maps.
-        let opt = |cond: bool, n: i64| if cond { Value::from(n) } else { Value::from(()) };
+        let opt = |cond: bool, n: i64| {
+            if cond {
+                Value::from(n)
+            } else {
+                Value::from(())
+            }
+        };
         Value::from_iter([
             ("page", Value::from(self.page)),
             ("per_page", Value::from(self.per_page)),
@@ -407,8 +515,14 @@ pub async fn history(cx: &mut Ctx) -> Result<Resp> {
     crate::auth_required!(cx);
     let page = arg_int(cx, "page", 1);
     let arg = |cx: &Ctx, k: &str| cx.arg(k).unwrap_or("").to_string();
-    let (search, date_from, date_to, endpoint_id, status, source_ip) =
-        (arg(cx, "search"), arg(cx, "date_from"), arg(cx, "date_to"), arg(cx, "endpoint_id"), arg(cx, "status"), arg(cx, "source_ip"));
+    let (search, date_from, date_to, endpoint_id, status, source_ip) = (
+        arg(cx, "search"),
+        arg(cx, "date_from"),
+        arg(cx, "date_to"),
+        arg(cx, "endpoint_id"),
+        arg(cx, "status"),
+        arg(cx, "source_ip"),
+    );
     let mut filter = match filter_logs(cx) {
         Ok(f) => f,
         Err(msg) => {
@@ -420,28 +534,49 @@ pub async fn history(cx: &mut Ctx) -> Result<Resp> {
         filter.push("source_ip ILIKE ?", Some(Bind::S(format!("%{source_ip}%"))));
     }
     let where_sql = filter.where_sql();
-    let total: i64 = filter.bind(sqlx::query(&format!("SELECT count(*) FROM webhook_log{where_sql}"))).fetch_one(&cx.app.db).await.map(|r| sqlx::Row::get(&r, 0))?;
+    let total: i64 = filter
+        .bind(sqlx::query(&format!(
+            "SELECT count(*) FROM webhook_log{where_sql}"
+        )))
+        .fetch_one(&cx.app.db)
+        .await
+        .map(|r| sqlx::Row::get(&r, 0))?;
     let p = Page::new(page, 25, total);
-    let sql = format!("{LOG_SELECT}{where_sql} ORDER BY created_at DESC LIMIT 25 OFFSET {}", p.offset());
+    let sql = format!(
+        "{LOG_SELECT}{where_sql} ORDER BY created_at DESC LIMIT 25 OFFSET {}",
+        p.offset()
+    );
     let rows = db::all(&cx.app.db, filter.bind(sqlx::query(&sql))).await?;
     let logs = Value::from(rows.iter().map(log_value).collect::<Vec<_>>());
     if cx.arg("partial") == Some("true") {
         return crate::web::render_page(cx, 200, "history_rows.html", vec![("logs", logs)]).await;
     }
-    let debug_mode = std::env::var("DEBUG_MODE").unwrap_or_else(|_| "false".into()).to_lowercase() == "true";
-    let configs = db::all(&cx.app.db, sqlx::query("SELECT * FROM webhook_config WHERE is_draft = false ORDER BY name")).await?;
-    crate::web::render_page(cx, 200, "history.html", vec![
-        ("pagination", p.value()),
-        ("logs", logs),
-        ("search", Value::from(search)),
-        ("date_from", Value::from(date_from)),
-        ("date_to", Value::from(date_to)),
-        ("endpoint_id", Value::from(endpoint_id)),
-        ("status", Value::from(status)),
-        ("source_ip", Value::from(source_ip)),
-        ("all_configs", db::values(&configs)),
-        ("debug_mode", Value::from(debug_mode)),
-    ])
+    let debug_mode = std::env::var("DEBUG_MODE")
+        .unwrap_or_else(|_| "false".into())
+        .to_lowercase()
+        == "true";
+    let configs = db::all(
+        &cx.app.db,
+        sqlx::query("SELECT * FROM webhook_config WHERE is_draft = false ORDER BY name"),
+    )
+    .await?;
+    crate::web::render_page(
+        cx,
+        200,
+        "history.html",
+        vec![
+            ("pagination", p.value()),
+            ("logs", logs),
+            ("search", Value::from(search)),
+            ("date_from", Value::from(date_from)),
+            ("date_to", Value::from(date_to)),
+            ("endpoint_id", Value::from(endpoint_id)),
+            ("status", Value::from(status)),
+            ("source_ip", Value::from(source_ip)),
+            ("all_configs", db::values(&configs)),
+            ("debug_mode", Value::from(debug_mode)),
+        ],
+    )
     .await
 }
 
@@ -449,10 +584,25 @@ pub async fn history(cx: &mut Ctx) -> Result<Resp> {
 pub async fn audit_logs(cx: &mut Ctx) -> Result<Resp> {
     crate::auth_required!(cx);
     let page = arg_int(cx, "page", 1);
-    let total: i64 = sqlx::query_scalar("SELECT count(*) FROM audit_log").fetch_one(&cx.app.db).await?;
+    let total: i64 = sqlx::query_scalar("SELECT count(*) FROM audit_log")
+        .fetch_one(&cx.app.db)
+        .await?;
     let p = Page::new(page, 50, total);
-    let rows = db::all(&cx.app.db, sqlx::query(&format!("SELECT * FROM audit_log ORDER BY created_at DESC LIMIT 50 OFFSET {}", p.offset()))).await?;
-    crate::web::render_page(cx, 200, "audit.html", vec![("pagination", p.value()), ("logs", db::values(&rows))]).await
+    let rows = db::all(
+        &cx.app.db,
+        sqlx::query(&format!(
+            "SELECT * FROM audit_log ORDER BY created_at DESC LIMIT 50 OFFSET {}",
+            p.offset()
+        )),
+    )
+    .await?;
+    crate::web::render_page(
+        cx,
+        200,
+        "audit.html",
+        vec![("pagination", p.value()), ("logs", db::values(&rows))],
+    )
+    .await
 }
 
 /// POST /api/logs/<id>/replay and /history/replay/<id>: resend the stored payload.
@@ -463,21 +613,44 @@ pub async fn replay_webhook(cx: &mut Ctx) -> Result<Resp> {
     }
     let log = get_log(cx, cx.view_arg("log_id")).await?;
     if !endpoint_accepts_replay(cx, log.s("config_id").unwrap_or("")).await? {
-        return Ok(Resp::json(409, &json!({"status": "error", "message": "The endpoint is paused or archived; resume it before replaying."})));
+        return Ok(Resp::json(
+            409,
+            &json!({"status": "error", "message": "The endpoint is paused or archived; resume it before replaying."}),
+        ));
     }
     let attempt: anyhow::Result<Resp> = async {
         let data = pyjson::loads(log.s("payload").unwrap_or(""))?;
         let original = log.str_or("request_id", "");
         let secs = Utc::now().timestamp();
-        let request_id = take(&format!("replay_{secs}_{}_{}", token_hex4(), take(&original, 8)), 100);
-        let correlation = log.s("correlation_id").filter(|s| !s.is_empty()).map_or_else(|| take(&original, 100), str::to_string);
+        let request_id = take(
+            &format!("replay_{secs}_{}_{}", token_hex4(), take(&original, 8)),
+            100,
+        );
+        let correlation = log
+            .s("correlation_id")
+            .filter(|s| !s.is_empty())
+            .map_or_else(|| take(&original, 100), str::to_string);
         let (_, dispatched) = stage_replay(cx, &log, &request_id, &correlation, &data).await?;
         if !dispatched {
-            return Ok(Resp::json(503, &json!({"status": "enqueue_failed", "message": "Replay retained for retry"})));
+            return Ok(Resp::json(
+                503,
+                &json!({"status": "enqueue_failed", "message": "Replay retained for retry"}),
+            ));
         }
         let name = log.str_or("config_name", "");
-        crate::live::log_to_web(&cx.app.redis, &format!("REPLAY started (Original: {})", take(&original, 8)), "info", &name, Some(&data), None).await;
-        Ok(Resp::json(200, &json!({"status": "success", "message": "Replay queued", "request_id": request_id})))
+        crate::live::log_to_web(
+            &cx.app.redis,
+            &format!("REPLAY started (Original: {})", take(&original, 8)),
+            "info",
+            &name,
+            Some(&data),
+            None,
+        )
+        .await;
+        Ok(Resp::json(
+            200,
+            &json!({"status": "success", "message": "Replay queued", "request_id": request_id}),
+        ))
     }
     .await;
     Ok(attempt.unwrap_or_else(|e| {
@@ -491,12 +664,22 @@ async fn delete_logs(cx: &Ctx, ids: Option<&[String]>) -> Result<()> {
     let mut tx = cx.app.db.begin().await?;
     match ids {
         Some(ids) => {
-            sqlx::query("DELETE FROM customer_webhook_delivery WHERE log_id = ANY($1)").bind(ids).execute(&mut *tx).await?;
-            sqlx::query("DELETE FROM webhook_log WHERE id = ANY($1)").bind(ids).execute(&mut *tx).await?;
+            sqlx::query("DELETE FROM customer_webhook_delivery WHERE log_id = ANY($1)")
+                .bind(ids)
+                .execute(&mut *tx)
+                .await?;
+            sqlx::query("DELETE FROM webhook_log WHERE id = ANY($1)")
+                .bind(ids)
+                .execute(&mut *tx)
+                .await?;
         }
         None => {
-            sqlx::query("DELETE FROM customer_webhook_delivery").execute(&mut *tx).await?;
-            sqlx::query("DELETE FROM webhook_log").execute(&mut *tx).await?;
+            sqlx::query("DELETE FROM customer_webhook_delivery")
+                .execute(&mut *tx)
+                .await?;
+            sqlx::query("DELETE FROM webhook_log")
+                .execute(&mut *tx)
+                .await?;
         }
     }
     tx.commit().await?;
@@ -513,14 +696,19 @@ pub async fn delete_log(cx: &mut Ctx) -> Result<Resp> {
 pub async fn delete_all_logs(cx: &mut Ctx) -> Result<Resp> {
     crate::auth_required!(cx);
     delete_logs(cx, None).await?;
-    Ok(Resp::json(200, &json!({"status": "success", "message": "All logs deleted"})))
+    Ok(Resp::json(
+        200,
+        &json!({"status": "success", "message": "All logs deleted"}),
+    ))
 }
 
 /// `request.json` (not silent): 415 without a JSON content type, 400 on a body it cannot parse.
 fn request_json(cx: &Ctx) -> Result<std::result::Result<Json, Resp>> {
     let ct = cx.header("content-type").unwrap_or("").to_ascii_lowercase();
     let mime = ct.split(';').next().unwrap_or("").trim();
-    if !(mime == "application/json" || (mime.starts_with("application/") && mime.ends_with("+json"))) {
+    if !(mime == "application/json"
+        || (mime.starts_with("application/") && mime.ends_with("+json")))
+    {
         return Ok(Err(crate::web::werkzeug_error(
             415,
             "Unsupported Media Type",
@@ -537,19 +725,32 @@ pub async fn bulk_delete_logs(cx: &mut Ctx) -> Result<Resp> {
         Ok(b) => b,
         Err(r) => return Ok(r),
     };
-    let Json::Object(body) = body else { return Err(Fail::Error(anyhow::anyhow!("AttributeError: 'get' on a non-dict JSON body"))) };
+    let Json::Object(body) = body else {
+        return Err(Fail::Error(anyhow::anyhow!(
+            "AttributeError: 'get' on a non-dict JSON body"
+        )));
+    };
     let ids = body.get("ids").cloned().unwrap_or_else(|| json!([]));
     if !crate::rbac::truthy(&ids) {
-        return Ok(Resp::json(400, &json!({"status": "error", "message": "No IDs provided"})));
+        return Ok(Resp::json(
+            400,
+            &json!({"status": "error", "message": "No IDs provided"}),
+        ));
     }
     // Postgres refuses `varchar IN (<non-text>)`; SQLAlchemy refuses a non-list: both a 500.
-    let Json::Array(items) = ids else { return Err(Fail::Error(anyhow::anyhow!("ids is not a list"))) };
+    let Json::Array(items) = ids else {
+        return Err(Fail::Error(anyhow::anyhow!("ids is not a list")));
+    };
     let mut ids = Vec::new();
     for item in items {
         match item {
             Json::String(s) => ids.push(s),
             Json::Null => {}
-            other => return Err(Fail::Error(anyhow::anyhow!("operator does not exist: character varying = {other}"))),
+            other => {
+                return Err(Fail::Error(anyhow::anyhow!(
+                    "operator does not exist: character varying = {other}"
+                )));
+            }
         }
     }
     delete_logs(cx, Some(&ids)).await?;
@@ -568,26 +769,51 @@ mod tests {
         assert_eq!(ok("2026-01-01T10"), "2026-01-01 10:00:00");
         assert_eq!(ok("2026-01-01x1030"), "2026-01-01 10:30:00");
         assert_eq!(ok("2026-01-01 10:00:00+02:00"), "2026-01-01 08:00:00");
-        assert_eq!(ok("2026-01-01T10:30:00,123456789"), "2026-01-01 10:30:00.123456");
+        assert_eq!(
+            ok("2026-01-01T10:30:00,123456789"),
+            "2026-01-01 10:30:00.123456"
+        );
         assert_eq!(ok("2026-01-01T10:00-05:30"), "2026-01-01 15:30:00");
         assert_eq!(ok("2026-01-01T24:00"), "2026-01-02 00:00:00");
         let err = |s: &str| fromisoformat(s).unwrap_err();
         assert_eq!(err("notadate"), "Invalid isoformat string: 'notadate'");
         assert_eq!(err(""), "Invalid isoformat string: ''");
         assert_eq!(err("2026-13-01"), "month must be in 1..12, not 13");
-        assert_eq!(err("2026-02-30"), "day 30 must be in range 1..28 for month 2 in year 2026");
+        assert_eq!(
+            err("2026-02-30"),
+            "day 30 must be in range 1..28 for month 2 in year 2026"
+        );
         assert_eq!(err("0000-01-01"), "year must be in 1..9999, not 0");
         assert_eq!(err("2026-01-01T25:00"), "hour must be in 0..23, not 25");
         assert_eq!(err("2026-01-01T10:60"), "minute must be in 0..59, not 60");
-        assert_eq!(err("2026-01-01T10:30:61"), "second must be in 0..59, not 61");
-        for bad in ["2026-01-01T1", "2026-01-01T10:5", "2026-1-01", "2026-01-01T", "2026-01-01 ", "2026-01-01T10:00:00.", "2026-01-0110:00", " 2026-01-01"] {
-            assert_eq!(err(bad), format!("Invalid isoformat string: '{bad}'"), "{bad}");
+        assert_eq!(
+            err("2026-01-01T10:30:61"),
+            "second must be in 0..59, not 61"
+        );
+        for bad in [
+            "2026-01-01T1",
+            "2026-01-01T10:5",
+            "2026-1-01",
+            "2026-01-01T",
+            "2026-01-01 ",
+            "2026-01-01T10:00:00.",
+            "2026-01-0110:00",
+            " 2026-01-01",
+        ] {
+            assert_eq!(
+                err(bad),
+                format!("Invalid isoformat string: '{bad}'"),
+                "{bad}"
+            );
         }
     }
 
     #[test]
     fn masked_json_reserializes_like_python() {
-        assert_eq!(masked_json(Some(r#"{"api_key": "s", "n": 1e2, "x": [2.50]}"#)).unwrap(), r#"{"api_key": "***", "n": 100.0, "x": [2.5]}"#);
+        assert_eq!(
+            masked_json(Some(r#"{"api_key": "s", "n": 1e2, "x": [2.50]}"#)).unwrap(),
+            r#"{"api_key": "***", "n": 100.0, "x": [2.5]}"#
+        );
         assert_eq!(masked_json(Some("not json{")).unwrap(), "not json{");
         assert_eq!(masked_json(None), None);
     }

@@ -12,7 +12,9 @@ pub fn parse_network(range: &str) -> Option<(IpAddr, u8)> {
     let max = if ip.is_ipv4() { 32 } else { 128 };
     let prefix: u8 = match prefix {
         None => max,
-        Some(p) if !p.is_empty() && p.chars().all(|c| c.is_ascii_digit()) => p.parse().ok().filter(|n| *n <= max)?,
+        Some(p) if !p.is_empty() && p.chars().all(|c| c.is_ascii_digit()) => {
+            p.parse().ok().filter(|n| *n <= max)?
+        }
         Some(p) if ip.is_ipv4() => netmask_prefix(p)?,
         Some(_) => return None,
     };
@@ -26,17 +28,29 @@ fn netmask_prefix(mask: &str) -> Option<u8> {
     let m: std::net::Ipv4Addr = mask.parse().ok()?;
     let bits = u32::from(m);
     let ones = bits.leading_ones();
-    if bits.checked_shl(ones).unwrap_or(0) == 0 { Some(ones as u8) } else { None }
+    if bits.checked_shl(ones).unwrap_or(0) == 0 {
+        Some(ones as u8)
+    } else {
+        None
+    }
 }
 
 pub fn masked(ip: IpAddr, prefix: u8) -> IpAddr {
     match ip {
         IpAddr::V4(v) => {
-            let m = if prefix == 0 { 0 } else { u32::MAX << (32 - prefix) };
+            let m = if prefix == 0 {
+                0
+            } else {
+                u32::MAX << (32 - prefix)
+            };
             IpAddr::V4((u32::from(v) & m).into())
         }
         IpAddr::V6(v) => {
-            let m = if prefix == 0 { 0 } else { u128::MAX << (128 - prefix) };
+            let m = if prefix == 0 {
+                0
+            } else {
+                u128::MAX << (128 - prefix)
+            };
             IpAddr::V6((u128::from(v) & m).into())
         }
     }

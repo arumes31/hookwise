@@ -34,9 +34,19 @@ pub fn py_str(v: &Value) -> String {
     match v.kind() {
         ValueKind::Undefined => String::new(),
         ValueKind::None => "None".into(),
-        ValueKind::Bool => if v.is_true() { "True".into() } else { "False".into() },
+        ValueKind::Bool => {
+            if v.is_true() {
+                "True".into()
+            } else {
+                "False".into()
+            }
+        }
         ValueKind::Number => {
-            if let Some(f) = as_float_only(v) { pyjson::float_repr(f) } else { v.to_string() }
+            if let Some(f) = as_float_only(v) {
+                pyjson::float_repr(f)
+            } else {
+                v.to_string()
+            }
         }
         ValueKind::String => v.as_str().unwrap_or_default().to_string(),
         ValueKind::Seq | ValueKind::Map | ValueKind::Iterable => py_repr(v),
@@ -67,7 +77,10 @@ pub fn py_repr(v: &Value) -> String {
             }
         }
         ValueKind::Seq | ValueKind::Iterable => {
-            let items: Vec<String> = v.try_iter().map(|it| it.map(|x| py_repr(&x)).collect()).unwrap_or_default();
+            let items: Vec<String> = v
+                .try_iter()
+                .map(|it| it.map(|x| py_repr(&x)).collect())
+                .unwrap_or_default();
             format!("[{}]", items.join(", "))
         }
         ValueKind::Map => {
@@ -88,7 +101,8 @@ fn formatter(out: &mut Output, state: &State, value: &Value) -> Result<(), Error
     let text = py_str(value);
     let escaped = matches!(state.auto_escape(), AutoEscape::Html) && !value.is_safe();
     let s = if escaped { escape_html(&text) } else { text };
-    out.write_str(&s).map_err(|_| Error::new(ErrorKind::WriteFailure, "write"))
+    out.write_str(&s)
+        .map_err(|_| Error::new(ErrorKind::WriteFailure, "write"))
 }
 
 /// Flask `tojson`: `app.json.dumps` (sorted keys, ensure_ascii) made safe for HTML.
@@ -108,7 +122,9 @@ fn tojson(v: Value, _rest: Rest<Value>) -> Value {
 /// Python `round(x, n)` (correctly rounded, ties to even), as Jinja's `round` filter.
 pub fn py_round(x: f64, n: i32) -> f64 {
     if n >= 0 {
-        format!("{x:.prec$}", prec = n as usize).parse().unwrap_or(x)
+        format!("{x:.prec$}", prec = n as usize)
+            .parse()
+            .unwrap_or(x)
     } else {
         let p = 10f64.powi(-n);
         (x / p).round_ties_even() * p
@@ -116,7 +132,8 @@ pub fn py_round(x: f64, n: i32) -> f64 {
 }
 
 fn round(v: Value, precision: Option<i32>) -> Result<Value, Error> {
-    let x = f64::try_from(v).map_err(|_| Error::new(ErrorKind::InvalidOperation, "round needs a number"))?;
+    let x = f64::try_from(v)
+        .map_err(|_| Error::new(ErrorKind::InvalidOperation, "round needs a number"))?;
     Ok(Value::from(py_round(x, precision.unwrap_or(0))))
 }
 
@@ -134,7 +151,12 @@ fn int(v: Value, default: Option<i64>) -> i64 {
         return i;
     }
     match v.as_str() {
-        Some(s) => s.trim().parse::<i64>().ok().or_else(|| s.trim().parse::<f64>().ok().map(|f| f.trunc() as i64)).unwrap_or(d),
+        Some(s) => s
+            .trim()
+            .parse::<i64>()
+            .ok()
+            .or_else(|| s.trim().parse::<f64>().ok().map(|f| f.trunc() as i64))
+            .unwrap_or(d),
         None => d,
     }
 }
@@ -148,10 +170,16 @@ pub struct PyDateTime {
 
 impl PyDateTime {
     pub fn naive(dt: NaiveDateTime) -> Value {
-        Value::from_object(PyDateTime { naive: dt, aware: false })
+        Value::from_object(PyDateTime {
+            naive: dt,
+            aware: false,
+        })
     }
     pub fn utc(dt: DateTime<Utc>) -> Value {
-        Value::from_object(PyDateTime { naive: dt.naive_utc(), aware: true })
+        Value::from_object(PyDateTime {
+            naive: dt.naive_utc(),
+            aware: true,
+        })
     }
     pub fn isoformat(&self, sep: char) -> String {
         isoformat(&self.naive, self.aware, sep)
@@ -186,7 +214,11 @@ impl Object for PyDateTime {
 
     fn get_value(self: &Arc<Self>, key: &Value) -> Option<Value> {
         match key.as_str()? {
-            "tzinfo" => Some(if self.aware { Value::from("UTC") } else { Value::from(()) }),
+            "tzinfo" => Some(if self.aware {
+                Value::from("UTC")
+            } else {
+                Value::from(())
+            }),
             "year" => Some(Value::from(self.naive.year())),
             "month" => Some(Value::from(self.naive.month())),
             "day" => Some(Value::from(self.naive.day())),
@@ -200,17 +232,29 @@ impl Object for PyDateTime {
         Enumerator::NonEnumerable
     }
 
-    fn call_method(self: &Arc<Self>, _state: &State, method: &str, args: &[Value]) -> Result<Value, Error> {
+    fn call_method(
+        self: &Arc<Self>,
+        _state: &State,
+        method: &str,
+        args: &[Value],
+    ) -> Result<Value, Error> {
         match method {
             "isoformat" => {
-                let sep = args.first().and_then(|a| a.as_str()).and_then(|s| s.chars().next()).unwrap_or('T');
+                let sep = args
+                    .first()
+                    .and_then(|a| a.as_str())
+                    .and_then(|s| s.chars().next())
+                    .unwrap_or('T');
                 Ok(Value::from(self.isoformat(sep)))
             }
             "strftime" => {
                 let fmt = args.first().and_then(|a| a.as_str()).unwrap_or("");
                 Ok(Value::from(self.naive.format(fmt).to_string()))
             }
-            _ => Err(Error::new(ErrorKind::UnknownMethod, format!("datetime has no method {method}"))),
+            _ => Err(Error::new(
+                ErrorKind::UnknownMethod,
+                format!("datetime has no method {method}"),
+            )),
         }
     }
 
@@ -228,18 +272,26 @@ impl Templates {
         let mut env = Environment::new();
         // Jinja's lexer turns every \r\n or \r in template source into "\n"; minijinja does not.
         let dir = root.join("templates");
-        env.set_loader(move |name: &str| -> std::result::Result<Option<String>, Error> {
-            if name.split('/').any(|seg| seg == ".." || seg.contains('\\')) {
-                return Ok(None);
-            }
-            match std::fs::read_to_string(dir.join(name)) {
-                Ok(src) => Ok(Some(src.replace("\r\n", "\n").replace('\r', "\n"))),
-                Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-                Err(e) => Err(Error::new(ErrorKind::InvalidOperation, format!("reading template {name}: {e}"))),
-            }
-        });
+        env.set_loader(
+            move |name: &str| -> std::result::Result<Option<String>, Error> {
+                if name.split('/').any(|seg| seg == ".." || seg.contains('\\')) {
+                    return Ok(None);
+                }
+                match std::fs::read_to_string(dir.join(name)) {
+                    Ok(src) => Ok(Some(src.replace("\r\n", "\n").replace('\r', "\n"))),
+                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+                    Err(e) => Err(Error::new(
+                        ErrorKind::InvalidOperation,
+                        format!("reading template {name}: {e}"),
+                    )),
+                }
+            },
+        );
         env.set_auto_escape_callback(|name| {
-            if [".html", ".htm", ".xml", ".xhtml", ".svg"].iter().any(|ext| name.ends_with(ext)) {
+            if [".html", ".htm", ".xml", ".xhtml", ".svg"]
+                .iter()
+                .any(|ext| name.ends_with(ext))
+            {
                 AutoEscape::Html
             } else {
                 AutoEscape::None
@@ -264,7 +316,10 @@ impl Templates {
 
 /// Keyword arguments as (name, value) pairs in call order, for url_for.
 pub fn kwargs_pairs(kwargs: &Kwargs) -> Vec<(String, Value)> {
-    kwargs.args().map(|k| (k.to_string(), kwargs.peek::<Value>(k).unwrap_or_default())).collect()
+    kwargs
+        .args()
+        .map(|k| (k.to_string(), kwargs.peek::<Value>(k).unwrap_or_default()))
+        .collect()
 }
 
 #[cfg(test)]
@@ -280,6 +335,9 @@ mod tests {
         assert_eq!(py_str(&Value::from(3)), "3");
         assert_eq!(py_str(&Value::from(true)), "True");
         assert_eq!(py_str(&Value::from(())), "None");
-        assert_eq!(escape_html("<a href='x'>&\"</a>"), "&lt;a href=&#39;x&#39;&gt;&amp;&#34;&lt;/a&gt;");
+        assert_eq!(
+            escape_html("<a href='x'>&\"</a>"),
+            "&lt;a href=&#39;x&#39;&gt;&amp;&#34;&lt;/a&gt;"
+        );
     }
 }

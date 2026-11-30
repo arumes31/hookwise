@@ -66,8 +66,12 @@ pub fn is_in_maintenance(raw: Option<&str>) -> bool {
 }
 
 pub fn is_in_maintenance_at(raw: Option<&str>, now: DateTime<Utc>) -> bool {
-    let Some(raw) = raw.filter(|r| !r.is_empty()) else { return false };
-    let Ok(windows) = crate::pyjson::loads(raw) else { return false };
+    let Some(raw) = raw.filter(|r| !r.is_empty()) else {
+        return false;
+    };
+    let Ok(windows) = crate::pyjson::loads(raw) else {
+        return false;
+    };
     // Python iterates whatever json.loads returned; an error in one window ends the scan.
     let items: Vec<Json> = match windows {
         Json::Array(a) => a,
@@ -91,7 +95,9 @@ fn window_active(w: &Json, now: DateTime<Utc>) -> Option<bool> {
     let w_type = m.get("type").cloned().unwrap_or(json!("once"));
     let start = m.get("start").filter(|v| crate::jsonpath::truthy(v));
     let end = m.get("end").filter(|v| crate::jsonpath::truthy(v));
-    let (Some(start), Some(end)) = (start, end) else { return Some(false) };
+    let (Some(start), Some(end)) = (start, end) else {
+        return Some(false);
+    };
     match w_type.as_str() {
         Some("once") => Some(once_window(start, end, now)),
         Some(t @ ("daily" | "weekly")) => recurring_window(m, t, start, end, now),
@@ -105,7 +111,12 @@ pub fn parse_iso(s: &str) -> Option<DateTime<Utc>> {
     if let Ok(t) = DateTime::parse_from_rfc3339(&s.replacen(' ', "T", 1)) {
         return Some(t.with_timezone(&Utc));
     }
-    for f in ["%Y-%m-%dT%H:%M:%S%.f%:z", "%Y-%m-%dT%H:%M%:z", "%Y-%m-%d %H:%M:%S%.f%:z", "%Y-%m-%d %H:%M%:z"] {
+    for f in [
+        "%Y-%m-%dT%H:%M:%S%.f%:z",
+        "%Y-%m-%dT%H:%M%:z",
+        "%Y-%m-%d %H:%M:%S%.f%:z",
+        "%Y-%m-%d %H:%M%:z",
+    ] {
         if let Ok(t) = DateTime::parse_from_str(&s, f) {
             return Some(t.with_timezone(&Utc));
         }
@@ -114,7 +125,9 @@ pub fn parse_iso(s: &str) -> Option<DateTime<Utc>> {
 }
 
 fn once_window(start: &Json, end: &Json, now: DateTime<Utc>) -> bool {
-    let (Some(s), Some(e)) = (start.as_str(), end.as_str()) else { return false };
+    let (Some(s), Some(e)) = (start.as_str(), end.as_str()) else {
+        return false;
+    };
     match (parse_iso(s), parse_iso(e)) {
         (Some(a), Some(b)) => a <= now && now <= b,
         // Naive values cannot be compared with an aware now: TypeError -> False.
@@ -122,9 +135,16 @@ fn once_window(start: &Json, end: &Json, now: DateTime<Utc>) -> bool {
     }
 }
 
-fn recurring_window(m: &serde_json::Map<String, Json>, t: &str, start: &Json, end: &Json, now: DateTime<Utc>) -> Option<bool> {
+fn recurring_window(
+    m: &serde_json::Map<String, Json>,
+    t: &str,
+    start: &Json,
+    end: &Json,
+    now: DateTime<Utc>,
+) -> Option<bool> {
     if t == "weekly" {
-        let day = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][now.weekday().num_days_from_monday() as usize];
+        let day = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+            [now.weekday().num_days_from_monday() as usize];
         let listed = match m.get("days") {
             None => false,
             Some(Json::Array(a)) => a.iter().any(|d| d.as_str() == Some(day)),
@@ -137,7 +157,9 @@ fn recurring_window(m: &serde_json::Map<String, Json>, t: &str, start: &Json, en
             return Some(false);
         }
     }
-    let (Some(s), Some(e)) = (start.as_str(), end.as_str()) else { return Some(false) };
+    let (Some(s), Some(e)) = (start.as_str(), end.as_str()) else {
+        return Some(false);
+    };
     let hm = |x: &str| -> Option<(u32, u32)> {
         let parts: Vec<&str> = x.split(':').collect();
         if parts.len() != 2 {
@@ -149,11 +171,17 @@ fn recurring_window(m: &serde_json::Map<String, Json>, t: &str, start: &Json, en
         (0..60).contains(&mi).then_some(())?;
         Some((h as u32, mi as u32))
     };
-    let (Some((sh, sm)), Some((eh, em))) = (hm(s), hm(e)) else { return Some(false) };
+    let (Some((sh, sm)), Some((eh, em))) = (hm(s), hm(e)) else {
+        return Some(false);
+    };
     let now_t = now.time();
     let st = NaiveTime::from_hms_opt(sh, sm, 0)?;
     let et = NaiveTime::from_hms_opt(eh, em, 0)?;
-    Some(if st < et { st <= now_t && now_t <= et } else { now_t >= st || now_t <= et })
+    Some(if st < et {
+        st <= now_t && now_t <= et
+    } else {
+        now_t >= st || now_t <= et
+    })
 }
 
 /// `call_llm(prompt, system_prompt)`: the stripped response text, None on any failure.
@@ -161,8 +189,14 @@ pub async fn call_llm(prompt: &str, system_prompt: Option<&str>) -> Option<Strin
     let system = system_prompt.unwrap_or("You are a helpful assistant specialized in ConnectWise ticketing and alert analysis. Be concise and return only the requested value.");
     let host = std::env::var("OLLAMA_HOST").unwrap_or_else(|_| "http://hookwise-llm:11434".into());
     let model = std::env::var("AI_MODEL").unwrap_or_else(|_| "qwen3.5:4b".into());
-    let int_env = |k: &str, d: &str| -> Option<i128> { crate::pyint::parse_int(&std::env::var(k).unwrap_or_else(|_| d.into())) };
-    let (Some(ctx), Some(predict), Some(timeout)) = (int_env("LLM_CONTEXT_LENGTH", "4096"), int_env("LLM_MAX_TOKENS", "512"), int_env("LLM_TIMEOUT", "900")) else {
+    let int_env = |k: &str, d: &str| -> Option<i128> {
+        crate::pyint::parse_int(&std::env::var(k).unwrap_or_else(|_| d.into()))
+    };
+    let (Some(ctx), Some(predict), Some(timeout)) = (
+        int_env("LLM_CONTEXT_LENGTH", "4096"),
+        int_env("LLM_MAX_TOKENS", "512"),
+        int_env("LLM_TIMEOUT", "900"),
+    ) else {
         // int() raised before the try block: the exception propagates in Python.
         return None;
     };
@@ -171,16 +205,31 @@ pub async fn call_llm(prompt: &str, system_prompt: Option<&str>) -> Option<Strin
     body.insert("prompt".into(), json!(prompt));
     body.insert("system".into(), json!(system));
     body.insert("stream".into(), json!(false));
-    body.insert("options".into(), json!({"num_ctx": ctx as i64, "num_predict": predict as i64, "temperature": 0.1}));
+    body.insert(
+        "options".into(),
+        json!({"num_ctx": ctx as i64, "num_predict": predict as i64, "temperature": 0.1}),
+    );
     if model.to_lowercase().starts_with("qwen3.5") {
-        let think = std::env::var("LLM_THINK").unwrap_or_else(|_| "false".into()).trim().to_lowercase();
-        body.insert("think".into(), json!(["1", "true", "yes", "on"].contains(&think.as_str())));
+        let think = std::env::var("LLM_THINK")
+            .unwrap_or_else(|_| "false".into())
+            .trim()
+            .to_lowercase();
+        body.insert(
+            "think".into(),
+            json!(["1", "true", "yes", "on"].contains(&think.as_str())),
+        );
     }
-    let client = reqwest::Client::builder().timeout(std::time::Duration::from_secs(timeout.max(0) as u64)).build().ok()?;
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(timeout.max(0) as u64))
+        .build()
+        .ok()?;
     let res = client
         .post(format!("{host}/api/generate"))
         .header("Content-Type", "application/json")
-        .body(crate::pyjson::dumps(&Json::Object(body), crate::pyjson::DUMPS))
+        .body(crate::pyjson::dumps(
+            &Json::Object(body),
+            crate::pyjson::DUMPS,
+        ))
         .send()
         .await;
     let resp = match res {
@@ -269,7 +318,10 @@ mod tests {
 
     #[test]
     fn helpers_match_python() {
-        assert_eq!(resolve_monitor_name(&json!({"monitor": {"name": ""}, "title": null})), "None");
+        assert_eq!(
+            resolve_monitor_name(&json!({"monitor": {"name": ""}, "title": null})),
+            "None"
+        );
         assert_eq!(resolve_monitor_name(&json!({"monitor": "fw-1"})), "fw-1");
         assert_eq!(resolve_monitor_name(&json!({"name": 5})), "5");
         assert_eq!(normalize_tenant(" https://Contoso.COM./x "), "contoso.com");
@@ -278,9 +330,23 @@ mod tests {
         assert!(!fnmatchcase("contoso.org", "*.com"));
         assert!(fnmatchcase("a1", "a[0-9]"));
         let now = parse_iso("2026-11-30T12:00:00+00:00").unwrap();
-        assert!(is_in_maintenance_at(Some(r#"[{"type": "daily", "start": "11:00", "end": "13:00"}]"#), now));
-        assert!(is_in_maintenance_at(Some(r#"[{"type": "daily", "start": "22:00", "end": "13:00"}]"#), now));
-        assert!(!is_in_maintenance_at(Some(r#"[{"type": "weekly", "days": ["Sun"], "start": "11:00", "end": "13:00"}]"#), now));
-        assert!(is_in_maintenance_at(Some(r#"[{"type": "once", "start": "2026-11-30T11:00:00Z", "end": "2026-11-30T13:00:00Z"}]"#), now));
+        assert!(is_in_maintenance_at(
+            Some(r#"[{"type": "daily", "start": "11:00", "end": "13:00"}]"#),
+            now
+        ));
+        assert!(is_in_maintenance_at(
+            Some(r#"[{"type": "daily", "start": "22:00", "end": "13:00"}]"#),
+            now
+        ));
+        assert!(!is_in_maintenance_at(
+            Some(r#"[{"type": "weekly", "days": ["Sun"], "start": "11:00", "end": "13:00"}]"#),
+            now
+        ));
+        assert!(is_in_maintenance_at(
+            Some(
+                r#"[{"type": "once", "start": "2026-11-30T11:00:00Z", "end": "2026-11-30T13:00:00Z"}]"#
+            ),
+            now
+        ));
     }
 }

@@ -29,7 +29,8 @@ pub struct Session {
     objs: Vec<Obj>,
 }
 
-static TYPES: LazyLock<Mutex<HashMap<String, HashMap<String, String>>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+static TYPES: LazyLock<Mutex<HashMap<String, HashMap<String, String>>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
 
 async fn column_types(db: &PgPool, table: &str) -> sqlx::Result<HashMap<String, String>> {
     if let Some(t) = TYPES.lock().expect("types").get(table) {
@@ -40,7 +41,10 @@ async fn column_types(db: &PgPool, table: &str) -> sqlx::Result<HashMap<String, 
         .fetch_all(db)
         .await?;
     let m: HashMap<String, String> = rows.into_iter().collect();
-    TYPES.lock().expect("types").insert(table.to_string(), m.clone());
+    TYPES
+        .lock()
+        .expect("types")
+        .insert(table.to_string(), m.clone());
     Ok(m)
 }
 
@@ -96,31 +100,58 @@ pub fn opt_i(v: Option<i64>) -> Cell {
 
 impl Session {
     pub fn new(db: &PgPool) -> Session {
-        Session { db: db.clone(), objs: Vec::new() }
+        Session {
+            db: db.clone(),
+            objs: Vec::new(),
+        }
     }
 
     /// Load one row (`Model.query.filter(...).first()`) into the session; an object already in
     /// the session (same table and id) is returned as is, as the identity map does.
     pub async fn load(&mut self, table: &'static str, q: db::Query<'_>) -> sqlx::Result<Option<H>> {
-        let Some(rec) = db::one(&self.db, q).await? else { return Ok(None) };
+        let Some(rec) = db::one(&self.db, q).await? else {
+            return Ok(None);
+        };
         let id = rec.id();
-        if let Some(h) = self.objs.iter().position(|o| o.table == table && !o.deleted && id_of(&o.vals) == id) {
+        if let Some(h) = self
+            .objs
+            .iter()
+            .position(|o| o.table == table && !o.deleted && id_of(&o.vals) == id)
+        {
             return Ok(Some(h));
         }
-        self.objs.push(Obj { table, vals: rec.0, dirty: Vec::new(), new: false, deleted: false });
+        self.objs.push(Obj {
+            table,
+            vals: rec.0,
+            dirty: Vec::new(),
+            new: false,
+            deleted: false,
+        });
         Ok(Some(self.objs.len() - 1))
     }
 
     /// `populate_existing`: reload the row even if the object is in the session.
     pub async fn load_fresh(&mut self, table: &'static str, id: &str) -> sqlx::Result<Option<H>> {
         let sql = format!("SELECT * FROM \"{table}\" WHERE id = $1");
-        let Some(rec) = db::one(&self.db, sqlx::query(&sql).bind(id.to_string())).await? else { return Ok(None) };
-        if let Some(h) = self.objs.iter().position(|o| o.table == table && !o.deleted && id_of(&o.vals) == id) {
+        let Some(rec) = db::one(&self.db, sqlx::query(&sql).bind(id.to_string())).await? else {
+            return Ok(None);
+        };
+        if let Some(h) = self
+            .objs
+            .iter()
+            .position(|o| o.table == table && !o.deleted && id_of(&o.vals) == id)
+        {
             self.objs[h].vals = rec.0;
             self.objs[h].dirty.clear();
             return Ok(Some(h));
         }
-        self.objs.push(Obj { table, vals: rec.0, dirty: Vec::new(), new: false, deleted: false });
+        self.objs.push(Obj {
+            table,
+            vals: rec.0,
+            dirty: Vec::new(),
+            new: false,
+            deleted: false,
+        });
         Ok(Some(self.objs.len() - 1))
     }
 
@@ -139,17 +170,29 @@ impl Session {
     }
 
     pub async fn get_by_id(&mut self, table: &'static str, id: &str) -> sqlx::Result<Option<H>> {
-        if let Some(h) = self.objs.iter().position(|o| o.table == table && !o.deleted && id_of(&o.vals) == id) {
+        if let Some(h) = self
+            .objs
+            .iter()
+            .position(|o| o.table == table && !o.deleted && id_of(&o.vals) == id)
+        {
             return Ok(Some(h));
         }
         let sql = format!("SELECT * FROM \"{table}\" WHERE id = $1");
-        self.load(table, sqlx::query(&sql).bind(id.to_string())).await
+        self.load(table, sqlx::query(&sql).bind(id.to_string()))
+            .await
     }
 
     /// `db.session.add(Model(...))` with the column values the model's defaults produce.
     pub fn add(&mut self, table: &'static str, vals: Vec<(&str, Cell)>) -> H {
-        let vals: IndexMap<String, Cell> = vals.into_iter().map(|(k, v)| (k.to_string(), v)).collect();
-        self.objs.push(Obj { table, vals, dirty: Vec::new(), new: true, deleted: false });
+        let vals: IndexMap<String, Cell> =
+            vals.into_iter().map(|(k, v)| (k.to_string(), v)).collect();
+        self.objs.push(Obj {
+            table,
+            vals,
+            dirty: Vec::new(),
+            new: true,
+            deleted: false,
+        });
         self.objs.len() - 1
     }
 
@@ -197,15 +240,24 @@ impl Session {
             if o.deleted {
                 if !o.new {
                     let sql = format!("DELETE FROM \"{}\" WHERE id = $1", o.table);
-                    sqlx::query(&sql).bind(id_of(&o.vals)).execute(&mut *tx).await?;
+                    sqlx::query(&sql)
+                        .bind(id_of(&o.vals))
+                        .execute(&mut *tx)
+                        .await?;
                 }
             } else if o.new {
                 let cols: Vec<&String> = o.vals.keys().collect();
                 let sql = format!(
                     "INSERT INTO \"{}\" ({}) VALUES ({})",
                     o.table,
-                    cols.iter().map(|c| format!("\"{c}\"")).collect::<Vec<_>>().join(", "),
-                    (1..=cols.len()).map(|i| format!("${i}")).collect::<Vec<_>>().join(", ")
+                    cols.iter()
+                        .map(|c| format!("\"{c}\""))
+                        .collect::<Vec<_>>()
+                        .join(", "),
+                    (1..=cols.len())
+                        .map(|i| format!("${i}"))
+                        .collect::<Vec<_>>()
+                        .join(", ")
                 );
                 let mut q = sqlx::query(&sql);
                 for c in &cols {
@@ -213,8 +265,18 @@ impl Session {
                 }
                 q.execute(&mut *tx).await?;
             } else if !o.dirty.is_empty() {
-                let sets: Vec<String> = o.dirty.iter().enumerate().map(|(i, c)| format!("\"{c}\" = ${}", i + 1)).collect();
-                let sql = format!("UPDATE \"{}\" SET {} WHERE id = ${}", o.table, sets.join(", "), o.dirty.len() + 1);
+                let sets: Vec<String> = o
+                    .dirty
+                    .iter()
+                    .enumerate()
+                    .map(|(i, c)| format!("\"{c}\" = ${}", i + 1))
+                    .collect();
+                let sql = format!(
+                    "UPDATE \"{}\" SET {} WHERE id = ${}",
+                    o.table,
+                    sets.join(", "),
+                    o.dirty.len() + 1
+                );
                 let mut q = sqlx::query(&sql);
                 for c in &o.dirty {
                     q = bind(q, o.vals.get(c).unwrap_or(&Cell::Null), &udt(c));

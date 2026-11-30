@@ -7,17 +7,25 @@ use redis::AsyncCommands;
 use serde_json::{Value as Json, json};
 use sha2::{Digest, Sha256};
 
-use crate::crypto::{check_password_hash, decrypt_string, encrypt_string, generate_password_hash, totp_verify};
+use crate::crypto::{
+    check_password_hash, decrypt_string, encrypt_string, generate_password_hash, totp_verify,
+};
 use crate::limiter::{self, Limit};
 use crate::models::{User, insert_audit, now_naive};
 use crate::routes::url;
 use crate::web::{Ctx, Fail, Resp, Result, render_page};
 use crate::{rbac, user_sessions};
 
-static DUMMY_PASSWORD_HASH: LazyLock<String> = LazyLock::new(|| generate_password_hash(&user_sessions::token_urlsafe(16)));
+static DUMMY_PASSWORD_HASH: LazyLock<String> =
+    LazyLock::new(|| generate_password_hash(&user_sessions::token_urlsafe(16)));
 
 /// `log_audit(action, config_id, details)` for the current request.
-pub async fn audit(cx: &mut Ctx, action: &str, config_id: Option<&str>, details: &str) -> Result<()> {
+pub async fn audit(
+    cx: &mut Ctx,
+    action: &str,
+    config_id: Option<&str>,
+    details: &str,
+) -> Result<()> {
     let user = rbac::audit_user(cx);
     insert_audit(&cx.app.db, &user, action, config_id, Some(details)).await?;
     Ok(())
@@ -29,7 +37,10 @@ pub fn entra_active() -> bool {
     if env("ENTRA_ENABLED").to_lowercase() != "true" {
         return false;
     }
-    if env("ENTRA_TENANT_ID").is_empty() || env("ENTRA_CLIENT_ID").is_empty() || env("ENTRA_REDIRECT_URL").is_empty() {
+    if env("ENTRA_TENANT_ID").is_empty()
+        || env("ENTRA_CLIENT_ID").is_empty()
+        || env("ENTRA_REDIRECT_URL").is_empty()
+    {
         return false;
     }
     crate::entra::read_secret(&env("ENTRA_CLIENT_SECRET_FILE")).is_some()
@@ -53,17 +64,29 @@ pub fn user_value(u: &User) -> Value {
 }
 
 fn basic_auth_enabled() -> bool {
-    ["1", "true", "yes", "on"].contains(&std::env::var("GUI_BASIC_AUTH").unwrap_or_default().trim().to_lowercase().as_str())
+    ["1", "true", "yes", "on"].contains(
+        &std::env::var("GUI_BASIC_AUTH")
+            .unwrap_or_default()
+            .trim()
+            .to_lowercase()
+            .as_str(),
+    )
 }
 
 /// `client_ip_trusted`: GUI_TRUSTED_IPS, unset trusts everyone.
 pub fn client_ip_trusted(ip: &str) -> bool {
-    let Ok(list) = std::env::var("GUI_TRUSTED_IPS") else { return true };
+    let Ok(list) = std::env::var("GUI_TRUSTED_IPS") else {
+        return true;
+    };
     if list.is_empty() {
         return true;
     }
-    let Ok(addr) = ip.parse::<std::net::IpAddr>() else { return false };
-    list.split(',').map(str::trim).any(|range| crate::netutil::ip_in_network(addr, range).unwrap_or(false))
+    let Ok(addr) = ip.parse::<std::net::IpAddr>() else {
+        return false;
+    };
+    list.split(',')
+        .map(str::trim)
+        .any(|range| crate::netutil::ip_in_network(addr, range).unwrap_or(false))
 }
 
 const BASIC_FAILURE_LIMIT: Limit = Limit::per(5, "minute");
@@ -72,7 +95,9 @@ const BASIC_FAILURE_LIMIT: Limit = Limit::per(5, "minute");
 async fn check_auth(cx: &Ctx, username: &str, password: &str) -> Result<Option<User>> {
     let user = User::by_username(&cx.app.db, username).await?;
     match user {
-        Some(u) if u.quelle() == "local" && !u.password_hash.is_empty() => Ok(check_password_hash(&u.password_hash, password).then_some(u)),
+        Some(u) if u.quelle() == "local" && !u.password_hash.is_empty() => {
+            Ok(check_password_hash(&u.password_hash, password).then_some(u))
+        }
         _ => {
             check_password_hash(&DUMMY_PASSWORD_HASH, password);
             Ok(None)
@@ -83,7 +108,10 @@ async fn check_auth(cx: &Ctx, username: &str, password: &str) -> Result<Option<U
 /// `auth_required`: Some(response) ends the request before the view.
 pub async fn required(cx: &mut Ctx) -> Result<Option<Resp>> {
     if !client_ip_trusted(&cx.remote_addr) {
-        return Ok(Some(Resp::text(403, "Your IP is not authorized to access this GUI.")));
+        return Ok(Some(Resp::text(
+            403,
+            "Your IP is not authorized to access this GUI.",
+        )));
     }
     if cx.session.contains("user_id") {
         if user_sessions::ensure(cx).await {
@@ -91,7 +119,10 @@ pub async fn required(cx: &mut Ctx) -> Result<Option<Resp>> {
         }
         cx.session.clear();
         return Ok(Some(if cx.wants_json() {
-            Resp::json(401, &json!({"status": "error", "message": "Session has ended"}))
+            Resp::json(
+                401,
+                &json!({"status": "error", "message": "Session has ended"}),
+            )
         } else {
             Resp::redirect(&url("main.login", &[]), 302)
         }));
@@ -99,32 +130,56 @@ pub async fn required(cx: &mut Ctx) -> Result<Option<Resp>> {
     if let Some((username, password)) = crate::middleware::basic_credentials(cx)
         && basic_auth_enabled()
     {
-        let ip = if cx.remote_addr.is_empty() { "unknown".to_string() } else { cx.remote_addr.clone() };
+        let ip = if cx.remote_addr.is_empty() {
+            "unknown".to_string()
+        } else {
+            cx.remote_addr.clone()
+        };
         if !limiter::test(cx, BASIC_FAILURE_LIMIT, &["basic-auth-failure", &ip]).await {
-            return Ok(Some(Resp::text(429, "Too many failed sign-in attempts. Try again later.")));
+            return Ok(Some(Resp::text(
+                429,
+                "Too many failed sign-in attempts. Try again later.",
+            )));
         }
-        let user = if !username.is_empty() && !password.is_empty() { check_auth(cx, &username, &password).await? } else { None };
+        let user = if !username.is_empty() && !password.is_empty() {
+            check_auth(cx, &username, &password).await?
+        } else {
+            None
+        };
         let Some(user) = user else {
             limiter::hit(cx, BASIC_FAILURE_LIMIT, &["basic-auth-failure", &ip]).await;
             let shown: String = username.chars().take(64).collect();
-            let details = format!("Failed Basic-Auth attempt for {} from {ip}", crate::pyrepr::repr_str(&shown));
+            let details = format!(
+                "Failed Basic-Auth attempt for {} from {ip}",
+                crate::pyrepr::repr_str(&shown)
+            );
             if let Err(e) = audit(cx, "basic_auth_failed", None, &details).await {
                 tracing::warn!("Could not audit-log failed Basic-Auth attempt: {e:?}");
             }
-            let mut r = Resp::text(401, "Could not verify your access level for that URL.\nYou have to login with proper credentials");
+            let mut r = Resp::text(
+                401,
+                "Could not verify your access level for that URL.\nYou have to login with proper credentials",
+            );
             r.add_header("WWW-Authenticate", "Basic realm=\"Login Required\"");
             return Ok(Some(r));
         };
         if !user.aktiv() {
-            return Ok(Some(Resp::text(403, "No active HookWise account for these credentials.")));
+            return Ok(Some(Resp::text(
+                403,
+                "No active HookWise account for these credentials.",
+            )));
         }
         if user.is_2fa_enabled {
-            return Ok(Some(Resp::text(403, "This account requires two-factor authentication; sign in through the console.")));
+            return Ok(Some(Resp::text(
+                403,
+                "This account requires two-factor authentication; sign in through the console.",
+            )));
         }
         cx.request_scoped_auth = true;
         cx.session.set("user_id", json!(user.id));
         cx.session.set("username", json!(user.username));
-        cx.session.set("role", user.role.clone().map_or(Json::Null, Json::String));
+        cx.session
+            .set("role", user.role.clone().map_or(Json::Null, Json::String));
         rbac::set_session(cx, &user, None).await;
         if let Some(denied) = rbac::guard(cx).await? {
             return Ok(Some(denied));
@@ -132,7 +187,10 @@ pub async fn required(cx: &mut Ctx) -> Result<Option<Resp>> {
         return Ok(None);
     }
     Ok(Some(if cx.wants_json() {
-        Resp::json(401, &json!({"status": "error", "message": "Authentication required"}))
+        Resp::json(
+            401,
+            &json!({"status": "error", "message": "Authentication required"}),
+        )
     } else {
         Resp::redirect(&url("main.login", &[]), 302)
     }))
@@ -151,7 +209,14 @@ macro_rules! auth_required {
 async fn otp_redeem(cx: &Ctx, user_id: &str, otp: &str) -> Option<bool> {
     let digest = hex::encode(Sha256::digest(format!("{user_id}:{otp}").as_bytes()));
     let mut r = cx.app.redis.clone();
-    let res: redis::RedisResult<Option<String>> = redis::cmd("SET").arg(format!("hookwise:otp_used:{digest}")).arg("1").arg("NX").arg("EX").arg(180).query_async(&mut r).await;
+    let res: redis::RedisResult<Option<String>> = redis::cmd("SET")
+        .arg(format!("hookwise:otp_used:{digest}"))
+        .arg("1")
+        .arg("NX")
+        .arg("EX")
+        .arg(180)
+        .query_async(&mut r)
+        .await;
     match res {
         Ok(v) => Some(v.is_some()),
         Err(e) => {
@@ -163,7 +228,8 @@ async fn otp_redeem(cx: &Ctx, user_id: &str, otp: &str) -> Option<bool> {
 
 async fn otp_budget_exhausted(cx: &Ctx, user_id: &str) -> bool {
     let mut r = cx.app.redis.clone();
-    let raw: redis::RedisResult<Option<String>> = r.get(format!("hookwise:otp_failures:{user_id}")).await;
+    let raw: redis::RedisResult<Option<String>> =
+        r.get(format!("hookwise:otp_failures:{user_id}")).await;
     matches!(raw, Ok(Some(v)) if v.parse::<i64>().is_ok_and(|n| n >= 10))
 }
 
@@ -180,7 +246,12 @@ async fn otp_failure_record(cx: &Ctx, user_id: &str) {
     }
 }
 
-async fn login_page(cx: &mut Ctx, status: u16, step: Option<&str>, entra_ready: Option<bool>) -> Result<Resp> {
+async fn login_page(
+    cx: &mut Ctx,
+    status: u16,
+    step: Option<&str>,
+    entra_ready: Option<bool>,
+) -> Result<Resp> {
     let mut extra = Vec::new();
     if let Some(e) = entra_ready {
         extra.push(("entra_ready", Value::from(e)));
@@ -214,17 +285,38 @@ pub async fn finish_sign_in(cx: &mut Ctx, user: &mut User) -> Result<()> {
 /// `backfill_nutzer`: give an account without an assignment one from its legacy role.
 async fn backfill(cx: &Ctx, user: &User) -> anyhow::Result<bool> {
     let db = &cx.app.db;
-    let has: Option<String> = sqlx::query_scalar("SELECT user_id FROM rbac_user_role WHERE user_id = $1 LIMIT 1").bind(&user.id).fetch_optional(db).await?;
+    let has: Option<String> =
+        sqlx::query_scalar("SELECT user_id FROM rbac_user_role WHERE user_id = $1 LIMIT 1")
+            .bind(&user.id)
+            .fetch_optional(db)
+            .await?;
     if has.is_some() {
         return Ok(false);
     }
-    let key = user.role.clone().unwrap_or_else(|| "user".into()).trim().to_lowercase();
-    let target = if key == "user" { "operator".to_string() } else { key };
-    let mut role: Option<String> = sqlx::query_scalar("SELECT id FROM rbac_role WHERE key = $1 LIMIT 1").bind(&target).fetch_optional(db).await?;
+    let key = user
+        .role
+        .clone()
+        .unwrap_or_else(|| "user".into())
+        .trim()
+        .to_lowercase();
+    let target = if key == "user" {
+        "operator".to_string()
+    } else {
+        key
+    };
+    let mut role: Option<String> =
+        sqlx::query_scalar("SELECT id FROM rbac_role WHERE key = $1 LIMIT 1")
+            .bind(&target)
+            .fetch_optional(db)
+            .await?;
     if role.is_none() {
-        role = sqlx::query_scalar("SELECT id FROM rbac_role WHERE key = 'viewer' LIMIT 1").fetch_optional(db).await?;
+        role = sqlx::query_scalar("SELECT id FROM rbac_role WHERE key = 'viewer' LIMIT 1")
+            .fetch_optional(db)
+            .await?;
     }
-    let Some(role_id) = role else { return Ok(false) };
+    let Some(role_id) = role else {
+        return Ok(false);
+    };
     sqlx::query("INSERT INTO rbac_user_role (user_id, role_id, granted_at, granted_by) VALUES ($1, $2, $3, 'backfill')")
         .bind(&user.id)
         .bind(role_id)
@@ -240,25 +332,42 @@ fn flash(cx: &mut Ctx, message: &str, category: &str) {
 
 /// GET/POST /login.
 pub async fn login(cx: &mut Ctx) -> Result<Resp> {
-    let pending = cx.session.get("pending_user_id").filter(|v| rbac::truthy(v)).cloned();
+    let pending = cx
+        .session
+        .get("pending_user_id")
+        .filter(|v| rbac::truthy(v))
+        .cloned();
     let entra_ready = entra_active();
     if cx.method == axum::http::Method::POST {
         if let Some(pending) = pending.clone()
             && cx.form_has("otp")
         {
-            let otp = cx.form_get("otp").unwrap_or_default().trim().replace(' ', "");
+            let otp = cx
+                .form_get("otp")
+                .unwrap_or_default()
+                .trim()
+                .replace(' ', "");
             let pending_id = match &pending {
                 Json::String(s) => s.clone(),
                 other => other.to_string(),
             };
             let user = User::get(&cx.app.db, &pending_id).await?;
-            let mut secret_unavailable = user.as_ref().is_some_and(|u| u.otp_secret.as_deref().unwrap_or("").is_empty());
-            let otp_secret = match user.as_ref().and_then(|u| u.otp_secret.clone()).filter(|s| !s.is_empty()) {
+            let mut secret_unavailable = user
+                .as_ref()
+                .is_some_and(|u| u.otp_secret.as_deref().unwrap_or("").is_empty());
+            let otp_secret = match user
+                .as_ref()
+                .and_then(|u| u.otp_secret.clone())
+                .filter(|s| !s.is_empty())
+            {
                 Some(enc) => match decrypt_string(&enc) {
                     Ok(s) => Some(s),
                     Err(_) => {
                         secret_unavailable = true;
-                        tracing::error!("Unable to decrypt the 2FA secret for user {}; verify ENCRYPTION_KEY", user.as_ref().map_or("unknown", |u| u.id.as_str()));
+                        tracing::error!(
+                            "Unable to decrypt the 2FA secret for user {}; verify ENCRYPTION_KEY",
+                            user.as_ref().map_or("unknown", |u| u.id.as_str())
+                        );
                         None
                     }
                 },
@@ -266,7 +375,13 @@ pub async fn login(cx: &mut Ctx) -> Result<Resp> {
             };
             if let Some(u) = user.as_ref().filter(|u| !u.aktiv()) {
                 cx.session.pop("pending_user_id");
-                audit(cx, "login_denied", None, &format!("Disabled account {} attempted 2FA", u.username)).await?;
+                audit(
+                    cx,
+                    "login_denied",
+                    None,
+                    &format!("Disabled account {} attempted 2FA", u.username),
+                )
+                .await?;
                 flash(cx, "Invalid username or password", "danger");
                 return login_page(cx, 200, None, Some(entra_ready)).await;
             }
@@ -274,7 +389,13 @@ pub async fn login(cx: &mut Ctx) -> Result<Resp> {
                 && otp_budget_exhausted(cx, &u.id).await
             {
                 cx.session.pop("pending_user_id");
-                audit(cx, "login_2fa_locked", None, &format!("2FA attempts exhausted for user {}", u.username)).await?;
+                audit(
+                    cx,
+                    "login_2fa_locked",
+                    None,
+                    &format!("2FA attempts exhausted for user {}", u.username),
+                )
+                .await?;
                 flash(cx, "Too many invalid codes. Sign in again later.", "danger");
                 return login_page(cx, 429, None, Some(entra_ready)).await;
             }
@@ -285,12 +406,28 @@ pub async fn login(cx: &mut Ctx) -> Result<Resp> {
                 let mut u = u.clone();
                 match otp_redeem(cx, &u.id, &otp).await {
                     None => {
-                        audit(cx, "login_2fa_unavailable", None, &format!("2FA replay guard unavailable for user {}", u.username)).await?;
-                        flash(cx, "Two-factor authentication is temporarily unavailable. Please try again.", "danger");
+                        audit(
+                            cx,
+                            "login_2fa_unavailable",
+                            None,
+                            &format!("2FA replay guard unavailable for user {}", u.username),
+                        )
+                        .await?;
+                        flash(
+                            cx,
+                            "Two-factor authentication is temporarily unavailable. Please try again.",
+                            "danger",
+                        );
                         return login_page(cx, 503, Some("2fa"), Some(entra_ready)).await;
                     }
                     Some(false) => {
-                        audit(cx, "login_2fa_replay", None, &format!("Reused 2FA code for user {}", u.username)).await?;
+                        audit(
+                            cx,
+                            "login_2fa_replay",
+                            None,
+                            &format!("Reused 2FA code for user {}", u.username),
+                        )
+                        .await?;
                         flash(cx, "That one-time code has already been used", "danger");
                         return login_page(cx, 200, Some("2fa"), Some(entra_ready)).await;
                     }
@@ -298,23 +435,46 @@ pub async fn login(cx: &mut Ctx) -> Result<Resp> {
                 }
                 cx.session.set("user_id", json!(u.id));
                 cx.session.set("username", json!(u.username));
-                cx.session.set("role", u.role.clone().map_or(Json::Null, Json::String));
+                cx.session
+                    .set("role", u.role.clone().map_or(Json::Null, Json::String));
                 finish_sign_in(cx, &mut u).await?;
                 user_sessions::start(cx, &u).await;
                 cx.session.pop("pending_user_id");
-                audit(cx, "login_2fa", None, &format!("User {} logged in with 2FA", u.username)).await?;
+                audit(
+                    cx,
+                    "login_2fa",
+                    None,
+                    &format!("User {} logged in with 2FA", u.username),
+                )
+                .await?;
                 return Ok(Resp::redirect(&url("main.index", &[]), 302));
             }
             if let Some(u) = user.as_ref().filter(|_| secret_unavailable) {
                 cx.session.pop("pending_user_id");
-                audit(cx, "login_2fa_secret_error", None, &format!("Could not decrypt 2FA secret for user {}", u.id)).await?;
-                flash(cx, "Two-factor authentication is unavailable. Contact an administrator.", "danger");
+                audit(
+                    cx,
+                    "login_2fa_secret_error",
+                    None,
+                    &format!("Could not decrypt 2FA secret for user {}", u.id),
+                )
+                .await?;
+                flash(
+                    cx,
+                    "Two-factor authentication is unavailable. Contact an administrator.",
+                    "danger",
+                );
                 return login_page(cx, 503, None, Some(entra_ready)).await;
             }
             if let Some(u) = &user {
                 otp_failure_record(cx, &u.id).await;
             }
-            audit(cx, "login_2fa_failed", None, &format!("Failed 2FA attempt for pending user {pending_id}")).await?;
+            audit(
+                cx,
+                "login_2fa_failed",
+                None,
+                &format!("Failed 2FA attempt for pending user {pending_id}"),
+            )
+            .await?;
             flash(cx, "Invalid 2FA code", "danger");
             return login_page(cx, 200, Some("2fa"), Some(entra_ready)).await;
         }
@@ -327,7 +487,9 @@ pub async fn login(cx: &mut Ctx) -> Result<Resp> {
             Some(n) => User::by_username(&cx.app.db, n).await?,
             None => None,
         };
-        let local = user.as_ref().filter(|u| u.quelle() == "local" && !u.password_hash.is_empty());
+        let local = user
+            .as_ref()
+            .filter(|u| u.quelle() == "local" && !u.password_hash.is_empty());
         if local.is_none() {
             check_password_hash(&DUMMY_PASSWORD_HASH, password.as_deref().unwrap_or(""));
         }
@@ -338,7 +500,13 @@ pub async fn login(cx: &mut Ctx) -> Result<Resp> {
         {
             let mut u = u.clone();
             if !u.aktiv() {
-                audit(cx, "login_denied", None, &format!("Disabled account {shown} attempted sign-in")).await?;
+                audit(
+                    cx,
+                    "login_denied",
+                    None,
+                    &format!("Disabled account {shown} attempted sign-in"),
+                )
+                .await?;
                 flash(cx, "Invalid username or password", "danger");
                 return login_page(cx, 200, None, Some(entra_ready)).await;
             }
@@ -349,13 +517,20 @@ pub async fn login(cx: &mut Ctx) -> Result<Resp> {
             cx.session.clear();
             cx.session.set("user_id", json!(u.id));
             cx.session.set("username", json!(u.username));
-            cx.session.set("role", u.role.clone().map_or(Json::Null, Json::String));
+            cx.session
+                .set("role", u.role.clone().map_or(Json::Null, Json::String));
             finish_sign_in(cx, &mut u).await?;
             user_sessions::start(cx, &u).await;
             audit(cx, "login", None, &format!("User {shown} logged in")).await?;
             return Ok(Resp::redirect(&url("main.index", &[]), 302));
         }
-        audit(cx, "login_failed", None, &format!("Failed login attempt for username '{shown}'")).await?;
+        audit(
+            cx,
+            "login_failed",
+            None,
+            &format!("Failed login attempt for username '{shown}'"),
+        )
+        .await?;
         flash(cx, "Invalid username or password", "danger");
     }
     if cx.session.contains("pending_user_id") {
@@ -388,7 +563,10 @@ async fn session_user(cx: &mut Ctx) -> Result<User> {
 }
 
 fn pending_secret(cx: &mut Ctx) -> Option<String> {
-    let stored = cx.session.get_str("pending_otp_secret").filter(|s| !s.is_empty())?;
+    let stored = cx
+        .session
+        .get_str("pending_otp_secret")
+        .filter(|s| !s.is_empty())?;
     match decrypt_string(&stored) {
         Ok(s) => Some(s),
         Err(_) => {
@@ -404,7 +582,11 @@ pub async fn setup_2fa(cx: &mut Ctx) -> Result<Resp> {
     let user = session_user(cx).await?;
     let account = url("main.account_settings", &[]);
     if user.quelle() != "local" {
-        flash(cx, "Two-factor authentication for this account is managed in Microsoft 365.", "info");
+        flash(
+            cx,
+            "Two-factor authentication for this account is managed in Microsoft 365.",
+            "info",
+        );
         return Ok(Resp::redirect(&account, 302));
     }
     if user.is_2fa_enabled {
@@ -412,26 +594,50 @@ pub async fn setup_2fa(cx: &mut Ctx) -> Result<Resp> {
         return Ok(Resp::redirect(&account, 302));
     }
     if cx.method == axum::http::Method::POST {
-        let otp = cx.form_get("otp").unwrap_or_default().trim().replace(' ', "");
+        let otp = cx
+            .form_get("otp")
+            .unwrap_or_default()
+            .trim()
+            .replace(' ', "");
         if let Some(secret) = pending_secret(cx)
             && !otp.is_empty()
             && totp_verify(&secret, &otp, 1)
         {
             // The model validator would encrypt again only if the value did not decrypt.
             let enc = crate::crypto::ensure_encrypted(&encrypt_string(&secret)?)?;
-            sqlx::query("UPDATE \"user\" SET otp_secret = $1, is_2fa_enabled = true WHERE id = $2").bind(enc).bind(&user.id).execute(&cx.app.db).await?;
+            sqlx::query("UPDATE \"user\" SET otp_secret = $1, is_2fa_enabled = true WHERE id = $2")
+                .bind(enc)
+                .bind(&user.id)
+                .execute(&cx.app.db)
+                .await?;
             cx.session.pop("pending_otp_secret");
-            audit(cx, "2fa_enabled", None, &format!("User {} enabled 2FA", user.username)).await?;
+            audit(
+                cx,
+                "2fa_enabled",
+                None,
+                &format!("User {} enabled 2FA", user.username),
+            )
+            .await?;
             flash(cx, "2FA has been enabled successfully!", "success");
             return Ok(Resp::redirect(&account, 302));
         }
         flash(cx, "Invalid 2FA code", "danger");
     }
     let secret = pending_secret(cx).unwrap_or_else(crate::crypto::random_base32);
-    cx.session.set("pending_otp_secret", json!(encrypt_string(&secret)?));
+    cx.session
+        .set("pending_otp_secret", json!(encrypt_string(&secret)?));
     let uri = crate::crypto::totp_provisioning_uri(&secret, &user.username, "HookWise");
     let qr = crate::qr::png_data_uri(&uri);
-    render_page(cx, 200, "setup_2fa.html", vec![("qr_data", Value::from(qr)), ("secret", Value::from(secret))]).await
+    render_page(
+        cx,
+        200,
+        "setup_2fa.html",
+        vec![
+            ("qr_data", Value::from(qr)),
+            ("secret", Value::from(secret)),
+        ],
+    )
+    .await
 }
 
 /// POST /settings/2fa/disable.
@@ -440,17 +646,40 @@ pub async fn disable_2fa(cx: &mut Ctx) -> Result<Resp> {
     let user = session_user(cx).await?;
     let account = url("main.account_settings", &[]);
     if user.quelle() != "local" {
-        flash(cx, "Two-factor authentication for this account is managed in Microsoft 365.", "info");
+        flash(
+            cx,
+            "Two-factor authentication for this account is managed in Microsoft 365.",
+            "info",
+        );
         return Ok(Resp::redirect(&account, 302));
     }
     let confirmation = cx.form_get("current_password").unwrap_or_default();
     if !check_password_hash(&user.password_hash, &confirmation) {
-        audit(cx, "2fa_disable_denied", None, &format!("Failed confirmation disabling 2FA for {}", user.username)).await?;
-        flash(cx, "Enter your current password to disable two-factor authentication.", "danger");
+        audit(
+            cx,
+            "2fa_disable_denied",
+            None,
+            &format!("Failed confirmation disabling 2FA for {}", user.username),
+        )
+        .await?;
+        flash(
+            cx,
+            "Enter your current password to disable two-factor authentication.",
+            "danger",
+        );
         return Ok(Resp::redirect(&account, 302));
     }
-    sqlx::query("UPDATE \"user\" SET is_2fa_enabled = false, otp_secret = NULL WHERE id = $1").bind(&user.id).execute(&cx.app.db).await?;
-    audit(cx, "2fa_disabled", None, &format!("User {} disabled 2FA", user.username)).await?;
+    sqlx::query("UPDATE \"user\" SET is_2fa_enabled = false, otp_secret = NULL WHERE id = $1")
+        .bind(&user.id)
+        .execute(&cx.app.db)
+        .await?;
+    audit(
+        cx,
+        "2fa_disabled",
+        None,
+        &format!("User {} disabled 2FA", user.username),
+    )
+    .await?;
     flash(cx, "2FA has been disabled.", "warning");
     Ok(Resp::redirect(&account, 302))
 }
@@ -460,7 +689,16 @@ pub async fn account_settings(cx: &mut Ctx) -> Result<Resp> {
     crate::auth_required!(cx);
     let user = session_user(cx).await?;
     let sessions = user_sessions::list(cx, &user.id).await;
-    render_page(cx, 200, "account_settings.html", vec![("user", user_value(&user)), ("active_sessions", Value::from_serialize(&sessions))]).await
+    render_page(
+        cx,
+        200,
+        "account_settings.html",
+        vec![
+            ("user", user_value(&user)),
+            ("active_sessions", Value::from_serialize(&sessions)),
+        ],
+    )
+    .await
 }
 
 /// POST /settings/account/password.
@@ -469,7 +707,11 @@ pub async fn change_own_password(cx: &mut Ctx) -> Result<Resp> {
     let user = session_user(cx).await?;
     let account = url("main.account_settings", &[]);
     if user.quelle() != "local" {
-        flash(cx, "Password changes for this account are managed in Microsoft 365.", "info");
+        flash(
+            cx,
+            "Password changes for this account are managed in Microsoft 365.",
+            "info",
+        );
         return Ok(Resp::redirect(&account, 302));
     }
     let current = cx.form_get("current_password").unwrap_or_default();
@@ -489,16 +731,46 @@ pub async fn change_own_password(cx: &mut Ctx) -> Result<Resp> {
         return fail(cx, "New password and confirmation do not match.");
     }
     if check_password_hash(&user.password_hash, &new) {
-        return fail(cx, "Choose a password different from your current password.");
+        return fail(
+            cx,
+            "Choose a password different from your current password.",
+        );
     }
-    let current_sid = cx.session.get("session_id").filter(|v| rbac::truthy(v)).and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default();
+    let current_sid = cx
+        .session
+        .get("session_id")
+        .filter(|v| rbac::truthy(v))
+        .and_then(|v| v.as_str().map(str::to_string))
+        .unwrap_or_default();
     let revoked = match user_sessions::revoke_others(cx, &user.id, &current_sid).await {
         Ok(n) => n,
-        Err(_) => return fail(cx, "Password was not changed because other sessions could not be signed out. Try again."),
+        Err(_) => {
+            return fail(
+                cx,
+                "Password was not changed because other sessions could not be signed out. Try again.",
+            );
+        }
     };
-    sqlx::query("UPDATE \"user\" SET password_hash = $1 WHERE id = $2").bind(generate_password_hash(&new)).bind(&user.id).execute(&cx.app.db).await?;
-    audit(cx, "user_password_change", None, &format!("User {} changed their password", user.username)).await?;
-    flash(cx, &format!("Password changed. {revoked} other session{} signed out.", if revoked != 1 { "s" } else { "" }), "success");
+    sqlx::query("UPDATE \"user\" SET password_hash = $1 WHERE id = $2")
+        .bind(generate_password_hash(&new))
+        .bind(&user.id)
+        .execute(&cx.app.db)
+        .await?;
+    audit(
+        cx,
+        "user_password_change",
+        None,
+        &format!("User {} changed their password", user.username),
+    )
+    .await?;
+    flash(
+        cx,
+        &format!(
+            "Password changed. {revoked} other session{} signed out.",
+            if revoked != 1 { "s" } else { "" }
+        ),
+        "success",
+    );
     Ok(Resp::redirect(&account, 302))
 }
 
@@ -507,16 +779,41 @@ pub async fn revoke_own_session(cx: &mut Ctx) -> Result<Resp> {
     crate::auth_required!(cx);
     let session_id = cx.view_arg("session_id").to_string();
     let user_id = cx.session.get("user_id").cloned().unwrap_or(Json::Null);
-    let user_id = user_id.as_str().map(str::to_string).unwrap_or_else(|| user_id.to_string());
-    let current = cx.session.get("session_id").filter(|v| rbac::truthy(v)).and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default();
+    let user_id = user_id
+        .as_str()
+        .map(str::to_string)
+        .unwrap_or_else(|| user_id.to_string());
+    let current = cx
+        .session
+        .get("session_id")
+        .filter(|v| rbac::truthy(v))
+        .and_then(|v| v.as_str().map(str::to_string))
+        .unwrap_or_default();
     if session_id == current {
-        flash(cx, "Use Sign out to end the session on this device.", "info");
+        flash(
+            cx,
+            "Use Sign out to end the session on this device.",
+            "info",
+        );
     } else if user_sessions::revoke(cx, &user_id, &session_id).await {
-        let who = cx.session.get_str("username").unwrap_or_else(|| "None".into());
-        audit(cx, "user_session_revoke", None, &format!("User {who} revoked another session")).await?;
+        let who = cx
+            .session
+            .get_str("username")
+            .unwrap_or_else(|| "None".into());
+        audit(
+            cx,
+            "user_session_revoke",
+            None,
+            &format!("User {who} revoked another session"),
+        )
+        .await?;
         flash(cx, "Session signed out.", "success");
     } else {
-        flash(cx, "That session has already ended or could not be signed out.", "warning");
+        flash(
+            cx,
+            "That session has already ended or could not be signed out.",
+            "warning",
+        );
     }
     Ok(Resp::redirect(&url("main.account_settings", &[]), 302))
 }
@@ -525,19 +822,47 @@ pub async fn revoke_own_session(cx: &mut Ctx) -> Result<Resp> {
 pub async fn revoke_other_own_sessions(cx: &mut Ctx) -> Result<Resp> {
     crate::auth_required!(cx);
     let user_id = cx.session.get("user_id").cloned().unwrap_or(Json::Null);
-    let user_id = user_id.as_str().map(str::to_string).unwrap_or_else(|| user_id.to_string());
-    let current = cx.session.get("session_id").filter(|v| rbac::truthy(v)).and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default();
+    let user_id = user_id
+        .as_str()
+        .map(str::to_string)
+        .unwrap_or_else(|| user_id.to_string());
+    let current = cx
+        .session
+        .get("session_id")
+        .filter(|v| rbac::truthy(v))
+        .and_then(|v| v.as_str().map(str::to_string))
+        .unwrap_or_default();
     let account = url("main.account_settings", &[]);
     let count = match user_sessions::revoke_others(cx, &user_id, &current).await {
         Ok(n) => n,
         Err(_) => {
-            flash(cx, "Other sessions could not be signed out. Try again.", "danger");
+            flash(
+                cx,
+                "Other sessions could not be signed out. Try again.",
+                "danger",
+            );
             return Ok(Resp::redirect(&account, 302));
         }
     };
-    let who = cx.session.get_str("username").unwrap_or_else(|| "None".into());
-    audit(cx, "user_sessions_revoke", None, &format!("User {who} revoked {count} other sessions")).await?;
-    flash(cx, &format!("Signed out {count} other session{}.", if count != 1 { "s" } else { "" }), "success");
+    let who = cx
+        .session
+        .get_str("username")
+        .unwrap_or_else(|| "None".into());
+    audit(
+        cx,
+        "user_sessions_revoke",
+        None,
+        &format!("User {who} revoked {count} other sessions"),
+    )
+    .await?;
+    flash(
+        cx,
+        &format!(
+            "Signed out {count} other session{}.",
+            if count != 1 { "s" } else { "" }
+        ),
+        "success",
+    );
     Ok(Resp::redirect(&account, 302))
 }
 

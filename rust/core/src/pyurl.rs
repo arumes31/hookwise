@@ -12,28 +12,44 @@ pub struct Split {
 impl Split {
     /// `.hostname`: lowercased host without userinfo, port or IPv6 brackets.
     pub fn hostname(&self) -> Option<String> {
-        let host = self.netloc.rsplit_once('@').map_or(self.netloc.as_str(), |(_, h)| h);
+        let host = self
+            .netloc
+            .rsplit_once('@')
+            .map_or(self.netloc.as_str(), |(_, h)| h);
         let host = if let Some(rest) = host.strip_prefix('[') {
             rest.split_once(']').map_or(rest, |(h, _)| h)
         } else {
             host.split_once(':').map_or(host, |(h, _)| h)
         };
-        if host.is_empty() { None } else { Some(host.to_lowercase()) }
+        if host.is_empty() {
+            None
+        } else {
+            Some(host.to_lowercase())
+        }
     }
     pub fn userinfo(&self) -> Option<&str> {
         self.netloc.rsplit_once('@').map(|(u, _)| u)
     }
     pub fn username(&self) -> Option<&str> {
-        self.userinfo().map(|u| u.split_once(':').map_or(u, |(n, _)| n))
+        self.userinfo()
+            .map(|u| u.split_once(':').map_or(u, |(n, _)| n))
     }
     pub fn password(&self) -> Option<&str> {
-        self.userinfo().and_then(|u| u.split_once(':').map(|(_, p)| p))
+        self.userinfo()
+            .and_then(|u| u.split_once(':').map(|(_, p)| p))
     }
     /// `.port`: None when absent; Err for a non-numeric or out-of-range port.
     #[allow(clippy::result_unit_err)]
     pub fn port(&self) -> Result<Option<u16>, ()> {
-        let host = self.netloc.rsplit_once('@').map_or(self.netloc.as_str(), |(_, h)| h);
-        let after = if host.starts_with('[') { host.split_once(']').map(|(_, r)| r).unwrap_or("") } else { host };
+        let host = self
+            .netloc
+            .rsplit_once('@')
+            .map_or(self.netloc.as_str(), |(_, h)| h);
+        let after = if host.starts_with('[') {
+            host.split_once(']').map(|(_, r)| r).unwrap_or("")
+        } else {
+            host
+        };
         match after.rsplit_once(':') {
             None => Ok(None),
             Some((_, "")) => Ok(None),
@@ -41,7 +57,11 @@ impl Split {
                 if !p.chars().all(|c| c.is_ascii_digit()) {
                     return Err(());
                 }
-                p.parse::<u32>().ok().filter(|n| *n <= 65535).map(|n| Some(n as u16)).ok_or(())
+                p.parse::<u32>()
+                    .ok()
+                    .filter(|n| *n <= 65535)
+                    .map(|n| Some(n as u16))
+                    .ok_or(())
             }
         }
     }
@@ -51,12 +71,19 @@ const SCHEME_CHARS: &str = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ
 
 pub fn urlsplit(url: &str) -> Split {
     // Python strips leading C0/space and removes tab/CR/LF anywhere.
-    let url: String = url.trim_start_matches(|c: char| c <= ' ').chars().filter(|c| !matches!(c, '\t' | '\r' | '\n')).collect();
+    let url: String = url
+        .trim_start_matches(|c: char| c <= ' ')
+        .chars()
+        .filter(|c| !matches!(c, '\t' | '\r' | '\n'))
+        .collect();
     let mut rest = url.as_str();
     let mut s = Split::default();
     if let Some(i) = rest.find(':')
         && i > 0
-        && rest[..i].chars().next().is_some_and(|c| c.is_ascii_alphabetic())
+        && rest[..i]
+            .chars()
+            .next()
+            .is_some_and(|c| c.is_ascii_alphabetic())
         && rest[..i].chars().all(|c| SCHEME_CHARS.contains(c))
     {
         s.scheme = rest[..i].to_lowercase();
@@ -81,7 +108,11 @@ pub fn urlsplit(url: &str) -> Split {
 
 pub fn urlunsplit(scheme: &str, netloc: &str, path: &str, query: &str, fragment: &str) -> String {
     let mut url = path.to_string();
-    if !netloc.is_empty() || (!scheme.is_empty() && ["http", "https", "ftp", "ws", "wss", "file"].contains(&scheme) && url.starts_with("//")) {
+    if !netloc.is_empty()
+        || (!scheme.is_empty()
+            && ["http", "https", "ftp", "ws", "wss", "file"].contains(&scheme)
+            && url.starts_with("//"))
+    {
         if !url.is_empty() && !url.starts_with('/') {
             url = format!("/{url}");
         }
@@ -110,7 +141,13 @@ mod tests {
         assert_eq!(s.netloc, "User:pw@Example.COM:8443");
         assert_eq!(s.hostname().as_deref(), Some("example.com"));
         assert_eq!(s.port(), Ok(Some(8443)));
-        assert_eq!((s.path.as_str(), s.query.as_str(), s.fragment.as_str()), ("/a/b", "x=1", "f"));
-        assert_eq!(urlunsplit("https", "h", "/v4_6_release", "", ""), "https://h/v4_6_release");
+        assert_eq!(
+            (s.path.as_str(), s.query.as_str(), s.fragment.as_str()),
+            ("/a/b", "x=1", "f")
+        );
+        assert_eq!(
+            urlunsplit("https", "h", "/v4_6_release", "", ""),
+            "https://h/v4_6_release"
+        );
     }
 }

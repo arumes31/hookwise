@@ -15,7 +15,8 @@ use crate::{cw, jobs, pyjson};
 const DEBUG_MAX_MAPPING_ENTRIES: usize = 50;
 const DEBUG_RESULT_BUDGET: i64 = 256 * 1024;
 const DEBUG_PREVIEW_CHARS: usize = 200;
-const DEBUG_PATH_REJECTED: &str = "JSONPath skipped: diagnostics accept up to 256 characters and one recursive descent ('..').";
+const DEBUG_PATH_REJECTED: &str =
+    "JSONPath skipped: diagnostics accept up to 256 characters and one recursive descent ('..').";
 
 pub async fn dispatch(endpoint: &str, cx: &mut Ctx) -> Option<Result<Resp>> {
     Some(match endpoint {
@@ -24,8 +25,18 @@ pub async fn dispatch(endpoint: &str, cx: &mut Ctx) -> Option<Result<Resp>> {
         "main.debug_process" => debug_process(cx).await,
         "main.dry_run_llm" => dry_run_llm(cx).await,
         "main.dry_run_llm_status" => dry_run_llm_status(cx).await,
-        "main.get_cw_boards" => cw_lookup(cx, "hookwise_cw_boards".into(), 3600, Lookup::Boards).await,
-        "main.get_cw_priorities" => cw_lookup(cx, "hookwise_cw_priorities".into(), 86400, Lookup::Priorities).await,
+        "main.get_cw_boards" => {
+            cw_lookup(cx, "hookwise_cw_boards".into(), 3600, Lookup::Boards).await
+        }
+        "main.get_cw_priorities" => {
+            cw_lookup(
+                cx,
+                "hookwise_cw_priorities".into(),
+                86400,
+                Lookup::Priorities,
+            )
+            .await
+        }
         "main.get_cw_statuses" => board_lookup(cx, "statuses", Lookup::Statuses).await,
         "main.get_cw_types" => board_lookup(cx, "types", Lookup::Types).await,
         "main.get_cw_subtypes" => board_lookup(cx, "subtypes", Lookup::Subtypes).await,
@@ -36,7 +47,12 @@ pub async fn dispatch(endpoint: &str, cx: &mut Ctx) -> Option<Result<Resp>> {
 }
 
 async fn config_or_404(cx: &Ctx, id: &str) -> Result<db::Rec> {
-    db::one(&cx.app.db, sqlx::query("SELECT * FROM webhook_config WHERE id = $1").bind(id.to_string())).await?.ok_or(Fail::Abort(404))
+    db::one(
+        &cx.app.db,
+        sqlx::query("SELECT * FROM webhook_config WHERE id = $1").bind(id.to_string()),
+    )
+    .await?
+    .ok_or(Fail::Abort(404))
 }
 
 fn routing_config(c: &db::Rec) -> routing::RoutingConfig {
@@ -47,7 +63,11 @@ fn routing_config(c: &db::Rec) -> routing::RoutingConfig {
         trigger_field: s("trigger_field"),
         open_value: s("open_value"),
         close_value: s("close_value"),
-        ticket_prefix: s("ticket_prefix").filter(|p| !p.is_empty()).unwrap_or_else(|| std::env::var("CW_TICKET_PREFIX").unwrap_or_else(|_| "Alert:".into())),
+        ticket_prefix: s("ticket_prefix")
+            .filter(|p| !p.is_empty())
+            .unwrap_or_else(|| {
+                std::env::var("CW_TICKET_PREFIX").unwrap_or_else(|_| "Alert:".into())
+            }),
     }
 }
 
@@ -57,7 +77,11 @@ pub async fn test_endpoint(cx: &mut Ctx) -> Result<Resp> {
     let config_id = cx.view_arg("config_id").to_string();
     let config = config_or_404(cx, &config_id).await?;
     let name = config.str_or("name", "");
-    let request_id = format!("test_{}_{}", chrono::Utc::now().timestamp(), hex::encode(rand::random::<[u8; 4]>()));
+    let request_id = format!(
+        "test_{}_{}",
+        chrono::Utc::now().timestamp(),
+        hex::encode(rand::random::<[u8; 4]>())
+    );
     let mut data = json!({
         "monitor": {"name": format!("Test Monitor for {name}")},
         "status": "0",
@@ -66,8 +90,14 @@ pub async fn test_endpoint(cx: &mut Ctx) -> Result<Resp> {
         "title": "Manual Test Trigger",
         "message": "This is a simulated webhook payload.",
     });
-    if let (Some(trigger), Some(open)) = (config.s("trigger_field").filter(|t| !t.is_empty()), config.s("open_value")) {
-        let path = trigger.strip_prefix("$.").or_else(|| trigger.strip_prefix('$')).unwrap_or(trigger);
+    if let (Some(trigger), Some(open)) = (
+        config.s("trigger_field").filter(|t| !t.is_empty()),
+        config.s("open_value"),
+    ) {
+        let path = trigger
+            .strip_prefix("$.")
+            .or_else(|| trigger.strip_prefix('$'))
+            .unwrap_or(trigger);
         let parts: Vec<&str> = path.split('.').filter(|p| !p.is_empty()).collect();
         if !parts.is_empty() && !parts.iter().any(|p| p.contains('[')) {
             let value = processing::py_strip(open.split(',').next().unwrap_or(""));
@@ -97,15 +127,38 @@ pub async fn test_endpoint(cx: &mut Ctx) -> Result<Resp> {
     .bind(now_naive())
     .execute(&mut *tx)
     .await?;
-    let staged = crate::outbox::stage_delivery(&mut tx, &log_id, &config_id, &request_id, &data, Some("system"), None).await?;
+    let staged = crate::outbox::stage_delivery(
+        &mut tx,
+        &log_id,
+        &config_id,
+        &request_id,
+        &data,
+        Some("system"),
+        None,
+    )
+    .await?;
     tx.commit().await?;
     if let Some(outbox_id) = staged.outbox_id
         && !crate::outbox::dispatch_outbox(&cx.app, &outbox_id).await?
     {
-        return Ok(Resp::json(503, &json!({"status": "enqueue_failed", "message": "Test retained for retry"})));
+        return Ok(Resp::json(
+            503,
+            &json!({"status": "enqueue_failed", "message": "Test retained for retry"}),
+        ));
     }
-    crate::live::log_to_web(&cx.app.redis, &format!("Manual test triggered for {name} (ID: {request_id})"), "info", &name, Some(&data), None).await;
-    Ok(Resp::json(200, &json!({"status": "success", "message": "Test webhook queued", "request_id": request_id})))
+    crate::live::log_to_web(
+        &cx.app.redis,
+        &format!("Manual test triggered for {name} (ID: {request_id})"),
+        "info",
+        &name,
+        Some(&data),
+        None,
+    )
+    .await;
+    Ok(Resp::json(
+        200,
+        &json!({"status": "success", "message": "Test webhook queued", "request_id": request_id}),
+    ))
 }
 
 /// POST /endpoint/dry-run/<config_id>
@@ -114,32 +167,72 @@ pub async fn dry_run_endpoint(cx: &mut Ctx) -> Result<Resp> {
     let config = config_or_404(cx, cx.view_arg("config_id")).await?;
     let data = match cx.json_silent() {
         Some(d @ Json::Object(_)) => d,
-        _ => return Ok(Resp::json(400, &json!({"status": "error", "message": "JSON object body is required"}))),
+        _ => {
+            return Ok(Resp::json(
+                400,
+                &json!({"status": "error", "message": "JSON object body is required"}),
+            ));
+        }
     };
     let active = processing::is_in_maintenance(config.s("maintenance_windows"));
-    let mut steps = vec![json!({"step": "Maintenance Window", "active": active, "result": if active { "skipped" } else { "ok" }})];
+    let mut steps = vec![
+        json!({"step": "Maintenance Window", "active": active, "result": if active { "skipped" } else { "ok" }}),
+    ];
     if active {
-        return Ok(Resp::json(200, &json!({"action": "skip", "reason": "maintenance_window", "steps": steps})));
+        return Ok(Resp::json(
+            200,
+            &json!({"action": "skip", "reason": "maintenance_window", "steps": steps}),
+        ));
     }
     let decision = routing::evaluate(&data, &routing_config(&config));
     steps.extend(decision.steps.iter().cloned());
-    let description = decision.values.get("description").filter(|v| truthy(v)).cloned().unwrap_or_else(|| data.get("msg").cloned().unwrap_or(json!("")));
-    let company = decision.values.get("customer_id").cloned().unwrap_or_else(|| json!(config.s("customer_id_default").filter(|c| !c.is_empty()).unwrap_or("")));
-    let board = decision.values.get("board").cloned().unwrap_or_else(|| json!(config.s("board").filter(|c| !c.is_empty()).unwrap_or("")));
-    Ok(Resp::json(200, &json!({
-        "action": decision.action,
-        "alert_type": decision.alert_type,
-        "ticket_summary": decision.summary,
-        "description": description,
-        "company_id": company,
-        "board": board,
-        "steps": steps,
-    })))
+    let description = decision
+        .values
+        .get("description")
+        .filter(|v| truthy(v))
+        .cloned()
+        .unwrap_or_else(|| data.get("msg").cloned().unwrap_or(json!("")));
+    let company = decision
+        .values
+        .get("customer_id")
+        .cloned()
+        .unwrap_or_else(|| {
+            json!(
+                config
+                    .s("customer_id_default")
+                    .filter(|c| !c.is_empty())
+                    .unwrap_or("")
+            )
+        });
+    let board = decision
+        .values
+        .get("board")
+        .cloned()
+        .unwrap_or_else(|| json!(config.s("board").filter(|c| !c.is_empty()).unwrap_or("")));
+    Ok(Resp::json(
+        200,
+        &json!({
+            "action": decision.action,
+            "alert_type": decision.alert_type,
+            "ticket_summary": decision.summary,
+            "description": description,
+            "company_id": company,
+            "board": board,
+            "steps": steps,
+        }),
+    ))
 }
 
 fn preview(text: &str) -> String {
     let n = text.chars().count();
-    if n <= DEBUG_PREVIEW_CHARS { text.to_string() } else { format!("{}… ({n} chars)", text.chars().take(DEBUG_PREVIEW_CHARS).collect::<String>()) }
+    if n <= DEBUG_PREVIEW_CHARS {
+        text.to_string()
+    } else {
+        format!(
+            "{}… ({n} chars)",
+            text.chars().take(DEBUG_PREVIEW_CHARS).collect::<String>()
+        )
+    }
 }
 
 /// A Python AttributeError/TypeError inside the view: the 500 page.
@@ -164,31 +257,52 @@ pub async fn debug_process(cx: &mut Ctx) -> Result<Resp> {
     // `request.json`: 415 for another content type, 400 for a body that does not parse.
     let ct = cx.header("content-type").unwrap_or("").to_ascii_lowercase();
     let mime = ct.split(';').next().unwrap_or("").trim().to_string();
-    if !(mime == "application/json" || (mime.starts_with("application/") && mime.ends_with("+json"))) {
-        return Ok(crate::web::werkzeug_error(415, "Unsupported Media Type", "Did not attempt to load JSON data because the request Content-Type was not &#39;application/json&#39;."));
+    if !(mime == "application/json"
+        || (mime.starts_with("application/") && mime.ends_with("+json")))
+    {
+        return Ok(crate::web::werkzeug_error(
+            415,
+            "Unsupported Media Type",
+            "Did not attempt to load JSON data because the request Content-Type was not &#39;application/json&#39;.",
+        ));
     }
-    let body = match std::str::from_utf8(&cx.body).ok().and_then(|b| pyjson::loads(b).ok()) {
+    let body = match std::str::from_utf8(&cx.body)
+        .ok()
+        .and_then(|b| pyjson::loads(b).ok())
+    {
         Some(b) => b,
         None => return Err(Fail::Abort(400)),
     };
     let data = dict_get(&body, "payload")?.cloned().unwrap_or(Json::Null);
-    let config = dict_get(&body, "config")?.cloned().unwrap_or_else(|| json!({}));
+    let config = dict_get(&body, "config")?
+        .cloned()
+        .unwrap_or_else(|| json!({}));
     if !truthy(&data) {
-        return Ok(Resp::json(400, &json!({"status": "error", "message": "No sample payload provided"})));
+        return Ok(Resp::json(
+            400,
+            &json!({"status": "error", "message": "No sample payload provided"}),
+        ));
     }
     let mut steps: Vec<String> = Vec::new();
     let mut results: Map<String, Json> = Map::new();
 
     // _determine_alert_type
-    let trigger = dict_get(&config, "trigger_field")?.cloned().unwrap_or(json!("heartbeat.status"));
+    let trigger = dict_get(&config, "trigger_field")?
+        .cloned()
+        .unwrap_or(json!("heartbeat.status"));
     match bounded_str(&trigger) {
         None => {
             steps.push(DEBUG_PATH_REJECTED.into());
             results.insert("alert_type".into(), json!("GENERIC"));
         }
         Some(path) => {
-            let actual = jsonpath::resolve_bounded(&data, path).map_or_else(|| "None".into(), py_str);
-            steps.push(format!("Trigger field '{}' resolved to: '{}'", preview(path), preview(&actual)));
+            let actual =
+                jsonpath::resolve_bounded(&data, path).map_or_else(|| "None".into(), py_str);
+            steps.push(format!(
+                "Trigger field '{}' resolved to: '{}'",
+                preview(path),
+                preview(&actual)
+            ));
             let split = |v: Option<&Json>, d: &str| -> Result<Vec<String>> {
                 match v {
                     None => Ok(d.split(',').map(processing::py_strip).collect()),
@@ -208,7 +322,10 @@ pub async fn debug_process(cx: &mut Ctx) -> Result<Resp> {
             results.insert("alert_type".into(), json!(t));
         }
     }
-    steps.push(format!("Alert type determined as: {}", py_str(&results["alert_type"])));
+    steps.push(format!(
+        "Alert type determined as: {}",
+        py_str(&results["alert_type"])
+    ));
 
     // _apply_json_mapping
     if let Some(raw) = dict_get(&config, "json_mapping")?.filter(|v| truthy(v)) {
@@ -222,23 +339,38 @@ pub async fn debug_process(cx: &mut Ctx) -> Result<Resp> {
                 _ => return None,
             };
             if len > DEBUG_MAX_MAPPING_ENTRIES {
-                steps.push(format!("Only the first {DEBUG_MAX_MAPPING_ENTRIES} mapping entries are previewed."));
+                steps.push(format!(
+                    "Only the first {DEBUG_MAX_MAPPING_ENTRIES} mapping entries are previewed."
+                ));
             }
-            let Json::Object(m) = mapping else { return None };
+            let Json::Object(m) = mapping else {
+                return None;
+            };
             let mut budget = DEBUG_RESULT_BUDGET;
             for (field, path) in m.iter().take(DEBUG_MAX_MAPPING_ENTRIES) {
                 let Some(p) = bounded_str(path) else {
-                    steps.push(format!("Mapping '{}': {DEBUG_PATH_REJECTED}", preview(field)));
+                    steps.push(format!(
+                        "Mapping '{}': {DEBUG_PATH_REJECTED}",
+                        preview(field)
+                    ));
                     continue;
                 };
                 if let Some(v) = jsonpath::resolve_bounded(&data, p).filter(|v| !v.is_null()) {
                     let text = py_str(v);
                     budget -= (field.chars().count() + text.chars().count()) as i64;
                     if budget < 0 {
-                        steps.push("Preview size limit reached; remaining mappings were not evaluated.".into());
+                        steps.push(
+                            "Preview size limit reached; remaining mappings were not evaluated."
+                                .into(),
+                        );
                         break;
                     }
-                    steps.push(format!("Mapped '{}' using '{}' -> '{}'", preview(field), preview(p), preview(&text)));
+                    steps.push(format!(
+                        "Mapped '{}' using '{}' -> '{}'",
+                        preview(field),
+                        preview(p),
+                        preview(&text)
+                    ));
                     results.insert(field.clone(), json!(text));
                 }
             }
@@ -273,7 +405,12 @@ pub async fn debug_process(cx: &mut Ctx) -> Result<Resp> {
                 };
                 let val = jsonpath::resolve_bounded(&data, p).map_or_else(|| "None".into(), py_str);
                 if routing::regex_matches(&py_str(&regex), &val) {
-                    steps.push(format!("Rule {} matched: '{}' on '{}' (value: '{val}')", i + 1, py_str(&regex), p));
+                    steps.push(format!(
+                        "Rule {} matched: '{}' on '{}' (value: '{val}')",
+                        i + 1,
+                        py_str(&regex),
+                        p
+                    ));
                     let overrides = match r.get("overrides") {
                         None => Map::new(),
                         Some(Json::Object(o)) => o.clone(),
@@ -284,7 +421,12 @@ pub async fn debug_process(cx: &mut Ctx) -> Result<Resp> {
                         results.insert(k, v);
                     }
                 } else {
-                    steps.push(format!("Rule {} did NOT match: '{}' on '{}'", i + 1, py_str(&regex), p));
+                    steps.push(format!(
+                        "Rule {} did NOT match: '{}' on '{}'",
+                        i + 1,
+                        py_str(&regex),
+                        p
+                    ));
                 }
             }
             Some(())
@@ -300,7 +442,9 @@ pub async fn debug_process(cx: &mut Ctx) -> Result<Resp> {
         return Err(py_error("AttributeError: object has no attribute 'get'"));
     }
     let monitor_name = processing::resolve_monitor_name(&data);
-    let prefix = dict_get(&config, "ticket_prefix")?.cloned().unwrap_or(json!("Alert:"));
+    let prefix = dict_get(&config, "ticket_prefix")?
+        .cloned()
+        .unwrap_or(json!("Alert:"));
     let summary = match results.get("summary").filter(|v| truthy(v)) {
         Some(v) => v.clone(),
         None if truthy(&prefix) => json!(format!("{} {monitor_name}", py_str(&prefix))),
@@ -312,12 +456,17 @@ pub async fn debug_process(cx: &mut Ctx) -> Result<Resp> {
         Some(v) => v.clone(),
         None => match crate::worker::tasks::cw_company_tag(&monitor_name) {
             Some(t) => json!(t),
-            None => dict_get(&config, "customer_id_default")?.cloned().unwrap_or(Json::Null),
+            None => dict_get(&config, "customer_id_default")?
+                .cloned()
+                .unwrap_or(Json::Null),
         },
     };
     results.insert("company".into(), company.clone());
     steps.push(format!("Target Company Identifier: '{}'", py_str(&company)));
-    Ok(Resp::json(200, &json!({"status": "success", "steps": steps, "results": results})))
+    Ok(Resp::json(
+        200,
+        &json!({"status": "success", "steps": steps, "results": results}),
+    ))
 }
 
 /// POST /endpoint/dry-run-llm/<config_id>
@@ -326,17 +475,38 @@ pub async fn dry_run_llm(cx: &mut Ctx) -> Result<Resp> {
     let config_id = cx.view_arg("config_id").to_string();
     let config = match config_or_404(cx, &config_id).await {
         Ok(c) => c,
-        Err(Fail::Abort(404)) => return Ok(Resp::json(500, &json!({"status": "error", "rca": "Server error: NotFound"}))),
+        Err(Fail::Abort(404)) => {
+            return Ok(Resp::json(
+                500,
+                &json!({"status": "error", "rca": "Server error: NotFound"}),
+            ));
+        }
         Err(e) => return Err(e),
     };
     // get_json(force=True, silent=True) or {}
-    let data = std::str::from_utf8(&cx.body).ok().and_then(|b| pyjson::loads(b).ok()).filter(truthy).unwrap_or_else(|| json!({}));
-    let template = config.s("ai_prompt_template").map_or(Json::Null, |t| json!(t));
-    match jobs::enqueue(&cx.app.redis, "hookwise.run_llm_rca", vec![json!(config_id), data, template], Map::new()).await {
+    let data = std::str::from_utf8(&cx.body)
+        .ok()
+        .and_then(|b| pyjson::loads(b).ok())
+        .filter(truthy)
+        .unwrap_or_else(|| json!({}));
+    let template = config
+        .s("ai_prompt_template")
+        .map_or(Json::Null, |t| json!(t));
+    match jobs::enqueue(
+        &cx.app.redis,
+        "hookwise.run_llm_rca",
+        vec![json!(config_id), data, template],
+        Map::new(),
+    )
+    .await
+    {
         Ok(id) => Ok(Resp::json(200, &json!({"task_id": id}))),
         Err(e) => {
             tracing::error!("dry_run_llm enqueue error: {e}");
-            Ok(Resp::json(500, &json!({"status": "error", "rca": "Server error: OperationalError"})))
+            Ok(Resp::json(
+                500,
+                &json!({"status": "error", "rca": "Server error: OperationalError"}),
+            ))
         }
     }
 }
@@ -348,7 +518,10 @@ pub async fn dry_run_llm_status(cx: &mut Ctx) -> Result<Resp> {
     match state.as_str() {
         "PENDING" | "STARTED" => Ok(Resp::json(200, &json!({"status": "pending"}))),
         "SUCCESS" => Ok(Resp::json(200, &result)),
-        other => Ok(Resp::json(500, &json!({"status": "error", "rca": format!("Task failed: {other}")}))),
+        other => Ok(Resp::json(
+            500,
+            &json!({"status": "error", "rca": format!("Task failed: {other}")}),
+        )),
     }
 }
 
@@ -366,8 +539,11 @@ enum Lookup {
 async fn cached_list(cx: &Ctx, key: &str) -> Result<Option<String>> {
     let mut r = cx.app.redis.clone();
     let raw: Option<Vec<u8>> = r.get(key).await?;
-    let Some(raw) = raw.filter(|b| !b.is_empty()) else { return Ok(None) };
-    let text = String::from_utf8(raw).map_err(|e| Fail::Error(anyhow::anyhow!("UnicodeDecodeError: {e}")))?;
+    let Some(raw) = raw.filter(|b| !b.is_empty()) else {
+        return Ok(None);
+    };
+    let text = String::from_utf8(raw)
+        .map_err(|e| Fail::Error(anyhow::anyhow!("UnicodeDecodeError: {e}")))?;
     Ok(match pyjson::loads(&text) {
         Ok(Json::Array(a)) if !a.is_empty() => Some(text),
         _ => None,
@@ -393,7 +569,8 @@ async fn lookup(cx: &mut Ctx, key: String, ttl: u64, what: Lookup, board: i64) -
     let v = fetch(&client, what, board).await;
     if truthy(&v) {
         let mut r = cx.app.redis.clone();
-        r.set_ex::<_, _, ()>(&key, pyjson::dumps(&v, pyjson::DUMPS), ttl).await?;
+        r.set_ex::<_, _, ()>(&key, pyjson::dumps(&v, pyjson::DUMPS), ttl)
+            .await?;
     }
     Ok(Resp::json(200, &v))
 }
@@ -410,14 +587,18 @@ async fn board_lookup(cx: &mut Ctx, kind: &str, what: Lookup) -> Result<Resp> {
     if let Some(text) = cached_list(cx, &key).await? {
         return Ok(Resp::new(200, "application/json", text));
     }
-    let id = crate::pyint::parse_int(&board_id).ok_or_else(|| py_error("ValueError: invalid literal for int() with base 10"))?;
+    let id = crate::pyint::parse_int(&board_id)
+        .ok_or_else(|| py_error("ValueError: invalid literal for int() with base 10"))?;
     lookup(cx, key, 3600, what, id as i64).await
 }
 
 /// GET /api/cw/companies
 pub async fn get_cw_companies(cx: &mut Ctx) -> Result<Resp> {
     crate::auth_required!(cx);
-    let search = cx.arg("search").map(str::to_string).filter(|s| !s.is_empty());
+    let search = cx
+        .arg("search")
+        .map(str::to_string)
+        .filter(|s| !s.is_empty());
     let key = "hookwise_cw_companies_default";
     if search.is_none()
         && let Some(text) = cached_list(cx, key).await?
@@ -428,7 +609,8 @@ pub async fn get_cw_companies(cx: &mut Ctx) -> Result<Resp> {
     let companies = client.get_companies(search.as_deref()).await;
     if search.is_none() && truthy(&companies) {
         let mut r = cx.app.redis.clone();
-        r.set_ex::<_, _, ()>(key, pyjson::dumps(&companies, pyjson::DUMPS), 3600).await?;
+        r.set_ex::<_, _, ()>(key, pyjson::dumps(&companies, pyjson::DUMPS), 3600)
+            .await?;
     }
     Ok(Resp::json(200, &companies))
 }

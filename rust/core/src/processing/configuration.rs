@@ -16,10 +16,30 @@ const MAX_PAYLOAD_NODES: usize = 1_000;
 const MAX_IDENTITY_LENGTH: usize = 128;
 const MAX_CONFIGURATIONS: usize = 128;
 const MAX_TEXT_LINE_LENGTH: usize = 512;
-const GENERIC_NAMES: [&str; 11] = ["-", "computer", "device", "endpoint", "host", "localhost", "n/a", "none", "null", "server", "unknown"];
+const GENERIC_NAMES: [&str; 11] = [
+    "-",
+    "computer",
+    "device",
+    "endpoint",
+    "host",
+    "localhost",
+    "n/a",
+    "none",
+    "null",
+    "server",
+    "unknown",
+];
 
 /// Hint fields in ConfigurationHints order.
-pub const FIELDS: [&str; 7] = ["configuration_ids", "device_identifiers", "serial_numbers", "mac_addresses", "tag_numbers", "ip_addresses", "names"];
+pub const FIELDS: [&str; 7] = [
+    "configuration_ids",
+    "device_identifiers",
+    "serial_numbers",
+    "mac_addresses",
+    "tag_numbers",
+    "ip_addresses",
+    "names",
+];
 
 const COMMON_KEYS: [(&str, &str); 18] = [
     ("ip", "ip_addresses"),
@@ -104,7 +124,9 @@ fn rstrip_punct(s: &str) -> &str {
 }
 
 fn is_decimal(s: &str) -> bool {
-    !s.is_empty() && s.chars().all(|c| crate::pyint::parse_int(&c.to_string()).is_some())
+    !s.is_empty()
+        && s.chars()
+            .all(|c| crate::pyint::parse_int(&c.to_string()).is_some())
 }
 
 /// `_canonical_ip(value)`.
@@ -192,7 +214,9 @@ fn bracketed(s: &str) -> Option<(String, Option<String>)> {
 
 /// `_TEXT_TOKEN_RE.findall`: runs of characters other than whitespace, `<`, `>`, quotes.
 fn text_tokens(s: &str) -> Vec<&str> {
-    s.split(|c: char| py_isspace(c) || matches!(c, '<' | '>' | '\'' | '"')).filter(|t| !t.is_empty()).collect()
+    s.split(|c: char| py_isspace(c) || matches!(c, '<' | '>' | '\'' | '"'))
+        .filter(|t| !t.is_empty())
+        .collect()
 }
 
 fn truncate_chars(s: &str, n: usize) -> &str {
@@ -203,9 +227,14 @@ fn truncate_chars(s: &str, n: usize) -> &str {
 }
 
 fn text_ips(text: &Json) -> Vec<String> {
-    let Json::String(t) = text else { return Vec::new() };
+    let Json::String(t) = text else {
+        return Vec::new();
+    };
     let mut found: Vec<String> = Vec::new();
-    for (i, tok) in text_tokens(truncate_chars(t, MAX_TEXT_LENGTH)).into_iter().enumerate() {
+    for (i, tok) in text_tokens(truncate_chars(t, MAX_TEXT_LENGTH))
+        .into_iter()
+        .enumerate()
+    {
         if i >= MAX_TEXT_TOKENS || found.len() >= MAX_CANDIDATES_PER_KIND {
             break;
         }
@@ -220,7 +249,9 @@ fn text_ips(text: &Json) -> Vec<String> {
 
 fn positive_id(v: &Json) -> Option<i64> {
     let c: i128 = match v {
-        Json::Number(n) if !n.to_string().contains(['.', 'e', 'E']) => n.to_string().parse().ok()?,
+        Json::Number(n) if !n.to_string().contains(['.', 'e', 'E']) => {
+            n.to_string().parse().ok()?
+        }
         Json::String(s) => {
             let t = py_strip(s);
             if !is_decimal(&t) {
@@ -241,7 +272,10 @@ fn is_hex(c: char) -> bool {
 fn mac_shape(s: &str) -> bool {
     let cs: Vec<char> = s.chars().collect();
     match cs.len() {
-        17 => (0..6).all(|g| is_hex(cs[g * 3]) && is_hex(cs[g * 3 + 1])) && (0..5).all(|g| matches!(cs[g * 3 + 2], ':' | '-')),
+        17 => {
+            (0..6).all(|g| is_hex(cs[g * 3]) && is_hex(cs[g * 3 + 1]))
+                && (0..5).all(|g| matches!(cs[g * 3 + 2], ':' | '-'))
+        }
         12 => cs.iter().all(|c| is_hex(*c)),
         14 => (0..3).all(|g| (0..4).all(|i| is_hex(cs[g * 5 + i]))) && cs[4] == '.' && cs[9] == '.',
         _ => false,
@@ -254,7 +288,10 @@ fn canonical_mac(v: &Json) -> Option<String> {
     if !mac_shape(&c) {
         return None;
     }
-    let canon: String = c.chars().filter(|ch| !matches!(ch, ':' | '-' | '.')).collect();
+    let canon: String = c
+        .chars()
+        .filter(|ch| !matches!(ch, ':' | '-' | '.'))
+        .collect();
     if canon == "000000000000" || canon == "ffffffffffff" {
         return None;
     }
@@ -268,10 +305,17 @@ fn canonical_identity(v: &Json, is_name: bool) -> Option<String> {
         _ => return None,
     };
     let c = casefold(&py_strip(&raw));
-    if c.is_empty() || chars(&c) > MAX_IDENTITY_LENGTH || !c.chars().all(|ch| ch.is_alphanumeric() || " _.':@/()+#&-".contains(ch)) {
+    if c.is_empty()
+        || chars(&c) > MAX_IDENTITY_LENGTH
+        || !c
+            .chars()
+            .all(|ch| ch.is_alphanumeric() || " _.':@/()+#&-".contains(ch))
+    {
         return None;
     }
-    if GENERIC_NAMES.contains(&c.as_str()) || (is_name && canonical_ip(&Json::String(c.clone())).is_some()) {
+    if GENERIC_NAMES.contains(&c.as_str())
+        || (is_name && canonical_ip(&Json::String(c.clone())).is_some())
+    {
         return None;
     }
     Some(c)
@@ -292,7 +336,10 @@ fn normalized_values(field: &str, v: &Json) -> Vec<Cand> {
             "configuration_ids" => positive_id(s).map(Cand::I).into_iter().collect(),
             "ip_addresses" => text_ips(s).into_iter().map(Cand::S).collect(),
             "mac_addresses" => canonical_mac(s).map(Cand::S).into_iter().collect(),
-            _ => canonical_identity(s, field == "names").map(Cand::S).into_iter().collect(),
+            _ => canonical_identity(s, field == "names")
+                .map(Cand::S)
+                .into_iter()
+                .collect(),
         };
         for c in cands {
             if !out.contains(&c) {
@@ -318,7 +365,10 @@ fn discover_payload(payload: &Json) -> [Vec<Cand>; 7] {
     let mut d: [Vec<Cand>; 7] = Default::default();
     let mut queue: VecDeque<(&Json, usize)> = VecDeque::from([(payload, 0)]);
     let mut visited = 0usize;
-    while let Some((v, depth)) = (visited < MAX_PAYLOAD_NODES).then(|| queue.pop_front()).flatten() {
+    while let Some((v, depth)) = (visited < MAX_PAYLOAD_NODES)
+        .then(|| queue.pop_front())
+        .flatten()
+    {
         match v {
             Json::Object(m) => {
                 for (k, child) in m {
@@ -326,7 +376,10 @@ fn discover_payload(payload: &Json) -> [Vec<Cand>; 7] {
                     if visited > MAX_PAYLOAD_NODES {
                         break;
                     }
-                    let nk: String = casefold(k).chars().filter(|c| c.is_ascii_lowercase() || c.is_ascii_digit()).collect();
+                    let nk: String = casefold(k)
+                        .chars()
+                        .filter(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
+                        .collect();
                     if let Some((_, field)) = COMMON_KEYS.iter().find(|(key, _)| *key == nk) {
                         let i = fidx(field);
                         if d[i].len() < MAX_CANDIDATES_PER_KIND {
@@ -368,7 +421,10 @@ fn parse_text_label(line: &str) -> Option<(&'static str, String)> {
     if text.starts_with(['-', '*']) {
         text = text[1..].trim_start_matches(py_isspace).to_string();
     }
-    let sep = [text.find(':'), text.find('=')].into_iter().flatten().min()?;
+    let sep = [text.find(':'), text.find('=')]
+        .into_iter()
+        .flatten()
+        .min()?;
     let label = py_strip(&text[..sep]).to_lowercase();
     if chars(&label) > MAX_TEXT_LABEL_LENGTH {
         return None;
@@ -383,8 +439,13 @@ fn parse_text_label(line: &str) -> Option<(&'static str, String)> {
 
 fn discover_text(text: &str) -> Vec<(&'static str, Vec<Cand>)> {
     let mut d: Vec<(&'static str, Vec<Cand>)> = Vec::new();
-    for line in super::cipp::splitlines(truncate_chars(text, MAX_TEXT_LENGTH)).into_iter().take(MAX_TEXT_TOKENS) {
-        let Some((field, raw)) = parse_text_label(&line) else { continue };
+    for line in super::cipp::splitlines(truncate_chars(text, MAX_TEXT_LENGTH))
+        .into_iter()
+        .take(MAX_TEXT_TOKENS)
+    {
+        let Some((field, raw)) = parse_text_label(&line) else {
+            continue;
+        };
         let pos = d.iter().position(|(f, _)| *f == field);
         if pos.is_some_and(|p| d[p].1.len() >= MAX_CANDIDATES_PER_KIND) {
             continue;
@@ -409,10 +470,18 @@ fn discover_text(text: &str) -> Vec<(&'static str, Vec<Cand>)> {
 }
 
 /// `extract_configuration_hints(payload, mapped_values, title=, description=)`.
-pub fn extract_hints(payload: &Json, mapped: &serde_json::Map<String, Json>, title: &str, description: &str) -> Hints {
+pub fn extract_hints(
+    payload: &Json,
+    mapped: &serde_json::Map<String, Json>,
+    title: &str,
+    description: &str,
+) -> Hints {
     let mut v = discover_payload(payload);
     let ipi = fidx("ip_addresses");
-    for c in text_ips(&Json::String(title.into())).into_iter().chain(text_ips(&Json::String(description.into()))) {
+    for c in text_ips(&Json::String(title.into()))
+        .into_iter()
+        .chain(text_ips(&Json::String(description.into())))
+    {
         let c = Cand::S(c);
         if !v[ipi].contains(&c) && v[ipi].len() < MAX_CANDIDATES_PER_KIND {
             v[ipi].push(c);
@@ -433,7 +502,11 @@ pub fn extract_hints(payload: &Json, mapped: &serde_json::Map<String, Json>, tit
             v[fidx(field)] = normalized_values(field, val);
         }
     }
-    let ids: Vec<Cand> = v[0].iter().filter(|c| matches!(c, Cand::I(_))).cloned().collect();
+    let ids: Vec<Cand> = v[0]
+        .iter()
+        .filter(|c| matches!(c, Cand::I(_)))
+        .cloned()
+        .collect();
     v[0] = ids;
     for list in v.iter_mut().skip(1) {
         list.retain(|c| matches!(c, Cand::S(_)));
@@ -443,14 +516,24 @@ pub fn extract_hints(payload: &Json, mapped: &serde_json::Map<String, Json>, tit
 
 const MATCH_FIELDS: [(&str, &str, &str); 7] = [
     ("configuration_ids", "id", "configuration_id"),
-    ("device_identifiers", "deviceIdentifier", "device_identifier"),
+    (
+        "device_identifiers",
+        "deviceIdentifier",
+        "device_identifier",
+    ),
     ("serial_numbers", "serialNumber", "serial"),
     ("mac_addresses", "macAddress", "mac"),
     ("tag_numbers", "tagNumber", "tag"),
     ("ip_addresses", "ipAddress", "ip"),
     ("names", "name", "name"),
 ];
-const STRONG: [&str; 5] = ["configuration_id", "device_identifier", "serial", "mac", "tag"];
+const STRONG: [&str; 5] = [
+    "configuration_id",
+    "device_identifier",
+    "serial",
+    "mac",
+    "tag",
+];
 
 pub struct MatchResult {
     pub status: &'static str,
@@ -467,7 +550,11 @@ fn int_field(v: Option<&Json>) -> Option<i64> {
 
 /// `select_configuration(configurations, company_id, hints)`.
 pub fn select(configurations: &[Json], company_id: i64, hints: &Hints) -> MatchResult {
-    let r = |status, configuration_id, match_type| MatchResult { status, configuration_id, match_type };
+    let r = |status, configuration_id, match_type| MatchResult {
+        status,
+        configuration_id,
+        match_type,
+    };
     if !hints.has_identifiers() {
         return r("no_identifiers", None, None);
     }
@@ -484,8 +571,15 @@ pub fn select(configurations: &[Json], company_id: i64, hints: &Hints) -> MatchR
         if !c.is_object() || c.get("activeFlag") != Some(&Json::Bool(true)) {
             continue;
         }
-        let Some(id) = int_field(c.get("id")).filter(|i| *i > 0) else { continue };
-        if int_field(c.get("company").and_then(|co| co.as_object()).and_then(|co| co.get("id"))) != Some(company_id) {
+        let Some(id) = int_field(c.get("id")).filter(|i| *i > 0) else {
+            continue;
+        };
+        if int_field(
+            c.get("company")
+                .and_then(|co| co.as_object())
+                .and_then(|co| co.get("id")),
+        ) != Some(company_id)
+        {
             continue;
         }
         if !eligible.iter().any(|(e, _)| *e == id) {
@@ -494,13 +588,19 @@ pub fn select(configurations: &[Json], company_id: i64, hints: &Hints) -> MatchR
     }
     let mut evidence: Vec<(&'static str, BTreeSet<i64>)> = Vec::new();
     for (hf, api, mt) in MATCH_FIELDS {
-        let expected: BTreeSet<Cand> = normalized_values(hf, &cands_json(hints.field(hf))).into_iter().collect();
+        let expected: BTreeSet<Cand> = normalized_values(hf, &cands_json(hints.field(hf)))
+            .into_iter()
+            .collect();
         if expected.is_empty() {
             continue;
         }
         let matched: BTreeSet<i64> = eligible
             .iter()
-            .filter(|(_, c)| normalized_values(hf, c.get(api).unwrap_or(&Json::Null)).iter().any(|x| expected.contains(x)))
+            .filter(|(_, c)| {
+                normalized_values(hf, c.get(api).unwrap_or(&Json::Null))
+                    .iter()
+                    .any(|x| expected.contains(x))
+            })
             .map(|(id, _)| *id)
             .collect();
         if !matched.is_empty() {
@@ -548,7 +648,12 @@ pub fn searches(h: &Hints) -> Option<Vec<(String, Json)>> {
                 && s.chars().count() == 12
             {
                 let o: Vec<&str> = (0..6).map(|i| &s[i * 2..i * 2 + 2]).collect();
-                values = vec![Json::String(s.clone()), Json::String(o.join(":")), Json::String(o.join("-")), Json::String(format!("{}.{}.{}", &s[0..4], &s[4..8], &s[8..12]))];
+                values = vec![
+                    Json::String(s.clone()),
+                    Json::String(o.join(":")),
+                    Json::String(o.join("-")),
+                    Json::String(format!("{}.{}.{}", &s[0..4], &s[4..8], &s[8..12])),
+                ];
             }
             out.extend(values.into_iter().map(|q| (api.to_string(), q)));
         }
@@ -564,12 +669,22 @@ mod tests {
     #[test]
     fn extracts_and_selects() {
         let p = json!({"host": {"IP": "10.0.0.5:443", "macAddress": "AA-BB-CC-DD-EE-01"}, "hostname": "SRV-01"});
-        let h = extract_hints(&p, &serde_json::Map::new(), "Alert 10.0.0.6", "Serial Number: abc123\nother: x");
-        assert_eq!(h.field("ip_addresses"), &[Cand::S("10.0.0.5".into()), Cand::S("10.0.0.6".into())]);
+        let h = extract_hints(
+            &p,
+            &serde_json::Map::new(),
+            "Alert 10.0.0.6",
+            "Serial Number: abc123\nother: x",
+        );
+        assert_eq!(
+            h.field("ip_addresses"),
+            &[Cand::S("10.0.0.5".into()), Cand::S("10.0.0.6".into())]
+        );
         assert_eq!(h.field("mac_addresses"), &[Cand::S("aabbccddee01".into())]);
         assert_eq!(h.field("serial_numbers"), &[Cand::S("abc123".into())]);
         assert_eq!(h.field("names"), &[Cand::S("srv-01".into())]);
-        let cfgs = vec![json!({"id": 7, "activeFlag": true, "company": {"id": 3}, "macAddress": "aa:bb:cc:dd:ee:01", "name": "srv-01"})];
+        let cfgs = vec![
+            json!({"id": 7, "activeFlag": true, "company": {"id": 3}, "macAddress": "aa:bb:cc:dd:ee:01", "name": "srv-01"}),
+        ];
         let m = select(&cfgs, 3, &h);
         assert_eq!((m.status, m.configuration_id), ("matched", Some(7)));
         assert_eq!(searches(&h).map(|s| s.len()), Some(8));

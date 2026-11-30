@@ -28,7 +28,9 @@ impl Config {
         let secret_key = match env("SECRET_KEY").filter(|s| !s.is_empty()) {
             Some(k) => k,
             None if env("DEBUG_MODE").unwrap_or_default().to_lowercase() == "true" => {
-                tracing::warn!("SECRET_KEY not set! Using a temporary key for development. Sessions will be invalidated on restart.");
+                tracing::warn!(
+                    "SECRET_KEY not set! Using a temporary key for development. Sessions will be invalidated on restart."
+                );
                 hex::encode(rand::random::<[u8; 32]>())
             }
             None => bail!("SECRET_KEY env var is required"),
@@ -36,19 +38,42 @@ impl Config {
         if let Some(key) = env("ENCRYPTION_KEY") {
             crate::crypto::reject_published_encryption_key(&key)?;
         }
-        let rbac = env("RBAC_ENFORCE").unwrap_or_else(|| "on".into()).trim().to_lowercase();
+        let rbac = env("RBAC_ENFORCE")
+            .unwrap_or_else(|| "on".into())
+            .trim()
+            .to_lowercase();
         let testing = env("TESTING").unwrap_or_default().to_lowercase() == "true";
         let secure_default = if testing { "false" } else { "true" };
         let max_kb = env("MAX_CONTENT_LENGTH_KB").unwrap_or_else(|| "1024".into());
-        let max_kb: usize = if !max_kb.is_empty() && max_kb.chars().all(|c| c.is_ascii_digit()) { max_kb.parse().unwrap_or(1024) } else { 1024 };
-        let redis_url = redis_uri(env("REDIS_PASSWORD").as_deref(), &env("REDIS_HOST").unwrap_or_else(|| "localhost".into()), &env("REDIS_PORT").unwrap_or_else(|| "6379".into()), 0);
+        let max_kb: usize = if !max_kb.is_empty() && max_kb.chars().all(|c| c.is_ascii_digit()) {
+            max_kb.parse().unwrap_or(1024)
+        } else {
+            1024
+        };
+        let redis_url = redis_uri(
+            env("REDIS_PASSWORD").as_deref(),
+            &env("REDIS_HOST").unwrap_or_else(|| "localhost".into()),
+            &env("REDIS_PORT").unwrap_or_else(|| "6379".into()),
+            0,
+        );
         Ok(Config {
             secret_key,
-            session_cookie_secure: env("SESSION_COOKIE_SECURE").unwrap_or_else(|| secure_default.into()).to_lowercase() == "true",
+            session_cookie_secure: env("SESSION_COOKIE_SECURE")
+                .unwrap_or_else(|| secure_default.into())
+                .to_lowercase()
+                == "true",
             max_content_length: max_kb * 1024,
-            database_url: env("DATABASE_URL").unwrap_or_else(|| "postgresql://hookwise:hookwise_pass@postgres:5432/hookwise".into()),
-            rbac_enforce: if ["off", "log", "on"].contains(&rbac.as_str()) { rbac } else { "on".into() },
-            limiter_storage: env("LIMITER_STORAGE_URI").filter(|s| !s.is_empty()).unwrap_or_else(|| redis_url.clone()),
+            database_url: env("DATABASE_URL").unwrap_or_else(|| {
+                "postgresql://hookwise:hookwise_pass@postgres:5432/hookwise".into()
+            }),
+            rbac_enforce: if ["off", "log", "on"].contains(&rbac.as_str()) {
+                rbac
+            } else {
+                "on".into()
+            },
+            limiter_storage: env("LIMITER_STORAGE_URI")
+                .filter(|s| !s.is_empty())
+                .unwrap_or_else(|| redis_url.clone()),
             redis_url,
         })
     }
@@ -73,23 +98,35 @@ impl StaticAssets {
         let mut versions = HashMap::new();
         let mut stack = vec![root.to_path_buf()];
         while let Some(dir) = stack.pop() {
-            for entry in std::fs::read_dir(&dir).with_context(|| format!("reading {}", dir.display()))? {
+            for entry in
+                std::fs::read_dir(&dir).with_context(|| format!("reading {}", dir.display()))?
+            {
                 let path = entry?.path();
                 if path.is_dir() {
                     stack.push(path);
                 } else if path.is_file() {
-                    let rel = path.strip_prefix(root)?.to_string_lossy().replace('\\', "/");
+                    let rel = path
+                        .strip_prefix(root)?
+                        .to_string_lossy()
+                        .replace('\\', "/");
                     let digest = hex::encode(Sha256::digest(std::fs::read(&path)?));
                     versions.insert(rel, digest[..12].to_string());
                 }
             }
         }
-        Ok(StaticAssets { root: root.to_path_buf(), versions })
+        Ok(StaticAssets {
+            root: root.to_path_buf(),
+            versions,
+        })
     }
 
     /// `_canonical_static_asset_name` then the manifest lookup.
     pub fn version(&self, filename: &str) -> Option<&str> {
-        if filename.is_empty() || filename.starts_with('/') || filename.contains('\\') || filename.contains('\0') {
+        if filename.is_empty()
+            || filename.starts_with('/')
+            || filename.contains('\\')
+            || filename.contains('\0')
+        {
             return None;
         }
         let mut segments: Vec<&str> = Vec::new();
@@ -121,7 +158,9 @@ pub struct App {
 
 /// Where templates/ and static/ live: HOOKWISE_ROOT, else the working directory.
 pub fn root_dir() -> PathBuf {
-    std::env::var_os("HOOKWISE_ROOT").map(PathBuf::from).unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| ".".into()))
+    std::env::var_os("HOOKWISE_ROOT")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| ".".into()))
 }
 
 impl App {
@@ -131,23 +170,57 @@ impl App {
         let static_assets = Arc::new(StaticAssets::build(&root.join("static"))?);
         let db = sqlx::postgres::PgPoolOptions::new()
             .max_connections(30)
-            .connect_lazy(&config.database_url.replacen("postgresql+psycopg2://", "postgresql://", 1))
+            .connect_lazy(&config.database_url.replacen(
+                "postgresql+psycopg2://",
+                "postgresql://",
+                1,
+            ))
             .context("database URL")?;
-        let redis = redis::aio::ConnectionManager::new(redis::Client::open(config.redis_url.as_str())?).await.context("connecting to Redis")?;
+        let redis =
+            redis::aio::ConnectionManager::new(redis::Client::open(config.redis_url.as_str())?)
+                .await
+                .context("connecting to Redis")?;
         let mut globals: BTreeMap<&'static str, Value> = BTreeMap::new();
         let assets = static_assets.clone();
         globals.insert(
             "static_asset",
-            Value::from_function(move |filename: String| -> std::result::Result<String, minijinja::Error> {
-                let v = assets.version(&filename).ok_or_else(|| minijinja::Error::new(minijinja::ErrorKind::InvalidOperation, format!("Unknown static asset: {filename}")))?;
-                crate::routes::url_for("static", &[("filename".into(), filename.clone()), ("v".into(), v.to_string())])
+            Value::from_function(
+                move |filename: String| -> std::result::Result<String, minijinja::Error> {
+                    let v = assets.version(&filename).ok_or_else(|| {
+                        minijinja::Error::new(
+                            minijinja::ErrorKind::InvalidOperation,
+                            format!("Unknown static asset: {filename}"),
+                        )
+                    })?;
+                    crate::routes::url_for(
+                        "static",
+                        &[
+                            ("filename".into(), filename.clone()),
+                            ("v".into(), v.to_string()),
+                        ],
+                    )
                     .map_err(|e| minijinja::Error::new(minijinja::ErrorKind::InvalidOperation, e))
-            }),
+                },
+            ),
         );
-        globals.insert("connectwise_ticket_url", Value::from_function(|ticket: Value| crate::connectwise_urls::ticket_url(&ticket)));
-        globals.insert("connectwise_ticket_url_template", Value::from_function(crate::connectwise_urls::ticket_url_template));
+        globals.insert(
+            "connectwise_ticket_url",
+            Value::from_function(|ticket: Value| crate::connectwise_urls::ticket_url(&ticket)),
+        );
+        globals.insert(
+            "connectwise_ticket_url_template",
+            Value::from_function(crate::connectwise_urls::ticket_url_template),
+        );
         let templates = Templates::load(&root, globals);
-        Ok(Arc::new(App { codec: Codec::new(&config.secret_key), config, root, db, redis, templates, static_assets }))
+        Ok(Arc::new(App {
+            codec: Codec::new(&config.secret_key),
+            config,
+            root,
+            db,
+            redis,
+            templates,
+            static_assets,
+        }))
     }
 
     pub fn rbac_mode(&self) -> &str {

@@ -17,7 +17,8 @@ use crate::processing::py_strip;
 
 pub const CHECK_INTERVAL_SECONDS: u64 = 300;
 pub const LAST_RUN_REDIS_KEY: &str = "hookwise_timeout_check_last_run";
-const PLACEHOLDER_COMPANY_IDS: [&str; 2] = ["connectwise_company_id_for_tickets", "your_company_id"];
+const PLACEHOLDER_COMPANY_IDS: [&str; 2] =
+    ["connectwise_company_id_for_tickets", "your_company_id"];
 const FAILED_RESULTS: [&str; 3] = ["create_failed", "repeat_failed", "error"];
 const MAX_ERROR_LENGTH: usize = 1000;
 const MAX_LOG_RETENTION_DAYS: i64 = 3650;
@@ -43,19 +44,34 @@ pub fn stale_company_problem(customer: Option<&str>) -> Option<String> {
         return Some("Stale endpoint alerts need a ConnectWise company: set a Default Company or configure CW_DEFAULT_COMPANY_ID.".into());
     };
     if PLACEHOLDER_COMPANY_IDS.contains(&company.to_lowercase().as_str()) {
-        let place = if source == "endpoint" { "the Default Company" } else { "CW_DEFAULT_COMPANY_ID" };
-        return Some(format!("Stale endpoint alerts would use the example company '{company}' from {place}, which ConnectWise rejects. Set a real Default Company."));
+        let place = if source == "endpoint" {
+            "the Default Company"
+        } else {
+            "CW_DEFAULT_COMPANY_ID"
+        };
+        return Some(format!(
+            "Stale endpoint alerts would use the example company '{company}' from {place}, which ConnectWise rejects. Set a real Default Company."
+        ));
     }
     None
 }
 
 /// `bounded_error(message)`.
 pub fn bounded_error(m: &str) -> String {
-    if m.chars().count() <= MAX_ERROR_LENGTH { m.to_string() } else { format!("{}…", m.chars().take(MAX_ERROR_LENGTH - 1).collect::<String>()) }
+    if m.chars().count() <= MAX_ERROR_LENGTH {
+        m.to_string()
+    } else {
+        format!(
+            "{}…",
+            m.chars().take(MAX_ERROR_LENGTH - 1).collect::<String>()
+        )
+    }
 }
 
 fn retention_default() -> i64 {
-    match crate::pyint::parse_int(&std::env::var("LOG_RETENTION_DAYS").unwrap_or_else(|_| "30".into())) {
+    match crate::pyint::parse_int(
+        &std::env::var("LOG_RETENTION_DAYS").unwrap_or_else(|_| "30".into()),
+    ) {
         Some(v) if (1..=MAX_LOG_RETENTION_DAYS as i128).contains(&v) => v as i64,
         _ => 30,
     }
@@ -67,17 +83,24 @@ pub async fn cleanup_logs(app: &App) -> Result<(), TaskErr> {
     let raw: Option<Vec<u8>> = r.get("hookwise_log_retention_days").await?;
     let mut days = match raw.filter(|v| !v.is_empty()) {
         None => retention_default(),
-        Some(b) => match std::str::from_utf8(&b).ok().and_then(crate::pyint::parse_int) {
+        Some(b) => match std::str::from_utf8(&b)
+            .ok()
+            .and_then(crate::pyint::parse_int)
+        {
             Some(v) => v.clamp(i64::MIN as i128, i64::MAX as i128) as i64,
             None => {
-                tracing::warn!("Log retention setting is not a whole number; falling back to the default.");
+                tracing::warn!(
+                    "Log retention setting is not a whole number; falling back to the default."
+                );
                 retention_default()
             }
         },
     };
     if !(1..=MAX_LOG_RETENTION_DAYS).contains(&days) {
         let fallback = retention_default();
-        tracing::error!("Log retention of {days} days is out of range; using the configured default of {fallback} days instead.");
+        tracing::error!(
+            "Log retention of {days} days is out of range; using the configured default of {fallback} days instead."
+        );
         days = fallback;
     }
     let cutoff = (Utc::now() - Duration::days(days)).naive_utc();
@@ -85,7 +108,11 @@ pub async fn cleanup_logs(app: &App) -> Result<(), TaskErr> {
     let mut tx = app.db.begin().await?;
     sqlx::query("DELETE FROM customer_webhook_delivery WHERE status = ANY($1) AND coalesce(completed_at, created_at) < $2").bind(&terminal).bind(cutoff).execute(&mut *tx).await?;
     sqlx::query("UPDATE customer_webhook_delivery SET payload = '{}' WHERE status = ANY($1) AND payload != '{}'").bind(&terminal).execute(&mut *tx).await?;
-    let deleted = sqlx::query("DELETE FROM webhook_log WHERE created_at < $1").bind(cutoff).execute(&mut *tx).await?.rows_affected();
+    let deleted = sqlx::query("DELETE FROM webhook_log WHERE created_at < $1")
+        .bind(cutoff)
+        .execute(&mut *tx)
+        .await?
+        .rows_affected();
     tx.commit().await?;
     tracing::info!("Cleaned up {deleted} log entries older than {days} days.");
     Ok(())
@@ -93,9 +120,19 @@ pub async fn cleanup_logs(app: &App) -> Result<(), TaskErr> {
 
 fn names(list: &Json) -> Result<Vec<Json>, TaskErr> {
     match list {
-        Json::Array(a) => a.iter().map(|it| it.get("name").cloned().ok_or_else(|| TaskErr::new("KeyError", "'name'"))).collect(),
+        Json::Array(a) => a
+            .iter()
+            .map(|it| {
+                it.get("name")
+                    .cloned()
+                    .ok_or_else(|| TaskErr::new("KeyError", "'name'"))
+            })
+            .collect(),
         Json::Object(m) if m.is_empty() => Ok(vec![]),
-        _ => Err(TaskErr::new("TypeError", "string indices must be integers, not 'str'")),
+        _ => Err(TaskErr::new(
+            "TypeError",
+            "string indices must be integers, not 'str'",
+        )),
     }
 }
 
@@ -116,8 +153,14 @@ async fn verify_health(app: &App) -> Result<(), TaskErr> {
     // {b["name"]: b["id"] for b in boards}
     let mut board_map: Vec<(Json, Json)> = Vec::new();
     for b in boards.as_array().cloned().unwrap_or_default() {
-        let name = b.get("name").cloned().ok_or_else(|| TaskErr::new("KeyError", "'name'"))?;
-        let id = b.get("id").cloned().ok_or_else(|| TaskErr::new("KeyError", "'id'"))?;
+        let name = b
+            .get("name")
+            .cloned()
+            .ok_or_else(|| TaskErr::new("KeyError", "'name'"))?;
+        let id = b
+            .get("id")
+            .cloned()
+            .ok_or_else(|| TaskErr::new("KeyError", "'id'"))?;
         match board_map.iter_mut().find(|(n, _)| *n == name) {
             Some(e) => e.1 = id,
             None => board_map.push((name, id)),
@@ -125,18 +168,28 @@ async fn verify_health(app: &App) -> Result<(), TaskErr> {
     }
     let priority_names = names(&client.get_priorities().await)?;
     let mut s = Session::new(&app.db);
-    let ids: Vec<String> = sqlx::query_scalar("SELECT id FROM webhook_config WHERE webhook_config.is_enabled = true").fetch_all(&app.db).await?;
+    let ids: Vec<String> =
+        sqlx::query_scalar("SELECT id FROM webhook_config WHERE webhook_config.is_enabled = true")
+            .fetch_all(&app.db)
+            .await?;
     let mut configs: Vec<H> = Vec::new();
     for id in &ids {
         if let Some(h) = s.get_by_id("webhook_config", id).await? {
             configs.push(h);
         }
     }
-    let bid_of = |board: &str| board_map.iter().find(|(n, _)| n.as_str() == Some(board)).map(|(_, id)| id.clone());
+    let bid_of = |board: &str| {
+        board_map
+            .iter()
+            .find(|(n, _)| n.as_str() == Some(board))
+            .map(|(_, id)| id.clone())
+    };
     let mut bids: Vec<Json> = Vec::new();
     for &c in &configs {
-        if let (Some(board), true) = (s.str(c, "board").filter(|b| !b.is_empty()), s.str(c, "status").is_some_and(|v| !v.is_empty()))
-            && let Some(bid) = bid_of(&board)
+        if let (Some(board), true) = (
+            s.str(c, "board").filter(|b| !b.is_empty()),
+            s.str(c, "status").is_some_and(|v| !v.is_empty()),
+        ) && let Some(bid) = bid_of(&board)
             && !bids.contains(&bid)
         {
             bids.push(bid);
@@ -144,7 +197,10 @@ async fn verify_health(app: &App) -> Result<(), TaskErr> {
     }
     let mut status_cache: Vec<(Json, Vec<Json>)> = Vec::new();
     if !bids.is_empty() {
-        let keys: Vec<String> = bids.iter().map(|b| format!("hookwise_cw_statuses_{}", py_str(b))).collect();
+        let keys: Vec<String> = bids
+            .iter()
+            .map(|b| format!("hookwise_cw_statuses_{}", py_str(b)))
+            .collect();
         let mut r = app.redis.clone();
         let cached: Vec<Option<String>> = match r.mget(&keys).await {
             Ok(v) => v,
@@ -169,7 +225,13 @@ async fn verify_health(app: &App) -> Result<(), TaskErr> {
                 let statuses = client.get_board_statuses(id).await;
                 if truthy(&statuses) {
                     status_cache.push((bid.clone(), names(&statuses)?));
-                    let _: redis::RedisResult<()> = r.set_ex(format!("hookwise_cw_statuses_{}", py_str(bid)), crate::pyjson::dumps(&statuses, crate::pyjson::DUMPS), 3600).await;
+                    let _: redis::RedisResult<()> = r
+                        .set_ex(
+                            format!("hookwise_cw_statuses_{}", py_str(bid)),
+                            crate::pyjson::dumps(&statuses, crate::pyjson::DUMPS),
+                            3600,
+                        )
+                        .await;
                 } else {
                     status_cache.push((bid.clone(), vec![]));
                 }
@@ -184,7 +246,10 @@ async fn verify_health(app: &App) -> Result<(), TaskErr> {
                 None => errors.push(format!("Board '{board}' not found")),
                 Some(bid) => {
                     if let Some(st) = s.str(c, "status").filter(|v| !v.is_empty()) {
-                        let known = status_cache.iter().find(|(b, _)| *b == bid).is_some_and(|(_, names)| names.contains(&Json::String(st.clone())));
+                        let known = status_cache
+                            .iter()
+                            .find(|(b, _)| *b == bid)
+                            .is_some_and(|(_, names)| names.contains(&Json::String(st.clone())));
                         if !known {
                             errors.push(format!("Status '{st}' not found"));
                         }
@@ -197,13 +262,23 @@ async fn verify_health(app: &App) -> Result<(), TaskErr> {
         {
             errors.push(format!("Priority '{p}' not found"));
         }
-        if s.bool(c, "timeout_alerts_enabled") && !s.bool(c, "is_draft")
+        if s.bool(c, "timeout_alerts_enabled")
+            && !s.bool(c, "is_draft")
             && let Some(problem) = stale_company_problem(s.str(c, "customer_id_default").as_deref())
         {
             errors.push(problem);
         }
-        let (status, message) = if errors.is_empty() { ("OK".to_string(), "Configuration validated".to_string()) } else { ("ERROR".to_string(), errors.join(" | ").chars().take(255).collect()) };
-        if s.str(c, "config_health_status").as_deref() != Some(&status) || s.str(c, "config_health_message").as_deref() != Some(&message) {
+        let (status, message) = if errors.is_empty() {
+            ("OK".to_string(), "Configuration validated".to_string())
+        } else {
+            (
+                "ERROR".to_string(),
+                errors.join(" | ").chars().take(255).collect(),
+            )
+        };
+        if s.str(c, "config_health_status").as_deref() != Some(&status)
+            || s.str(c, "config_health_message").as_deref() != Some(&message)
+        {
             s.set(c, "config_health_status", orm::s(&status));
             s.set(c, "config_health_message", orm::s(&message));
             updates += 1;
@@ -216,7 +291,13 @@ async fn verify_health(app: &App) -> Result<(), TaskErr> {
     Ok(())
 }
 
-fn set_stale_state(s: &mut Session, c: H, result: &str, error: Option<&str>, checked_at: chrono::DateTime<Utc>) {
+fn set_stale_state(
+    s: &mut Session,
+    c: H,
+    result: &str,
+    error: Option<&str>,
+    checked_at: chrono::DateTime<Utc>,
+) {
     s.set(c, "stale_checked_at", Cell::Tstz(checked_at));
     s.set(c, "stale_check_result", orm::s(result));
     s.set(c, "stale_check_error", orm::opt_s(error));
@@ -228,7 +309,20 @@ fn round2(x: f64) -> Json {
 
 /// `_record_stale_failure(...)`: history row, audit row and endpoint state; the stored error.
 #[allow(clippy::too_many_arguments)]
-async fn record_stale_failure(s: &mut Session, app: &App, c: H, run_id: &str, request_id: &str, alert: &str, action: Option<&str>, result: &str, message: &str, error: Option<&TaskErr>, hours: f64, checked_at: chrono::DateTime<Utc>) -> Result<String, TaskErr> {
+async fn record_stale_failure(
+    s: &mut Session,
+    app: &App,
+    c: H,
+    run_id: &str,
+    request_id: &str,
+    alert: &str,
+    action: Option<&str>,
+    result: &str,
+    message: &str,
+    error: Option<&TaskErr>,
+    hours: f64,
+    checked_at: chrono::DateTime<Utc>,
+) -> Result<String, TaskErr> {
     let detail = bounded_error(&match error {
         Some(e) => format!("{message}: {}", e.message),
         None => message.to_string(),
@@ -241,33 +335,58 @@ async fn record_stale_failure(s: &mut Session, app: &App, c: H, run_id: &str, re
     payload.insert("check_run_id".into(), json!(run_id));
     payload.insert("timeout_hours".into(), s.get(c, "timeout_hours").to_json());
     payload.insert("hours_stale".into(), round2(hours));
-    payload.insert("timeout_ticket_id".into(), s.get(c, "timeout_ticket_id").to_json());
+    payload.insert(
+        "timeout_ticket_id".into(),
+        s.get(c, "timeout_ticket_id").to_json(),
+    );
     payload.insert("company".into(), json!(company));
     payload.insert("company_source".into(), json!(source));
     payload.insert("board".into(), s.get(c, "board").to_json());
     payload.insert("status".into(), s.get(c, "status").to_json());
     payload.insert("error_type".into(), json!(error_type));
-    payload.insert("retryable".into(), error.and_then(|e| e.retryable).map_or(Json::Null, Json::Bool));
+    payload.insert(
+        "retryable".into(),
+        error
+            .and_then(|e| e.retryable)
+            .map_or(Json::Null, Json::Bool),
+    );
     let cid = s.id(c);
     let ticket = s.get(c, "timeout_ticket_id").clone();
-    new_log(s, vec![
-        ("config_id", orm::s(&cid)),
-        ("request_id", orm::s(request_id)),
-        ("payload", orm::s(&crate::pyjson::dumps(&Json::Object(payload), crate::pyjson::DUMPS))),
-        ("status", orm::s("failed")),
-        ("action", orm::opt_s(action)),
-        ("ticket_id", ticket),
-        ("source_ip", orm::s("system")),
-        ("error_message", orm::s(&detail)),
-        ("error_type", orm::s(&error_type)),
-        ("correlation_id", orm::s(run_id)),
-    ]);
+    new_log(
+        s,
+        vec![
+            ("config_id", orm::s(&cid)),
+            ("request_id", orm::s(request_id)),
+            (
+                "payload",
+                orm::s(&crate::pyjson::dumps(
+                    &Json::Object(payload),
+                    crate::pyjson::DUMPS,
+                )),
+            ),
+            ("status", orm::s("failed")),
+            ("action", orm::opt_s(action)),
+            ("ticket_id", ticket),
+            ("source_ip", orm::s("system")),
+            ("error_message", orm::s(&detail)),
+            ("error_type", orm::s(&error_type)),
+            ("correlation_id", orm::s(run_id)),
+        ],
+    );
     add_audit(s, "timeout_error", Some(&cid), &detail);
     set_stale_state(s, c, result, Some(&detail), checked_at);
     s.commit().await?;
     let name = s.str(c, "name").unwrap_or_default();
     tracing::error!("Stale alert for endpoint '{name}' failed ({result}): {detail}");
-    log_to_web(&app.redis, &format!("Timeout alert failure: {detail}"), "error", &name, None, None).await;
+    log_to_web(
+        &app.redis,
+        &format!("Timeout alert failure: {detail}"),
+        "error",
+        &name,
+        None,
+        None,
+    )
+    .await;
     Ok(detail)
 }
 
@@ -277,7 +396,10 @@ pub async fn check_webhook_timeouts(app: &App) -> Json {
     let now = Utc::now();
     let mut summary = Map::new();
     summary.insert("run_id".into(), json!(run_id));
-    summary.insert("started_at".into(), json!(crate::templates::isoformat(&now.naive_utc(), true, 'T')));
+    summary.insert(
+        "started_at".into(),
+        json!(crate::templates::isoformat(&now.naive_utc(), true, 'T')),
+    );
     for k in ["checked", "due", "created", "repeated", "failed"] {
         summary.insert(k.into(), json!(0));
     }
@@ -287,7 +409,10 @@ pub async fn check_webhook_timeouts(app: &App) -> Json {
     match timeouts_loop(app, &client, &mut s, &run_id, now, &mut summary).await {
         Ok(()) => {
             let failed = summary["failed"].as_i64().unwrap_or(0);
-            summary.insert("status".into(), json!(if failed > 0 { "partial_failed" } else { "ok" }));
+            summary.insert(
+                "status".into(),
+                json!(if failed > 0 { "partial_failed" } else { "ok" }),
+            );
         }
         Err(e) => {
             summary.insert("status".into(), json!("failed"));
@@ -299,7 +424,13 @@ pub async fn check_webhook_timeouts(app: &App) -> Json {
     summary.insert("finished_at".into(), json!(crate::user_sessions::now_iso()));
     let v = Json::Object(summary);
     let mut r = app.redis.clone();
-    if let Err(e) = r.set::<_, _, ()>(LAST_RUN_REDIS_KEY, crate::pyjson::dumps(&v, crate::pyjson::DUMPS)).await {
+    if let Err(e) = r
+        .set::<_, _, ()>(
+            LAST_RUN_REDIS_KEY,
+            crate::pyjson::dumps(&v, crate::pyjson::DUMPS),
+        )
+        .await
+    {
         tracing::warn!("Could not store timeout check summary: {e}");
     }
     v
@@ -310,7 +441,14 @@ fn bump(summary: &mut Map<String, Json>, k: &str) {
     summary.insert(k.into(), json!(n));
 }
 
-async fn timeouts_loop(app: &App, client: &cw::Client, s: &mut Session, run_id: &str, now: chrono::DateTime<Utc>, summary: &mut Map<String, Json>) -> Result<(), TaskErr> {
+async fn timeouts_loop(
+    app: &App,
+    client: &cw::Client,
+    s: &mut Session,
+    run_id: &str,
+    now: chrono::DateTime<Utc>,
+    summary: &mut Map<String, Json>,
+) -> Result<(), TaskErr> {
     let ids: Vec<String> = sqlx::query_scalar(
         "SELECT id FROM webhook_config WHERE webhook_config.timeout_alerts_enabled = true AND webhook_config.is_enabled = true AND webhook_config.is_draft = false AND webhook_config.connectwise_delivery_enabled = true",
     )
@@ -322,7 +460,10 @@ async fn timeouts_loop(app: &App, client: &cw::Client, s: &mut Session, run_id: 
             configs.push(h);
         }
     }
-    tracing::info!("Starting timeout check for {} endpoints with alerts enabled (run {run_id}).", configs.len());
+    tracing::info!(
+        "Starting timeout check for {} endpoints with alerts enabled (run {run_id}).",
+        configs.len()
+    );
     for c in configs {
         bump(summary, "checked");
         let name = s.str(c, "name").unwrap_or_default();
@@ -330,12 +471,39 @@ async fn timeouts_loop(app: &App, client: &cw::Client, s: &mut Session, run_id: 
         let mut result = "not_due".to_string();
         let mut error_text: Option<String> = None;
         let mut hours = 0.0f64;
-        let step = check_one(app, client, s, c, run_id, now, summary, &mut result, &mut error_text, &mut hours).await;
+        let step = check_one(
+            app,
+            client,
+            s,
+            c,
+            run_id,
+            now,
+            summary,
+            &mut result,
+            &mut error_text,
+            &mut hours,
+        )
+        .await;
         if let Err(loop_e) = step {
             tracing::error!("Error processing timeout for endpoint '{name}': {loop_e}");
             s.rollback().await?;
             result = "error".into();
-            match record_stale_failure(s, app, c, run_id, &format!("timeout-check-err-{run_id}"), "stale_endpoint_check", None, &result, "Stale check failed", Some(&loop_e), hours, now).await {
+            match record_stale_failure(
+                s,
+                app,
+                c,
+                run_id,
+                &format!("timeout-check-err-{run_id}"),
+                "stale_endpoint_check",
+                None,
+                &result,
+                "Stale check failed",
+                Some(&loop_e),
+                hours,
+                now,
+            )
+            .await
+            {
                 Ok(d) => error_text = Some(d),
                 Err(record_e) => {
                     let _ = s.rollback().await;
@@ -346,7 +514,9 @@ async fn timeouts_loop(app: &App, client: &cw::Client, s: &mut Session, run_id: 
         if FAILED_RESULTS.contains(&result.as_str()) {
             bump(summary, "failed");
             if let Some(Json::Array(f)) = summary.get_mut("failures") {
-                f.push(json!({"config_id": cid, "name": name, "result": result, "error": error_text}));
+                f.push(
+                    json!({"config_id": cid, "name": name, "result": result, "error": error_text}),
+                );
             }
         }
     }
@@ -354,9 +524,24 @@ async fn timeouts_loop(app: &App, client: &cw::Client, s: &mut Session, run_id: 
 }
 
 #[allow(clippy::too_many_arguments)]
-async fn check_one(app: &App, client: &cw::Client, s: &mut Session, c: H, run_id: &str, now: chrono::DateTime<Utc>, summary: &mut Map<String, Json>, result: &mut String, error_text: &mut Option<String>, hours: &mut f64) -> Result<(), TaskErr> {
+async fn check_one(
+    app: &App,
+    client: &cw::Client,
+    s: &mut Session,
+    c: H,
+    run_id: &str,
+    now: chrono::DateTime<Utc>,
+    summary: &mut Map<String, Json>,
+    result: &mut String,
+    error_text: &mut Option<String>,
+    hours: &mut f64,
+) -> Result<(), TaskErr> {
     let name = s.str(c, "name").unwrap_or_default();
-    let last = if s.get(c, "last_seen_at").truthy() { s.get(c, "last_seen_at").utc() } else { s.get(c, "created_at").utc() };
+    let last = if s.get(c, "last_seen_at").truthy() {
+        s.get(c, "last_seen_at").utc()
+    } else {
+        s.get(c, "created_at").utc()
+    };
     let Some(last) = last else {
         set_stale_state(s, c, "no_activity", None, now);
         s.commit().await?;
@@ -381,63 +566,129 @@ async fn check_one(app: &App, client: &cw::Client, s: &mut Session, c: H, run_id
                 match client.get_ticket(tid).await {
                     Ok(t) => {
                         if truthy(&t) && t.get("closedFlag").is_some_and(truthy) {
-                            tracing::info!("Timeout ticket #{tid} for '{name}' was manually closed. Clearing to allow a new alert.");
+                            tracing::info!(
+                                "Timeout ticket #{tid} for '{name}' was manually closed. Clearing to allow a new alert."
+                            );
                             s.set(c, "timeout_ticket_id", Cell::Null);
                             s.commit().await?;
                         }
                     }
                     Err(e) if e.is_not_found() => {
-                        tracing::info!("Timeout ticket #{tid} for '{name}' was deleted or no longer exists. Clearing to allow a new alert.");
+                        tracing::info!(
+                            "Timeout ticket #{tid} for '{name}' was deleted or no longer exists. Clearing to allow a new alert."
+                        );
                         s.set(c, "timeout_ticket_id", Cell::Null);
                     }
-                    Err(e) if e.is_connectwise() => tracing::warn!("Transient error looking up timeout ticket: {e}"),
+                    Err(e) if e.is_connectwise() => {
+                        tracing::warn!("Transient error looking up timeout ticket: {e}")
+                    }
                     Err(e) => return Err(e.into()),
                 }
             }
             let timeout_hours = py_str(&s.get(c, "timeout_hours").to_json());
             if s.int(c, "timeout_ticket_id").filter(|t| *t != 0).is_none() {
-                let summary_text = format!("[TIMEOUT] Webhook Endpoint: {name} - No data for {timeout_hours}h");
-                let last_seen = if s.get(c, "last_seen_at").truthy() { orm::py_dt_str(s.get(c, "last_seen_at")) } else { "Never".into() };
-                let description = format!("The webhook endpoint '{name}' has not received any data for over {timeout_hours} hours.\nLast seen: {last_seen}\nEndpoint ID: {}", s.id(c));
+                let summary_text =
+                    format!("[TIMEOUT] Webhook Endpoint: {name} - No data for {timeout_hours}h");
+                let last_seen = if s.get(c, "last_seen_at").truthy() {
+                    orm::py_dt_str(s.get(c, "last_seen_at"))
+                } else {
+                    "Never".into()
+                };
+                let description = format!(
+                    "The webhook endpoint '{name}' has not received any data for over {timeout_hours} hours.\nLast seen: {last_seen}\nEndpoint ID: {}",
+                    s.id(c)
+                );
                 let js = |col: &str| s.str(c, col).map(Json::String);
-                let payload = client.build_ticket_payload(&summary_text, &description, s.str(c, "customer_id_default").as_deref(), js("board").as_ref(), js("status").as_ref(), js("ticket_type").as_ref(), js("subtype").as_ref(), js("item").as_ref(), js("priority").as_ref(), None, None);
+                let payload = client.build_ticket_payload(
+                    &summary_text,
+                    &description,
+                    s.str(c, "customer_id_default").as_deref(),
+                    js("board").as_ref(),
+                    js("status").as_ref(),
+                    js("ticket_type").as_ref(),
+                    js("subtype").as_ref(),
+                    js("item").as_ref(),
+                    js("priority").as_ref(),
+                    None,
+                    None,
+                );
                 let created = client.create_ticket(payload, &name).await;
                 let (new_ticket, create_error) = match created {
                     Ok(t) => (Some(t).filter(truthy), None),
                     Err(e) => (None, Some(TaskErr::from(e))),
                 };
                 if let Some(t) = new_ticket {
-                    let tid_json = t.get("id").cloned().ok_or_else(|| TaskErr::new("KeyError", "'id'"))?;
+                    let tid_json = t
+                        .get("id")
+                        .cloned()
+                        .ok_or_else(|| TaskErr::new("KeyError", "'id'"))?;
                     let tid_text = py_str(&tid_json);
-                    s.set(c, "timeout_ticket_id", tid_json.as_i64().map_or(Cell::Null, Cell::Int));
+                    s.set(
+                        c,
+                        "timeout_ticket_id",
+                        tid_json.as_i64().map_or(Cell::Null, Cell::Int),
+                    );
                     s.set(c, "last_stale_alert_at", Cell::Tstz(now));
                     *result = "alert_created".into();
                     bump(summary, "created");
                     tracing::warn!("Created timeout ticket #{tid_text} for endpoint '{name}'");
                     let cid = s.id(c);
-                    add_audit(s, "timeout_alert", Some(&cid), &format!("Created timeout ticket #{tid_text}"));
+                    add_audit(
+                        s,
+                        "timeout_alert",
+                        Some(&cid),
+                        &format!("Created timeout ticket #{tid_text}"),
+                    );
                     let payload = json!({"alert": "stale_endpoint", "check_run_id": run_id, "timeout_hours": s.get(c, "timeout_hours").to_json()});
-                    new_log(s, vec![
-                        ("config_id", orm::s(&cid)),
-                        ("request_id", orm::s(&format!("timeout-{run_id}"))),
-                        ("payload", orm::s(&crate::pyjson::dumps(&payload, crate::pyjson::DUMPS))),
-                        ("status", orm::s("processed")),
-                        ("action", orm::s("create")),
-                        ("ticket_id", tid_json.as_i64().map_or(Cell::Null, Cell::Int)),
-                        ("source_ip", orm::s("system")),
-                        ("error_message", orm::s(&format!("Created timeout ticket #{tid_text}"))),
-                        ("correlation_id", orm::s(run_id)),
-                    ]);
+                    new_log(
+                        s,
+                        vec![
+                            ("config_id", orm::s(&cid)),
+                            ("request_id", orm::s(&format!("timeout-{run_id}"))),
+                            (
+                                "payload",
+                                orm::s(&crate::pyjson::dumps(&payload, crate::pyjson::DUMPS)),
+                            ),
+                            ("status", orm::s("processed")),
+                            ("action", orm::s("create")),
+                            ("ticket_id", tid_json.as_i64().map_or(Cell::Null, Cell::Int)),
+                            ("source_ip", orm::s("system")),
+                            (
+                                "error_message",
+                                orm::s(&format!("Created timeout ticket #{tid_text}")),
+                            ),
+                            ("correlation_id", orm::s(run_id)),
+                        ],
+                    );
                     set_stale_state(s, c, result, None, now);
                     s.commit().await?;
                     log_to_web(&app.redis, &format!("Timeout alert: Created ticket #{tid_text} (No data for {timeout_hours}h)"), "warning", &name, None, None).await;
                 } else {
                     *result = "create_failed".into();
-                    *error_text = Some(record_stale_failure(s, app, c, run_id, &format!("timeout-err-{run_id}"), "stale_endpoint", Some("create"), result, "Could not create timeout ticket in ConnectWise", create_error.as_ref(), *hours, now).await?);
+                    *error_text = Some(
+                        record_stale_failure(
+                            s,
+                            app,
+                            c,
+                            run_id,
+                            &format!("timeout-err-{run_id}"),
+                            "stale_endpoint",
+                            Some("create"),
+                            result,
+                            "Could not create timeout ticket in ConnectWise",
+                            create_error.as_ref(),
+                            *hours,
+                            now,
+                        )
+                        .await?,
+                    );
                 }
             } else {
                 let tid = s.int(c, "timeout_ticket_id").unwrap_or_default();
-                let note = format!("[REPEAT ALERT] Endpoint '{name}' is still stale.\nNo data received for over {:.1} hours.\nThreshold: {timeout_hours}h", *hours);
+                let note = format!(
+                    "[REPEAT ALERT] Endpoint '{name}' is still stale.\nNo data received for over {:.1} hours.\nThreshold: {timeout_hours}h",
+                    *hours
+                );
                 if client.add_ticket_note(tid, &note, false).await {
                     s.set(c, "last_stale_alert_at", Cell::Tstz(now));
                     *result = "repeat_noted".into();
@@ -449,27 +700,70 @@ async fn check_one(app: &App, client: &cw::Client, s: &mut Session, c: H, run_id
                     p.insert("check_run_id".into(), json!(run_id));
                     p.insert("timeout_hours".into(), s.get(c, "timeout_hours").to_json());
                     p.insert("timeout_ticket_id".into(), json!(tid));
-                    p.insert("last_stale_alert_at".into(), json!(orm::py_isoformat(s.get(c, "last_stale_alert_at"))));
-                    p.insert("created_at".into(), json!(orm::py_isoformat(s.get(c, "created_at"))));
+                    p.insert(
+                        "last_stale_alert_at".into(),
+                        json!(orm::py_isoformat(s.get(c, "last_stale_alert_at"))),
+                    );
+                    p.insert(
+                        "created_at".into(),
+                        json!(orm::py_isoformat(s.get(c, "created_at"))),
+                    );
                     p.insert("hours_stale".into(), round2(*hours));
-                    new_log(s, vec![
-                        ("config_id", orm::s(&cid)),
-                        ("request_id", orm::s(&format!("timeout-repeat-{run_id}"))),
-                        ("payload", orm::s(&crate::pyjson::dumps(&Json::Object(p), crate::pyjson::DUMPS))),
-                        ("status", orm::s("processed")),
-                        ("action", orm::s("update")),
-                        ("ticket_id", Cell::Int(tid)),
-                        ("source_ip", orm::s("system")),
-                        ("error_message", orm::s(&format!("Added repeat alert note to ticket #{tid}"))),
-                        ("correlation_id", orm::s(run_id)),
-                    ]);
+                    new_log(
+                        s,
+                        vec![
+                            ("config_id", orm::s(&cid)),
+                            ("request_id", orm::s(&format!("timeout-repeat-{run_id}"))),
+                            (
+                                "payload",
+                                orm::s(&crate::pyjson::dumps(
+                                    &Json::Object(p),
+                                    crate::pyjson::DUMPS,
+                                )),
+                            ),
+                            ("status", orm::s("processed")),
+                            ("action", orm::s("update")),
+                            ("ticket_id", Cell::Int(tid)),
+                            ("source_ip", orm::s("system")),
+                            (
+                                "error_message",
+                                orm::s(&format!("Added repeat alert note to ticket #{tid}")),
+                            ),
+                            ("correlation_id", orm::s(run_id)),
+                        ],
+                    );
                     set_stale_state(s, c, result, None, now);
                     s.commit().await?;
-                    log_to_web(&app.redis, &format!("Timeout alert repeated: Added note to ticket #{tid}"), "warning", &name, None, None).await;
+                    log_to_web(
+                        &app.redis,
+                        &format!("Timeout alert repeated: Added note to ticket #{tid}"),
+                        "warning",
+                        &name,
+                        None,
+                        None,
+                    )
+                    .await;
                 } else {
                     *result = "repeat_failed".into();
-                    let msg = format!("Could not add repeat alert note to ticket #{tid} in ConnectWise");
-                    *error_text = Some(record_stale_failure(s, app, c, run_id, &format!("timeout-err-{run_id}"), "stale_endpoint_repeat_failed", Some("update"), result, &msg, None, *hours, now).await?);
+                    let msg =
+                        format!("Could not add repeat alert note to ticket #{tid} in ConnectWise");
+                    *error_text = Some(
+                        record_stale_failure(
+                            s,
+                            app,
+                            c,
+                            run_id,
+                            &format!("timeout-err-{run_id}"),
+                            "stale_endpoint_repeat_failed",
+                            Some("update"),
+                            result,
+                            &msg,
+                            None,
+                            *hours,
+                            now,
+                        )
+                        .await?,
+                    );
                 }
             }
         }

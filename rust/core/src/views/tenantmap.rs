@@ -18,7 +18,8 @@ const UNDO_PREFIX: &str = "hookwise:tenantmap:undo:";
 const UNDO_TTL_SECONDS: u64 = 15;
 const UNDO_TOKEN_KEY: &str = "tenantmap_undo_token";
 const UNDO_EXPIRY_KEY: &str = "tenantmap_undo_expires_at";
-const COLUMNS: &str = "id, mapping_group_id, tenant_value, company_id, description, created_at, updated_at";
+const COLUMNS: &str =
+    "id, mapping_group_id, tenant_value, company_id, description, created_at, updated_at";
 
 pub async fn dispatch(endpoint: &str, cx: &mut Ctx) -> Option<Result<Resp>> {
     Some(match endpoint {
@@ -66,8 +67,12 @@ fn urlsplit_fails(url: &str) -> bool {
         if let Some(future) = host.strip_prefix('v') {
             // IPvFuture: v<hex>.<chars>
             let ok = future.split_once('.').is_some_and(|(h, rest)| {
-                !h.is_empty() && h.chars().all(|c| c.is_ascii_hexdigit()) && !rest.is_empty()
-                    && rest.chars().all(|c| c.is_ascii_alphanumeric() || "-._~!$&'()*+,;=:".contains(c))
+                !h.is_empty()
+                    && h.chars().all(|c| c.is_ascii_hexdigit())
+                    && !rest.is_empty()
+                    && rest
+                        .chars()
+                        .all(|c| c.is_ascii_alphanumeric() || "-._~!$&'()*+,;=:".contains(c))
             });
             return !ok;
         }
@@ -79,7 +84,9 @@ fn urlsplit_fails(url: &str) -> bool {
 
 /// `normalize_tenant_match_value`.
 pub fn normalize_tenant_match_value(value: Option<&str>) -> String {
-    let Some(value) = value else { return String::new() };
+    let Some(value) = value else {
+        return String::new();
+    };
     let mut normalized = strip(&nfkc(value)).to_string();
     if normalized.is_empty() {
         return String::new();
@@ -115,13 +122,20 @@ fn tenant(row: &Rec) -> String {
 fn group_rows(rows: &[Rec]) -> Vec<Group> {
     let mut grouped: indexmap::IndexMap<String, Vec<&Rec>> = indexmap::IndexMap::new();
     for row in rows {
-        grouped.entry(effective_group_id(row)).or_default().push(row);
+        grouped
+            .entry(effective_group_id(row))
+            .or_default()
+            .push(row);
     }
     let mut result: Vec<Group> = grouped
         .into_iter()
         .map(|(group_id, mut members)| {
             members.sort_by_cached_key(|r| casefold(&tenant(r)));
-            let canonical = members.iter().find(|r| r.id() == group_id).copied().unwrap_or(members[0]);
+            let canonical = members
+                .iter()
+                .find(|r| r.id() == group_id)
+                .copied()
+                .unwrap_or(members[0]);
             Group {
                 tenant_values: members.iter().map(|r| tenant(r)).collect(),
                 company_id: canonical.str_or("company_id", ""),
@@ -135,9 +149,21 @@ fn group_rows(rows: &[Rec]) -> Vec<Group> {
 }
 
 /// `mapping_group_rows`.
-async fn mapping_group_rows(tx: &mut sqlx::PgConnection, mapping_id: &str) -> sqlx::Result<Vec<Rec>> {
-    let selected = db::one(&mut *tx, sqlx::query(&format!("SELECT {COLUMNS} FROM global_mapping WHERE id = $1")).bind(mapping_id)).await?;
-    let group_id = selected.as_ref().map_or_else(|| mapping_id.to_string(), effective_group_id);
+async fn mapping_group_rows(
+    tx: &mut sqlx::PgConnection,
+    mapping_id: &str,
+) -> sqlx::Result<Vec<Rec>> {
+    let selected = db::one(
+        &mut *tx,
+        sqlx::query(&format!(
+            "SELECT {COLUMNS} FROM global_mapping WHERE id = $1"
+        ))
+        .bind(mapping_id),
+    )
+    .await?;
+    let group_id = selected
+        .as_ref()
+        .map_or_else(|| mapping_id.to_string(), effective_group_id);
     let mut rows = db::all(
         &mut *tx,
         sqlx::query(&format!("SELECT {COLUMNS} FROM global_mapping WHERE global_mapping.mapping_group_id = $1 OR global_mapping.id = $2"))
@@ -150,7 +176,11 @@ async fn mapping_group_rows(tx: &mut sqlx::PgConnection, mapping_id: &str) -> sq
 }
 
 /// `normalize_mapping_input`.
-fn normalize_input(candidates: &[String], company_id: Option<&str>, description: Option<&str>) -> std::result::Result<(Vec<String>, String, Option<String>), MapErr> {
+fn normalize_input(
+    candidates: &[String],
+    company_id: Option<&str>,
+    description: Option<&str>,
+) -> std::result::Result<(Vec<String>, String, Option<String>), MapErr> {
     let mut aliases: Vec<String> = Vec::new();
     for candidate in candidates {
         let alias = normalize_tenant_match_value(Some(candidate));
@@ -158,33 +188,54 @@ fn normalize_input(candidates: &[String], company_id: Option<&str>, description:
             continue;
         }
         if alias.chars().count() > 255 {
-            return Err(MapErr::Validation("Each tenant value must contain at most 255 characters.".into()));
+            return Err(MapErr::Validation(
+                "Each tenant value must contain at most 255 characters.".into(),
+            ));
         }
         aliases.push(alias);
     }
     if aliases.is_empty() {
-        return Err(MapErr::Validation("At least one tenant value is required.".into()));
+        return Err(MapErr::Validation(
+            "At least one tenant value is required.".into(),
+        ));
     }
     if aliases.len() > MAX_TENANT_VALUES {
-        return Err(MapErr::Validation(format!("A mapping can contain at most {MAX_TENANT_VALUES} tenant values.")));
+        return Err(MapErr::Validation(format!(
+            "A mapping can contain at most {MAX_TENANT_VALUES} tenant values."
+        )));
     }
     let company = strip(company_id.unwrap_or("")).to_string();
     if company.is_empty() {
         return Err(MapErr::Validation("CW Company ID is required.".into()));
     }
     if company.chars().count() > 50 {
-        return Err(MapErr::Validation("CW Company ID must contain at most 50 characters.".into()));
+        return Err(MapErr::Validation(
+            "CW Company ID must contain at most 50 characters.".into(),
+        ));
     }
     let description = Some(strip(description.unwrap_or("")).to_string()).filter(|d| !d.is_empty());
-    if description.as_ref().is_some_and(|d| d.chars().count() > 255) {
-        return Err(MapErr::Validation("Description must contain at most 255 characters.".into()));
+    if description
+        .as_ref()
+        .is_some_and(|d| d.chars().count() > 255)
+    {
+        return Err(MapErr::Validation(
+            "Description must contain at most 255 characters.".into(),
+        ));
     }
     Ok((aliases, company, description))
 }
 
 /// `_ensure_aliases_available`.
-async fn ensure_aliases_available(tx: &mut sqlx::PgConnection, aliases: &[String], excluded_group_id: Option<&str>) -> std::result::Result<(), MapErr> {
-    let rows = db::all(&mut *tx, sqlx::query(&format!("SELECT {COLUMNS} FROM global_mapping"))).await?;
+async fn ensure_aliases_available(
+    tx: &mut sqlx::PgConnection,
+    aliases: &[String],
+    excluded_group_id: Option<&str>,
+) -> std::result::Result<(), MapErr> {
+    let rows = db::all(
+        &mut *tx,
+        sqlx::query(&format!("SELECT {COLUMNS} FROM global_mapping")),
+    )
+    .await?;
     let mut external: Vec<String> = rows
         .iter()
         .filter(|r| aliases.contains(&normalize_tenant_match_value(r.s("tenant_value"))))
@@ -195,9 +246,20 @@ async fn ensure_aliases_available(tx: &mut sqlx::PgConnection, aliases: &[String
         return Ok(());
     }
     external.sort_by_cached_key(|v| casefold(v));
-    let shown = external.iter().take(3).cloned().collect::<Vec<_>>().join(", ");
-    let suffix = if external.len() <= 3 { String::new() } else { format!(" and {} more", external.len() - 3) };
-    Err(MapErr::Validation(format!("Tenant value already mapped: {shown}{suffix}.")))
+    let shown = external
+        .iter()
+        .take(3)
+        .cloned()
+        .collect::<Vec<_>>()
+        .join(", ");
+    let suffix = if external.len() <= 3 {
+        String::new()
+    } else {
+        format!(" and {} more", external.len() - 3)
+    };
+    Err(MapErr::Validation(format!(
+        "Tenant value already mapped: {shown}{suffix}."
+    )))
 }
 
 async fn add_group_rows(tx: &mut sqlx::PgConnection, g: &Group) -> sqlx::Result<()> {
@@ -218,18 +280,38 @@ async fn add_group_rows(tx: &mut sqlx::PgConnection, g: &Group) -> sqlx::Result<
 }
 
 /// `create_mapping_group`.
-async fn create_group(tx: &mut sqlx::PgConnection, candidates: &[String], company_id: Option<&str>, description: Option<&str>, group_id: Option<String>) -> std::result::Result<Group, MapErr> {
+async fn create_group(
+    tx: &mut sqlx::PgConnection,
+    candidates: &[String],
+    company_id: Option<&str>,
+    description: Option<&str>,
+    group_id: Option<String>,
+) -> std::result::Result<Group, MapErr> {
     let (aliases, company_id, description) = normalize_input(candidates, company_id, description)?;
     ensure_aliases_available(tx, &aliases, None).await?;
-    let g = Group { id: group_id.unwrap_or_else(new_id), tenant_values: aliases, company_id, description };
+    let g = Group {
+        id: group_id.unwrap_or_else(new_id),
+        tenant_values: aliases,
+        company_id,
+        description,
+    };
     add_group_rows(tx, &g).await?;
     Ok(g)
 }
 
 /// `mapping_alias_summary`.
 pub fn alias_summary(aliases: &[String]) -> String {
-    let shown = aliases.iter().take(3).cloned().collect::<Vec<_>>().join(", ");
-    if aliases.len() <= 3 { shown } else { format!("{shown} (+{} more)", aliases.len() - 3) }
+    let shown = aliases
+        .iter()
+        .take(3)
+        .cloned()
+        .collect::<Vec<_>>()
+        .join(", ");
+    if aliases.len() <= 3 {
+        shown
+    } else {
+        format!("{shown} (+{} more)", aliases.len() - 3)
+    }
 }
 
 /// `bump_mapping_cache_revision`: best effort.
@@ -250,7 +332,13 @@ fn undo_payload(g: &Group, owner_id: &str) -> String {
         "company_id": g.company_id,
         "description": g.description,
     });
-    pyjson::dumps(&v, pyjson::Opts { ensure_ascii: false, ..pyjson::COMPACT })
+    pyjson::dumps(
+        &v,
+        pyjson::Opts {
+            ensure_ascii: false,
+            ..pyjson::COMPACT
+        },
+    )
 }
 
 async fn store_undo(cx: &Ctx, g: &Group, owner_id: &str) -> std::result::Result<String, MapErr> {
@@ -275,12 +363,19 @@ async fn store_undo(cx: &Ctx, g: &Group, owner_id: &str) -> std::result::Result<
 }
 
 /// `load_mapping_undo_snapshot`: None for a missing, foreign or malformed snapshot.
-async fn load_undo(cx: &Ctx, token: &str, owner_id: &str) -> std::result::Result<Option<Group>, MapErr> {
+async fn load_undo(
+    cx: &Ctx,
+    token: &str,
+    owner_id: &str,
+) -> std::result::Result<Option<Group>, MapErr> {
     if token.is_empty() || token.chars().count() > 128 {
         return Ok(None);
     }
     let mut r = cx.app.redis.clone();
-    let raw: Option<Vec<u8>> = r.get(format!("{UNDO_PREFIX}{token}")).await.map_err(|_| MapErr::UndoUnavailable)?;
+    let raw: Option<Vec<u8>> = r
+        .get(format!("{UNDO_PREFIX}{token}"))
+        .await
+        .map_err(|_| MapErr::UndoUnavailable)?;
     let Some(raw) = raw else { return Ok(None) };
     Ok(parse_undo(&raw, owner_id))
 }
@@ -289,7 +384,9 @@ fn parse_undo(raw: &[u8], owner_id: &str) -> Option<Group> {
     let p = pyjson::loads(std::str::from_utf8(raw).ok()?).ok()?;
     let tenant_values = p.get("tenant_values")?.as_array()?;
     let description = p.get("description").cloned().unwrap_or(Json::Null);
-    let version_is_1 = p.get("version").is_some_and(|v| v.as_i64() == Some(1) || v.as_f64() == Some(1.0) || v == &Json::Bool(true));
+    let version_is_1 = p.get("version").is_some_and(|v| {
+        v.as_i64() == Some(1) || v.as_f64() == Some(1.0) || v == &Json::Bool(true)
+    });
     if !version_is_1
         || p.get("owner_id").and_then(Json::as_str) != Some(owner_id)
         || !tenant_values.iter().all(Json::is_string)
@@ -299,7 +396,10 @@ fn parse_undo(raw: &[u8], owner_id: &str) -> Option<Group> {
     }
     Some(Group {
         id: p.get("original_mapping_id")?.as_str()?.to_string(),
-        tenant_values: tenant_values.iter().filter_map(|v| v.as_str().map(str::to_string)).collect(),
+        tenant_values: tenant_values
+            .iter()
+            .filter_map(|v| v.as_str().map(str::to_string))
+            .collect(),
         company_id: p.get("company_id")?.as_str()?.to_string(),
         description: description.as_str().map(str::to_string),
     })
@@ -322,7 +422,12 @@ fn undo_owner_id(cx: &mut Ctx) -> String {
         Some(Json::String(s)) => return format!("user:{s}"),
         Some(other) => return format!("user:{}", crate::backups::py_str(&other)),
     }
-    if let Some(u) = cx.session.get("username").filter(|v| rbac::truthy(v)).cloned() {
+    if let Some(u) = cx
+        .session
+        .get("username")
+        .filter(|v| rbac::truthy(v))
+        .cloned()
+    {
         return format!("username:{}", crate::backups::py_str(&u));
     }
     match crate::middleware::basic_credentials(cx) {
@@ -355,21 +460,42 @@ fn back() -> Resp {
 }
 
 fn group_value(g: &Group) -> Value {
-    Value::from_serialize(json!({"id": g.id, "tenant_values": g.tenant_values, "company_id": g.company_id, "description": g.description}))
+    Value::from_serialize(
+        json!({"id": g.id, "tenant_values": g.tenant_values, "company_id": g.company_id, "description": g.description}),
+    )
 }
 
 pub async fn tenantmap(cx: &mut Ctx) -> Result<Resp> {
     crate::auth_required!(cx);
-    let rows = db::all(&cx.app.db, sqlx::query(&format!("SELECT {COLUMNS} FROM global_mapping ORDER BY global_mapping.tenant_value"))).await?;
+    let rows = db::all(
+        &cx.app.db,
+        sqlx::query(&format!(
+            "SELECT {COLUMNS} FROM global_mapping ORDER BY global_mapping.tenant_value"
+        )),
+    )
+    .await?;
     let mappings: Vec<Value> = group_rows(&rows).iter().map(group_value).collect();
     let undo_available = active_undo_token(cx).is_some();
-    render_page(cx, 200, "tenantmap.html", vec![("mappings", Value::from(mappings)), ("undo_available", Value::from(undo_available))]).await
+    render_page(
+        cx,
+        200,
+        "tenantmap.html",
+        vec![
+            ("mappings", Value::from(mappings)),
+            ("undo_available", Value::from(undo_available)),
+        ],
+    )
+    .await
 }
 
 /// `request.form.get("tenant_values") or request.form.get("tenant_value")`, split into lines.
 fn form_aliases(cx: &mut Ctx) -> Vec<String> {
-    let raw = cx.form_get("tenant_values").filter(|v| !v.is_empty()).or_else(|| cx.form_get("tenant_value"));
-    raw.map(|v| splitlines(&v).into_iter().map(str::to_string).collect()).unwrap_or_default()
+    let raw = cx
+        .form_get("tenant_values")
+        .filter(|v| !v.is_empty())
+        .or_else(|| cx.form_get("tenant_value"));
+    raw.map(|v| splitlines(&v).into_iter().map(str::to_string).collect())
+        .unwrap_or_default()
 }
 
 pub async fn add_mapping(cx: &mut Ctx) -> Result<Resp> {
@@ -379,7 +505,14 @@ pub async fn add_mapping(cx: &mut Ctx) -> Result<Resp> {
     let description = cx.form_get("description");
     let staged: std::result::Result<Group, MapErr> = async {
         let mut tx = cx.app.db.begin().await?;
-        let g = create_group(&mut tx, &aliases, company.as_deref(), description.as_deref(), None).await?;
+        let g = create_group(
+            &mut tx,
+            &aliases,
+            company.as_deref(),
+            description.as_deref(),
+            None,
+        )
+        .await?;
         tx.commit().await?;
         Ok(g)
     }
@@ -387,14 +520,27 @@ pub async fn add_mapping(cx: &mut Ctx) -> Result<Resp> {
     match staged {
         Ok(g) => {
             bump_revision(cx).await;
-            let details = format!("Added global mapping: {} -> {}", alias_summary(&g.tenant_values), g.company_id);
+            let details = format!(
+                "Added global mapping: {} -> {}",
+                alias_summary(&g.tenant_values),
+                g.company_id
+            );
             crate::auth::audit(cx, "create_mapping", Some(&g.id), &details).await?;
-            cx.session.flash(&format!("Mapping with {} tenant value(s) added successfully.", g.tenant_values.len()), "message");
+            cx.session.flash(
+                &format!(
+                    "Mapping with {} tenant value(s) added successfully.",
+                    g.tenant_values.len()
+                ),
+                "message",
+            );
         }
         Err(MapErr::Validation(m)) => cx.session.flash(&m, "message"),
         Err(e) => {
             tracing::error!("Failed to add TenantMap group: {e:?}");
-            cx.session.flash("The mapping could not be added. Check for duplicate tenant values and try again.", "message");
+            cx.session.flash(
+                "The mapping could not be added. Check for duplicate tenant values and try again.",
+                "message",
+            );
         }
     }
     Ok(back())
@@ -409,14 +555,25 @@ pub async fn edit_mapping(cx: &mut Ctx) -> Result<Resp> {
     let staged: std::result::Result<Option<Group>, MapErr> = async {
         let mut tx = cx.app.db.begin().await?;
         let current = mapping_group_rows(&mut tx, &mapping_id).await?;
-        let Some(first) = current.first() else { return Ok(None) };
+        let Some(first) = current.first() else {
+            return Ok(None);
+        };
         let group_id = effective_group_id(first);
-        let (aliases, company_id, description) = normalize_input(&aliases, company.as_deref(), description.as_deref())?;
+        let (aliases, company_id, description) =
+            normalize_input(&aliases, company.as_deref(), description.as_deref())?;
         ensure_aliases_available(&mut tx, &aliases, Some(&group_id)).await?;
         for row in &current {
-            sqlx::query("DELETE FROM global_mapping WHERE id = $1").bind(row.id()).execute(&mut *tx).await?;
+            sqlx::query("DELETE FROM global_mapping WHERE id = $1")
+                .bind(row.id())
+                .execute(&mut *tx)
+                .await?;
         }
-        let g = Group { id: group_id, tenant_values: aliases, company_id, description };
+        let g = Group {
+            id: group_id,
+            tenant_values: aliases,
+            company_id,
+            description,
+        };
         add_group_rows(&mut tx, &g).await?;
         tx.commit().await?;
         Ok(Some(g))
@@ -426,9 +583,19 @@ pub async fn edit_mapping(cx: &mut Ctx) -> Result<Resp> {
         Ok(None) => cx.session.flash("Global mapping not found.", "message"),
         Ok(Some(g)) => {
             bump_revision(cx).await;
-            let details = format!("Updated global mapping: {} -> {}", alias_summary(&g.tenant_values), g.company_id);
+            let details = format!(
+                "Updated global mapping: {} -> {}",
+                alias_summary(&g.tenant_values),
+                g.company_id
+            );
             crate::auth::audit(cx, "update_mapping", Some(&g.id), &details).await?;
-            cx.session.flash(&format!("Mapping with {} tenant value(s) updated successfully.", g.tenant_values.len()), "message");
+            cx.session.flash(
+                &format!(
+                    "Mapping with {} tenant value(s) updated successfully.",
+                    g.tenant_values.len()
+                ),
+                "message",
+            );
         }
         Err(MapErr::Validation(m)) => cx.session.flash(&m, "message"),
         Err(e) => {
@@ -453,12 +620,25 @@ pub async fn delete_mapping(cx: &mut Ctx) -> Result<Resp> {
         }
         let g = group_rows(&rows).remove(0);
         for row in &rows {
-            sqlx::query("DELETE FROM global_mapping WHERE id = $1").bind(row.id()).execute(&mut *tx).await?;
+            sqlx::query("DELETE FROM global_mapping WHERE id = $1")
+                .bind(row.id())
+                .execute(&mut *tx)
+                .await?;
         }
         let token = store_undo(cx, &g, &owner).await?;
         undo_token = Some(token.clone());
-        let details = format!("Deleted global mapping for: {}", alias_summary(&g.tenant_values));
-        insert_audit(&mut *tx, &user, "delete_mapping", Some(&g.id), Some(&details)).await?;
+        let details = format!(
+            "Deleted global mapping for: {}",
+            alias_summary(&g.tenant_values)
+        );
+        insert_audit(
+            &mut *tx,
+            &user,
+            "delete_mapping",
+            Some(&g.id),
+            Some(&details),
+        )
+        .await?;
         tx.commit().await?;
         Ok(Some(token))
     }
@@ -468,7 +648,10 @@ pub async fn delete_mapping(cx: &mut Ctx) -> Result<Resp> {
         Ok(Some(token)) => {
             bump_revision(cx).await;
             cx.session.set(UNDO_TOKEN_KEY, Json::String(token));
-            cx.session.set(UNDO_EXPIRY_KEY, json!(crate::jobs::now_f64() + UNDO_TTL_SECONDS as f64));
+            cx.session.set(
+                UNDO_EXPIRY_KEY,
+                json!(crate::jobs::now_f64() + UNDO_TTL_SECONDS as f64),
+            );
         }
         Err(MapErr::UndoUnavailable) => {
             tracing::warn!("TenantMap deletion stopped because undo storage is unavailable");
@@ -479,7 +662,8 @@ pub async fn delete_mapping(cx: &mut Ctx) -> Result<Resp> {
                 discard_undo(cx, t).await;
             }
             tracing::error!("Failed to delete TenantMap group {mapping_id}: {e:?}");
-            cx.session.flash("The mapping could not be deleted. Try again.", "message");
+            cx.session
+                .flash("The mapping could not be deleted. Try again.", "message");
         }
     }
     Ok(back())
@@ -495,11 +679,30 @@ pub async fn undo_delete_mapping(cx: &mut Ctx) -> Result<Resp> {
     let owner = undo_owner_id(cx);
     let user = rbac::audit_user(cx);
     let staged: std::result::Result<Option<Group>, MapErr> = async {
-        let Some(snapshot) = load_undo(cx, &token, &owner).await? else { return Ok(None) };
+        let Some(snapshot) = load_undo(cx, &token, &owner).await? else {
+            return Ok(None);
+        };
         let mut tx = cx.app.db.begin().await?;
-        let g = create_group(&mut tx, &snapshot.tenant_values, Some(&snapshot.company_id), snapshot.description.as_deref(), Some(snapshot.id)).await?;
-        let details = format!("Restored deleted global mapping for: {}", alias_summary(&g.tenant_values));
-        insert_audit(&mut *tx, &user, "restore_mapping", Some(&g.id), Some(&details)).await?;
+        let g = create_group(
+            &mut tx,
+            &snapshot.tenant_values,
+            Some(&snapshot.company_id),
+            snapshot.description.as_deref(),
+            Some(snapshot.id),
+        )
+        .await?;
+        let details = format!(
+            "Restored deleted global mapping for: {}",
+            alias_summary(&g.tenant_values)
+        );
+        insert_audit(
+            &mut *tx,
+            &user,
+            "restore_mapping",
+            Some(&g.id),
+            Some(&details),
+        )
+        .await?;
         tx.commit().await?;
         Ok(Some(g))
     }
@@ -513,16 +716,31 @@ pub async fn undo_delete_mapping(cx: &mut Ctx) -> Result<Resp> {
             bump_revision(cx).await;
             discard_undo(cx, &token).await;
             clear_undo_session(cx);
-            cx.session.flash(&format!("Mapping with {} tenant value(s) restored.", g.tenant_values.len()), "message");
+            cx.session.flash(
+                &format!(
+                    "Mapping with {} tenant value(s) restored.",
+                    g.tenant_values.len()
+                ),
+                "message",
+            );
         }
-        Err(MapErr::Validation(m)) => cx.session.flash(&format!("The mapping could not be restored: {m}"), "message"),
+        Err(MapErr::Validation(m)) => cx.session.flash(
+            &format!("The mapping could not be restored: {m}"),
+            "message",
+        ),
         Err(MapErr::UndoUnavailable) => {
             tracing::warn!("TenantMap undo failed because undo storage is unavailable");
-            cx.session.flash("Undo is temporarily unavailable. Try again before the undo period expires.", "message");
+            cx.session.flash(
+                "Undo is temporarily unavailable. Try again before the undo period expires.",
+                "message",
+            );
         }
         Err(e) => {
             tracing::error!("Failed to restore deleted TenantMap group: {e:?}");
-            cx.session.flash("The mapping could not be restored. Try again before the undo period expires.", "message");
+            cx.session.flash(
+                "The mapping could not be restored. Try again before the undo period expires.",
+                "message",
+            );
         }
     }
     Ok(back())
@@ -536,9 +754,15 @@ mod tests {
     fn normalises_like_python() {
         let n = |s: &str| normalize_tenant_match_value(Some(s));
         assert_eq!(n("  Contoso.COM. "), "contoso.com");
-        assert_eq!(n("HTTPS://User@Sub.Example.COM:8443/path?q"), "sub.example.com");
+        assert_eq!(
+            n("HTTPS://User@Sub.Example.COM:8443/path?q"),
+            "sub.example.com"
+        );
         assert_eq!(n("alice@Mail.Example."), "mail.example");
-        assert_eq!(n("trusted.example@evil.example/x"), "trusted.example@evil.example/x");
+        assert_eq!(
+            n("trusted.example@evil.example/x"),
+            "trusted.example@evil.example/x"
+        );
         assert_eq!(n("a b@c.d"), "a b@c.d");
         assert_eq!(n("ＡＢＣ Corp"), "abc corp");
         assert_eq!(n("http://[::1"), "http://[::1");
@@ -551,12 +775,23 @@ mod tests {
 
     #[test]
     fn summary_and_undo_payload() {
-        let v: Vec<String> = ["a", "b", "c", "d", "e"].iter().map(|s| s.to_string()).collect();
+        let v: Vec<String> = ["a", "b", "c", "d", "e"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
         assert_eq!(alias_summary(&v), "a, b, c (+2 more)");
         assert_eq!(alias_summary(&v[..2]), "a, b");
-        let g = Group { id: "g1".into(), tenant_values: vec!["ü.example".into()], company_id: "C".into(), description: None };
+        let g = Group {
+            id: "g1".into(),
+            tenant_values: vec!["ü.example".into()],
+            company_id: "C".into(),
+            description: None,
+        };
         let p = undo_payload(&g, "user:1");
-        assert_eq!(p, r#"{"version":1,"owner_id":"user:1","original_mapping_id":"g1","tenant_values":["ü.example"],"company_id":"C","description":null}"#);
+        assert_eq!(
+            p,
+            r#"{"version":1,"owner_id":"user:1","original_mapping_id":"g1","tenant_values":["ü.example"],"company_id":"C","description":null}"#
+        );
         let back = parse_undo(p.as_bytes(), "user:1").expect("valid");
         assert_eq!(back.tenant_values, vec!["ü.example"]);
         assert!(parse_undo(p.as_bytes(), "user:2").is_none());

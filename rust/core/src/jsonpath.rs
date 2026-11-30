@@ -50,7 +50,11 @@ enum Tok {
 }
 
 fn is_id_start(c: char) -> bool {
-    c.is_ascii_alphabetic() || c == '_' || c == '@' || ('\u{4E00}'..='\u{9FA5}').contains(&c) || ('\u{1F600}'..='\u{1F64F}').contains(&c)
+    c.is_ascii_alphabetic()
+        || c == '_'
+        || c == '@'
+        || ('\u{4E00}'..='\u{9FA5}').contains(&c)
+        || ('\u{1F600}'..='\u{1F64F}').contains(&c)
 }
 
 fn is_id_char(c: char) -> bool {
@@ -101,9 +105,13 @@ fn lex(s: &str) -> Result<Vec<Tok>, String> {
             let mut value = String::new();
             i += 1;
             loop {
-                let Some(&d) = chars.get(i) else { return Err("Unexpected EOF in string literal".into()) };
+                let Some(&d) = chars.get(i) else {
+                    return Err("Unexpected EOF in string literal".into());
+                };
                 if d == '\\' {
-                    let Some(&e) = chars.get(i + 1) else { return Err("bad escape".into()) };
+                    let Some(&e) = chars.get(i + 1) else {
+                        return Err("bad escape".into());
+                    };
                     // `\\.` does not match a newline in PLY's regex.
                     if e == '\n' {
                         return Err("bad escape".into());
@@ -118,7 +126,11 @@ fn lex(s: &str) -> Result<Vec<Tok>, String> {
                     i += 1;
                 }
             }
-            out.push(if c == '`' { Tok::Named(value) } else { Tok::Id(value) });
+            out.push(if c == '`' {
+                Tok::Named(value)
+            } else {
+                Tok::Id(value)
+            });
             continue;
         }
         if "*.[]()$,:|&~".contains(c) {
@@ -158,7 +170,11 @@ impl Parser {
         t
     }
     fn expect(&mut self, c: char) -> Result<(), String> {
-        if self.next() == Some(Tok::Lit(c)) { Ok(()) } else { Err(format!("expected {c}")) }
+        if self.next() == Some(Tok::Lit(c)) {
+            Ok(())
+        } else {
+            Err(format!("expected {c}"))
+        }
     }
 
     fn expr(&mut self, min: u8) -> Result<Path, String> {
@@ -199,7 +215,9 @@ impl Parser {
                 Some(Tok::Id(s)) => out.push(s),
                 _ => return Err("expected field".into()),
             }
-            if self.peek() == Some(&Tok::Lit(',')) && matches!(self.toks.get(self.pos + 1), Some(Tok::Id(_))) {
+            if self.peek() == Some(&Tok::Lit(','))
+                && matches!(self.toks.get(self.pos + 1), Some(Tok::Id(_)))
+            {
                 self.pos += 1;
             } else {
                 return Ok(out);
@@ -307,11 +325,20 @@ pub fn parse(s: &str) -> Result<Path, String> {
 
 /// `path.find(data)`; Err where jsonpath-ng raises (`parent` of the root, `&`).
 pub fn find<'a>(path: &Path, data: &'a Json) -> Result<Vec<Rc<Datum<'a>>>, String> {
-    find_in(path, Rc::new(Datum { value: data, context: None }))
+    find_in(
+        path,
+        Rc::new(Datum {
+            value: data,
+            context: None,
+        }),
+    )
 }
 
 fn child<'a>(value: &'a Json, ctx: &Rc<Datum<'a>>) -> Rc<Datum<'a>> {
-    Rc::new(Datum { value, context: Some(ctx.clone()) })
+    Rc::new(Datum {
+        value,
+        context: Some(ctx.clone()),
+    })
 }
 
 fn find_in<'a>(path: &Path, d: Rc<Datum<'a>>) -> Result<Vec<Rc<Datum<'a>>>, String> {
@@ -321,12 +348,18 @@ fn find_in<'a>(path: &Path, d: Rc<Datum<'a>>) -> Result<Vec<Rc<Datum<'a>>>, Stri
             while let Some(c) = cur.context.clone() {
                 cur = c;
             }
-            vec![Rc::new(Datum { value: cur.value, context: None })]
+            vec![Rc::new(Datum {
+                value: cur.value,
+                context: None,
+            })]
         }
         Path::This => vec![d],
         Path::Parent => vec![d.context.clone().ok_or("AssertionError")?],
         Path::Fields(names) => match d.value {
-            Json::Object(m) => names.iter().filter_map(|n| m.get(n).map(|v| child(v, &d))).collect(),
+            Json::Object(m) => names
+                .iter()
+                .filter_map(|n| m.get(n).map(|v| child(v, &d)))
+                .collect(),
             _ => vec![],
         },
         Path::Wildcard => match d.value {
@@ -339,13 +372,25 @@ fn find_in<'a>(path: &Path, d: Rc<Datum<'a>>) -> Result<Vec<Rc<Datum<'a>>>, Stri
                 let len = a.len() as i64;
                 idx.iter()
                     .filter(|i| !a.is_empty() && -len <= **i && **i < len)
-                    .map(|i| child(&a[if *i < 0 { (len + i) as usize } else { *i as usize }], &d))
+                    .map(|i| {
+                        child(
+                            &a[if *i < 0 {
+                                (len + i) as usize
+                            } else {
+                                *i as usize
+                            }],
+                            &d,
+                        )
+                    })
                     .collect()
             }
             _ => vec![],
         },
         Path::Slice(start, end, step) => match d.value {
-            Json::Array(a) if *step != Some(0) => slice_indices(a.len(), *start, *end, *step).into_iter().map(|i| child(&a[i], &d)).collect(),
+            Json::Array(a) if *step != Some(0) => slice_indices(a.len(), *start, *end, *step)
+                .into_iter()
+                .map(|i| child(&a[i], &d))
+                .collect(),
             _ => vec![],
         },
         Path::Child(l, r) => {
@@ -397,20 +442,37 @@ fn find_in<'a>(path: &Path, d: Rc<Datum<'a>>) -> Result<Vec<Rc<Datum<'a>>>, Stri
 }
 
 /// Python `range(0, len)[start:end:step]`.
-fn slice_indices(len: usize, start: Option<i64>, end: Option<i64>, step: Option<i64>) -> Vec<usize> {
+fn slice_indices(
+    len: usize,
+    start: Option<i64>,
+    end: Option<i64>,
+    step: Option<i64>,
+) -> Vec<usize> {
     let len = len as i64;
     let step = step.unwrap_or(1);
     let clamp = |v: i64, lo: i64, hi: i64| v.max(lo).min(hi);
-    let norm = |v: i64, lo: i64, hi: i64| if v < 0 { clamp(v + len, lo, hi) } else { clamp(v, lo, hi) };
+    let norm = |v: i64, lo: i64, hi: i64| {
+        if v < 0 {
+            clamp(v + len, lo, hi)
+        } else {
+            clamp(v, lo, hi)
+        }
+    };
     let mut out = Vec::new();
     if step > 0 {
-        let (mut i, e) = (start.map_or(0, |s| norm(s, 0, len)), end.map_or(len, |e| norm(e, 0, len)));
+        let (mut i, e) = (
+            start.map_or(0, |s| norm(s, 0, len)),
+            end.map_or(len, |e| norm(e, 0, len)),
+        );
         while i < e {
             out.push(i as usize);
             i += step;
         }
     } else {
-        let (mut i, e) = (start.map_or(len - 1, |s| norm(s, -1, len - 1)), end.map_or(-1, |e| norm(e, -1, len - 1)));
+        let (mut i, e) = (
+            start.map_or(len - 1, |s| norm(s, -1, len - 1)),
+            end.map_or(-1, |e| norm(e, -1, len - 1)),
+        );
         while i > e {
             out.push(i as usize);
             i += step;
@@ -471,7 +533,13 @@ pub fn py_repr(v: &Json) -> String {
         }
         Json::String(s) => crate::pyrepr::repr_str(s),
         Json::Array(a) => format!("[{}]", a.iter().map(py_repr).collect::<Vec<_>>().join(", ")),
-        Json::Object(m) => format!("{{{}}}", m.iter().map(|(k, v)| format!("{}: {}", crate::pyrepr::repr_str(k), py_repr(v))).collect::<Vec<_>>().join(", ")),
+        Json::Object(m) => format!(
+            "{{{}}}",
+            m.iter()
+                .map(|(k, v)| format!("{}: {}", crate::pyrepr::repr_str(k), py_repr(v)))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
     }
 }
 
@@ -487,14 +555,17 @@ pub fn truthy(v: &Json) -> bool {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
 
     fn vals(path: &str, data: &Json) -> Vec<Json> {
-        find(&parse(path).unwrap(), data).unwrap().into_iter().map(|m| m.value.clone()).collect()
+        find(&parse(path).unwrap(), data)
+            .unwrap()
+            .into_iter()
+            .map(|m| m.value.clone())
+            .collect()
     }
 
     #[test]
@@ -506,7 +577,10 @@ mod tests {
         assert_eq!(vals("$.a.b[*]", &d).len(), 3);
         assert_eq!(vals("$.a.b[0:2]", &d), vec![json!(1), json!(2)]);
         assert_eq!(vals("$..c", &d), vec![json!(3)]);
-        assert_eq!(vals("$.Results[*].S", &d), vec![json!("high"), json!("low")]);
+        assert_eq!(
+            vals("$.Results[*].S", &d),
+            vec![json!("high"), json!("low")]
+        );
         assert_eq!(vals("$.x-y", &d), vec![json!(5)]);
         assert_eq!(vals("$['a'].b[1]", &d), vec![json!(2)]);
         assert_eq!(vals("$.*", &d).len(), 4);
@@ -518,9 +592,21 @@ mod tests {
         assert_eq!(resolve(&d, "monitor.name"), None);
         // match.context is the containing object; the same object for sibling fields.
         let m = find(&parse("$.Results[*].S").unwrap(), &d).unwrap();
-        assert!(std::ptr::eq(m[0].context_value().unwrap(), &d["Results"][0]));
+        assert!(std::ptr::eq(
+            m[0].context_value().unwrap(),
+            &d["Results"][0]
+        ));
         // Precedence: '|' binds tighter than '.', brackets bind tightest.
-        assert_eq!(parse("a.b|c").unwrap(), Path::Child(Box::new(Path::Fields(vec!["a".into()])), Box::new(Path::Union(Box::new(Path::Fields(vec!["b".into()])), Box::new(Path::Fields(vec!["c".into()]))))));
+        assert_eq!(
+            parse("a.b|c").unwrap(),
+            Path::Child(
+                Box::new(Path::Fields(vec!["a".into()])),
+                Box::new(Path::Union(
+                    Box::new(Path::Fields(vec!["b".into()])),
+                    Box::new(Path::Fields(vec!["c".into()]))
+                ))
+            )
+        );
         assert_eq!(slice_indices(5, None, None, Some(-2)), vec![4, 2, 0]);
         assert_eq!(slice_indices(5, Some(-2), None, None), vec![3, 4]);
     }
