@@ -16,11 +16,67 @@ fn sent_to_original(unit: &str) -> bool {
     std::env::var(format!("RUST_ANYTHING_UNIT_{unit}")).is_ok_and(|v| v == "original")
 }
 
+/// The parameters of `route` (`/users/{id}`, `/files/{*rest}`) in `path`, percent-decoded; one
+/// whose escapes are not UTF-8 stays as sent.
+fn path_params(route: &str, path: &str) -> HashMap<String, String> {
+    let mut out = HashMap::new();
+    let mut segments = path.trim_start_matches('/').split('/');
+    for part in route.trim_start_matches('/').split('/') {
+        if let Some(name) = part.strip_prefix("{*").and_then(|p| p.strip_suffix('}')) {
+            let rest: Vec<&str> = segments.by_ref().collect();
+            out.insert(name.to_string(), decode(&rest.join("/")));
+            break;
+        }
+        let segment = segments.next().unwrap_or_default();
+        if let Some(name) = part.strip_prefix('{').and_then(|p| p.strip_suffix('}')) {
+            out.insert(name.to_string(), decode(segment));
+        }
+    }
+    out
+}
+
+fn decode(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        let hex = |at: usize| bytes.get(at).and_then(|b| char::from(*b).to_digit(16));
+        if bytes[i] == b'%'
+            && let (Some(high), Some(low)) = (hex(i + 1), hex(i + 2))
+        {
+            out.push((high * 16 + low) as u8);
+            i += 3;
+        } else {
+            out.push(bytes[i]);
+            i += 1;
+        }
+    }
+    String::from_utf8(out).unwrap_or_else(|_| text.to_string())
+}
+
 pub fn router() -> Router<Original> {
     Router::new()
-        .route("/health", any(route_0))
-        .route("/login", any(route_1))
-        .route("/readyz", any(route_2))
+        .route("/endpoint/archive/{config_id}", any(route_0))
+        .route("/endpoint/bulk/archive", any(route_1))
+        .route("/endpoint/bulk/export", any(route_2))
+        .route("/endpoint/bulk/pause", any(route_3))
+        .route("/endpoint/bulk/resume", any(route_4))
+        .route("/endpoint/bulk/update", any(route_5))
+        .route("/endpoint/clone/{config_id}", any(route_6))
+        .route("/endpoint/edit/{config_id}", any(route_7))
+        .route("/endpoint/export/{config_id}", any(route_8))
+        .route("/endpoint/import", any(route_9))
+        .route("/endpoint/new", any(route_10))
+        .route("/endpoint/quick-update/{config_id}", any(route_11))
+        .route("/endpoint/reorder", any(route_12))
+        .route("/endpoint/restore/{config_id}", any(route_13))
+        .route("/endpoint/rotate-token/{config_id}", any(route_14))
+        .route("/endpoint/toggle-pin/{config_id}", any(route_15))
+        .route("/endpoint/toggle/{config_id}", any(route_16))
+        .route("/endpoint/token/{config_id}", any(route_17))
+        .route("/health", any(route_18))
+        .route("/login", any(route_19))
+        .route("/readyz", any(route_20))
         .fallback(original::proxy)
 }
 
@@ -28,17 +84,193 @@ async fn route_0(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
-    hookwise_core::handle("/health", HashMap::new(), req).await
+    hookwise_core::handle(
+        "/endpoint/archive/{config_id}",
+        path_params("/endpoint/archive/{config_id}", req.uri().path()),
+        req,
+    )
+    .await
 }
 
 async fn route_1(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
-    hookwise_core::handle("/login", HashMap::new(), req).await
+    hookwise_core::handle("/endpoint/bulk/archive", HashMap::new(), req).await
 }
 
 async fn route_2(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle("/endpoint/bulk/export", HashMap::new(), req).await
+}
+
+async fn route_3(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle("/endpoint/bulk/pause", HashMap::new(), req).await
+}
+
+async fn route_4(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle("/endpoint/bulk/resume", HashMap::new(), req).await
+}
+
+async fn route_5(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle("/endpoint/bulk/update", HashMap::new(), req).await
+}
+
+async fn route_6(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle(
+        "/endpoint/clone/{config_id}",
+        path_params("/endpoint/clone/{config_id}", req.uri().path()),
+        req,
+    )
+    .await
+}
+
+async fn route_7(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle(
+        "/endpoint/edit/{config_id}",
+        path_params("/endpoint/edit/{config_id}", req.uri().path()),
+        req,
+    )
+    .await
+}
+
+async fn route_8(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle(
+        "/endpoint/export/{config_id}",
+        path_params("/endpoint/export/{config_id}", req.uri().path()),
+        req,
+    )
+    .await
+}
+
+async fn route_9(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle("/endpoint/import", HashMap::new(), req).await
+}
+
+async fn route_10(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle("/endpoint/new", HashMap::new(), req).await
+}
+
+async fn route_11(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle(
+        "/endpoint/quick-update/{config_id}",
+        path_params("/endpoint/quick-update/{config_id}", req.uri().path()),
+        req,
+    )
+    .await
+}
+
+async fn route_12(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle("/endpoint/reorder", HashMap::new(), req).await
+}
+
+async fn route_13(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle(
+        "/endpoint/restore/{config_id}",
+        path_params("/endpoint/restore/{config_id}", req.uri().path()),
+        req,
+    )
+    .await
+}
+
+async fn route_14(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle(
+        "/endpoint/rotate-token/{config_id}",
+        path_params("/endpoint/rotate-token/{config_id}", req.uri().path()),
+        req,
+    )
+    .await
+}
+
+async fn route_15(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle(
+        "/endpoint/toggle-pin/{config_id}",
+        path_params("/endpoint/toggle-pin/{config_id}", req.uri().path()),
+        req,
+    )
+    .await
+}
+
+async fn route_16(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle(
+        "/endpoint/toggle/{config_id}",
+        path_params("/endpoint/toggle/{config_id}", req.uri().path()),
+        req,
+    )
+    .await
+}
+
+async fn route_17(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle(
+        "/endpoint/token/{config_id}",
+        path_params("/endpoint/token/{config_id}", req.uri().path()),
+        req,
+    )
+    .await
+}
+
+async fn route_18(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle("/health", HashMap::new(), req).await
+}
+
+async fn route_19(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle("/login", HashMap::new(), req).await
+}
+
+async fn route_20(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }

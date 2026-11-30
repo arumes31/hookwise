@@ -13,7 +13,7 @@ anyhow = "1"
 axum = { version = "0.8", features = ["macros"] }
 base64 = "0.22"
 chrono = { version = "0.4", features = ["serde"] }
-flate2 = "1"
+flate2 = { version = "1", default-features = false, features = ["zlib"] }  # C zlib: compressed session cookies byte-identical to Python
 fernet = { version = "0.2", default-features = false, features = ["rustcrypto"] }
 scrypt = { version = "0.11", default-features = false }
 pbkdf2 = { version = "0.12", features = ["hmac"] }

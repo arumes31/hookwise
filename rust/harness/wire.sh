@@ -2,7 +2,7 @@
 # Wire every endpoint listed in wired/*.txt to hookwise-core (paths from research/url_map.tsv).
 set -e
 cd /src
-args=$(cat rust/harness/wired/*.txt | grep -v '^#' | grep -v '^[[:space:]]*$' | while read -r ep; do
+args=$(cat rust/harness/wired/*.txt | tr -d '\r' | grep -v '^#' | grep -v '^[[:space:]]*$' | while read -r ep; do
   awk -F'\t' -v ep="$ep" '$1 == ep { print $2 }' rust/research/url_map.tsv
 done | sed -E 's/<path:([a-z_]+)>/{*\1}/g; s/<(int:)?([a-z_]+)>/{\2}/g' | sort -u | sed 's/^/--route /' | tr '\n' ' ')
 # shellcheck disable=SC2086

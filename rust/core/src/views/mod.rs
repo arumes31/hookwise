@@ -2,6 +2,7 @@
 
 pub mod dashboard;
 pub mod endpoints;
+pub mod endpoints_bulk;
 pub mod forwarding;
 pub mod history;
 pub mod ingest;

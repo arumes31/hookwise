@@ -31,6 +31,7 @@ USERS = {  # username: (password, legacy role)
     "viewer": ("harness-viewer-pass", "viewer"),
 }
 CONFIG_IDS = ["cfg-alpha-0000000000000000000000000000000000000000000000000001", "cfg-bravo-0000000000000000000000000000000000000000000000000002"]
+ENDPOINT_IDS = {name: f"cfg-{name}-".ljust(63, "0") + str(n) for n, name in [(3, "charlie"), (4, "delta"), (5, "echo")]}
 
 
 def sh(*cmd: str, **kw) -> None:
@@ -50,7 +51,7 @@ def migrate_and_seed() -> None:
 
     from hookwise import create_app
     from hookwise.extensions import db
-    from hookwise.models import User, WebhookConfig, WebhookLog
+    from hookwise.models import CustomerWebhook, EndpointTag, User, WebhookConfig, WebhookLog
 
     app = create_app()
     now = datetime.now(timezone.utc)
@@ -68,6 +69,20 @@ def migrate_and_seed() -> None:
                                                          "overrides": {"priority": "Priority 1"}, "stop_processing": True}]))
         db.session.add_all([alpha, bravo])
         db.session.flush()
+        # Endpoint-management fixtures (cases/endpoints.py mutates only these).
+        charlie = WebhookConfig(id=ENDPOINT_IDS["charlie"], name="Charlie edit", bearer_token="charlie-bearer-token-0003",
+                                bearer_token_last4="0003", customer_id_default="ACME", board="Service Board", status="New",
+                                priority="Priority 2", hmac_secret="charlie-hmac-secret", display_order=3,
+                                json_mapping=json.dumps({"summary": "$.title"}), maintenance_windows="[]",
+                                ai_prompt_template="Explain <it> & fix", tags=[EndpointTag(name="prod"), EndpointTag(name="db")])
+        delta = WebhookConfig(id=ENDPOINT_IDS["delta"], name="Delta archived", bearer_token="delta-bearer-token-0004",
+                              is_enabled=False, display_order=4, archived_at=now - timedelta(days=1))
+        echo = WebhookConfig(id=ENDPOINT_IDS["echo"], name="Echo rotate", bearer_token="echo-bearer-token-0005", display_order=5)
+        db.session.add_all([charlie, delta, echo])
+        db.session.flush()
+        db.session.add(CustomerWebhook(name="Charlie SOC", config_id=ENDPOINT_IDS["charlie"], company_id="ACME",
+                                       target_url="https://soc.example.com/hook", score_path="$.score", minimum_score=5.0,
+                                       severity_path="$.severity"))
         for i, (status, action) in enumerate([("processed", "create"), ("failed", None), ("dlq", None)]):
             db.session.add(WebhookLog(config_id=CONFIG_IDS[0], request_id=f"req-{i:04d}",
                                       payload=json.dumps({"heartbeat": {"status": i % 2}, "monitor": {"name": f"web-{i}"}, "msg": "Ünïcødé ✓"}),
