@@ -16,6 +16,7 @@ pub mod live;
 pub mod metrics;
 pub mod limiter;
 pub mod middleware;
+pub mod migrate;
 pub mod models;
 pub mod multipart;
 pub mod netutil;
