@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use axum::Router;
 use axum::extract::{Request, State};
 use axum::response::Response;
-use axum::routing::{any, get};
+use axum::routing::any;
 
 use crate::original::{self, Original};
 
@@ -18,9 +18,9 @@ fn sent_to_original(unit: &str) -> bool {
 
 pub fn router() -> Router<Original> {
     Router::new()
-        .route("/health", get(route_0).fallback(original::proxy))
-        .route("/login", any(route_2))
-        .route("/readyz", get(route_1).fallback(original::proxy))
+        .route("/health", any(route_0))
+        .route("/login", any(route_1))
+        .route("/readyz", any(route_2))
         .fallback(original::proxy)
 }
 
@@ -28,19 +28,19 @@ async fn route_0(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
-    hookwise_core::handle("GET /health", HashMap::new(), req).await
+    hookwise_core::handle("/health", HashMap::new(), req).await
 }
 
 async fn route_1(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
-    hookwise_core::handle("GET /readyz", HashMap::new(), req).await
+    hookwise_core::handle("/login", HashMap::new(), req).await
 }
 
 async fn route_2(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
-    hookwise_core::handle("/login", HashMap::new(), req).await
+    hookwise_core::handle("/readyz", HashMap::new(), req).await
 }

@@ -20,6 +20,8 @@ with open(HERE / "inputs.jsonl", "w", encoding="utf-8") as out:
         if "json" in case:
             item["body"] = json.dumps(case["json"])
             headers.setdefault("Content-Type", "application/json")
+        elif "body" in case:
+            item["body"] = case["body"]
         elif "form" in case:
             from urllib.parse import urlencode
             item["body"] = urlencode(case["form"])

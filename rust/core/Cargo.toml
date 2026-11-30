@@ -21,6 +21,7 @@ bytes = "1"
 base32 = "0.5"
 qrcode = { version = "0.14", default-features = false }
 hex = "0.4"
+indexmap = "2"
 hmac = "0.12"
 minijinja = { version = "2", features = ["loader", "json", "urlencode", "preserve_order", "builtins"] }
 minijinja-contrib = { version = "2", features = ["pycompat"] }

@@ -9,9 +9,9 @@
       "path": "../core",
       "commands": [],
       "routes": [
-        "GET /health",
-        "GET /readyz",
-        "/login"
+        "/health",
+        "/login",
+        "/readyz"
       ],
       "switch": "RUST_ANYTHING_UNIT_HOOKWISE_CORE"
     }

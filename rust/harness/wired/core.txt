@@ -1,0 +1,4 @@
+# Flask endpoints answered by hookwise-core (one file per module); wire.sh turns them into routes.
+main.health
+main.readyz
+main.login

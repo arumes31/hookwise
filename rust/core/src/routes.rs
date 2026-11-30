@@ -196,7 +196,17 @@ pub async fn dispatch(endpoint: &str, cx: &mut Ctx) -> Result<Resp> {
         "main.health" => crate::health::health(cx).await,
         "main.readyz" => crate::health::readyz(cx).await,
         "main.login" => crate::auth::login(cx).await,
-        _ => Err(Fail::Error(anyhow::anyhow!("{endpoint} is not ported yet"))),
+        "main.logout" => crate::auth::logout(cx).await,
+        "main.setup_2fa" => crate::auth::setup_2fa(cx).await,
+        "main.disable_2fa" => crate::auth::disable_2fa(cx).await,
+        "main.account_settings" => crate::auth::account_settings(cx).await,
+        "main.change_own_password" => crate::auth::change_own_password(cx).await,
+        "main.revoke_own_session" => crate::auth::revoke_own_session(cx).await,
+        "main.revoke_other_own_sessions" => crate::auth::revoke_other_own_sessions(cx).await,
+        _ => match crate::views::dispatch(endpoint, cx).await {
+            Some(r) => r,
+            None => Err(Fail::Error(anyhow::anyhow!("{endpoint} is not ported yet"))),
+        },
     }
 }
 
