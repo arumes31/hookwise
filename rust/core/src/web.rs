@@ -98,6 +98,8 @@ pub struct Ctx {
     pub request_scoped_auth: bool,
     pub permissions_epoch: Option<Option<i64>>,
     pub form_cache: Option<Vec<(String, String)>>,
+    /// flask-limiter conditional deductions: (limit, key parts, deduct on 401/403 vs otherwise).
+    pub deductions: Vec<(crate::limiter::Limit, Vec<String>, bool)>,
 }
 
 impl Ctx {
@@ -412,10 +414,12 @@ pub async fn handle(app: Arc<App>, req: axum::extract::Request) -> Response {
         request_scoped_auth: false,
         permissions_epoch: None,
         form_cache: None,
+        deductions: Vec::new(),
     };
     crate::proxyfix::apply(&mut cx);
     let is_head = cx.method == Method::HEAD;
     let mut resp = cycle(&mut cx, too_large).await;
+    crate::views::ingest::deduct(&cx, resp.status).await;
     after_request(&mut cx, &mut resp);
     save_session(&mut cx, &mut resp);
     into_axum(resp, is_head)

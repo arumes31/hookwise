@@ -70,9 +70,12 @@ pub async fn check_request(cx: &mut Ctx) -> Result<Option<Resp>> {
     if cx.session.contains("user_id") && !sensitive {
         return Ok(None);
     }
-    if crate::routes::limiter_exempt(endpoint) || endpoint == "main.dynamic_webhook" {
-        // The ingest route applies its own decorated limits inside the view (webhook.rs).
+    if crate::routes::limiter_exempt(endpoint) {
         return Ok(None);
+    }
+    if endpoint == "main.dynamic_webhook" {
+        // Two decorated limits, tested now and deducted by response status afterwards.
+        return if crate::views::ingest::check_limits(cx).await? { Ok(None) } else { Err(Fail::Abort(429)) };
     }
     let ip = cx.remote_addr.clone();
     let mut ok = true;

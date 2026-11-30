@@ -2,3 +2,10 @@
 main.health
 main.readyz
 main.login
+main.logout
+main.setup_2fa
+main.disable_2fa
+main.account_settings
+main.change_own_password
+main.revoke_own_session
+main.revoke_other_own_sessions
