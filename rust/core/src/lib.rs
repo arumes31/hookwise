@@ -8,6 +8,7 @@ pub mod crypto;
 pub mod db;
 pub mod entra;
 pub mod flask_session;
+pub mod forwarding;
 pub mod health;
 pub mod jobs;
 pub mod limiter;
