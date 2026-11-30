@@ -2,6 +2,9 @@
 method = "GET"
 path = "/login"
 
+[request.headers]
+User-Agent = "hookwise-harness/1"
+
 [response]
 status = 200
 optional_headers = []

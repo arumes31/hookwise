@@ -1,0 +1,71 @@
+# Rust port map
+
+Goal: replace the Python app (Flask web, Celery worker and beat, CLI) with one Rust binary, in place, with no data
+loss and no behaviour change (ADR-001..009 in [DECISIONS.md](DECISIONS.md)). Workflow:
+[rust-anything whole-app](https://github.com/erkamyaman/rust-anything/blob/main/skills/rust-anything/whole-app.md).
+
+Facts: [research/contract-inventory.md](research/contract-inventory.md) (routes, tasks, env, integrations),
+[research/stored-data-compat.md](research/stored-data-compat.md) (formats that must stay byte-compatible).
+
+## How to run the harness
+
+```sh
+docker build -t hookwise-ra -f rust/harness/toolbox.Dockerfile .
+docker compose -f rust/harness/compose.yml up -d pg redis --wait
+docker compose -f rust/harness/compose.yml run --rm toolbox sh rust/harness/record.sh   # fixture + record original
+docker compose -f rust/harness/compose.yml run --rm toolbox rust-anything app replay .   # front door
+```
+
+Cases live in `rust/harness/cases.py` (requests, as which fixture user). Each case compares status, headers, body, the
+full DB state, the app's Redis keys, queued jobs (task + args, queue-format neutral) and outbound HTTP.
+Record and replay must run in the same session: fixture times are relative to now and cookies expire after 31 days.
+
+## Units (state: open | claimed by <session> <date> | done)
+
+Wave 0: foundation (no routes yet)
+| Unit | State | Notes |
+|---|---|---|
+| harness: cover every route in contract-inventory section 2, incl. error paths and each permission level | open | 13 cases now |
+| harness: worker cases (each Celery task and beat job run once against the fixture, CW/Ollama via effect sink with canned responses) | open | |
+| app skeleton: axum + tokio, config from env (same names/defaults), sqlx pool, Redis, alembic head check | open | rename binary `run-original` -> `hookwise` |
+| pycompat: Python json.dumps / Flask jsonify bytes, str()/repr of JSON values, isoformat, casefold/NFKC, fnmatch | open | foundation for ADR-008 |
+| flask session cookie + Flask-WTF CSRF (ADR-009) | open | itsdangerous, TaggedJSON |
+| crypto: Fernet/MultiFernet, werkzeug scrypt + pbkdf2, TOTP | open | |
+| templates: minijinja over templates/ unchanged + Flask globals (url_for, csrf_token, static_asset, flashes, ...) | open | |
+| middleware: security headers, maintenance mode, limiter (fixed window), error pages, body limit, ProxyFix | open | |
+
+Wave 1: auth
+| login / 2FA / logout / account | open | |
+| session registry (user_sessions.py) | open | |
+| RBAC resolver, epoch, route guard, hard checks, schema bridge DDL | open | |
+| Basic auth, trusted IPs | open | |
+| Entra (MSAL auth-code + PKCE) | open | |
+
+Wave 2: ingest
+| /w/<id>: bearer, HMAC + nonce, IP allow-list, rate limits, outbox | open | |
+| routing: jsonpath-ng semantics, PCRE2 (ADR-005), templates, mask_secrets | open | |
+
+Wave 3: worker
+| job queue + worker + beat (same intervals) | open | |
+| process_webhook / handle_webhook_logic + ConnectWise client + LLM | open | biggest unit (tasks.py:1711-2351) |
+| cleanup_logs, verify_endpoint_health, check_webhook_timeouts, outbox dispatch | open | |
+| customer webhooks delivery (pinned DNS, signing) + PagerDuty | open | |
+
+Wave 4: UI and API routes (by module: endpoints, history/history_ops, dashboard, activity, settings/admin, users/roles,
+tenantmap, customer_webhooks, backup/restore, delivery/dry-run, health/metrics, connectwise lookups) | open | |
+
+Wave 5: Socket.IO live feed (socketioxide) | open | |
+
+Wave 6: ship
+| migrations as sqlx SQL with alembic_version bookkeeping (ADR-006) + schema-equality CI | open | |
+| CLI subcommands (ADR-007), Dockerfile, compose files, healthchecks, CHANGELOG/README | open | |
+| `rust/cutover.sh`: drain queue, pg_dump, head check, PCRE2 rule check (ADR-005), start Rust | open | |
+| acceptance on a Python-populated DB: old password logs in, old backup restores, rules match | open | |
+
+## Open questions
+
+- None blocking wave 0.
+
+## Out of scope
+
+- Celery message compatibility (ADR-003), Python-era bugs are kept as-is (see quirks in contract-inventory.md).

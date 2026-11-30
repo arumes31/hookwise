@@ -10,7 +10,7 @@ cookies = json.loads((HERE / "cookies.json").read_text(encoding="utf-8"))
 
 with open(HERE / "inputs.jsonl", "w", encoding="utf-8") as out:
     for case in CASES:
-        headers = dict(case.get("headers", {}))
+        headers = {"User-Agent": "hookwise-harness/1", **case.get("headers", {})}
         user = case.get("as")
         if user:
             headers["Cookie"] = cookies[user]["cookie"]

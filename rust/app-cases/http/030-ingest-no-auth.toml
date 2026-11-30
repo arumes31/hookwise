@@ -5,6 +5,7 @@ body = '{"heartbeat": {"status": 0}}'
 
 [request.headers]
 Content-Type = "application/json"
+User-Agent = "hookwise-harness/1"
 
 [response]
 status = 401

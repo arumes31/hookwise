@@ -2,6 +2,9 @@
 method = "GET"
 path = "/api/stats"
 
+[request.headers]
+User-Agent = "hookwise-harness/1"
+
 [response]
 status = 401
 optional_headers = []

@@ -9,5 +9,5 @@ rust-anything app record . --http --no-traps \
   --ready "GET /health" \
   --db-reset "sh /src/rust/harness/reset.sh" --db-dump "sh /src/rust/harness/dump.sh" \
   --effects http --effect-env CW_URL=http-url --effect-env OLLAMA_HOST=http-url \
-  --normalize timestamps --normalize uuids \
+  --normalize timestamps --normalize uuids --normalize 'minute-key=\b20[0-9]{10}\b' \
   -- sh rust/harness/run-original.sh "$@"

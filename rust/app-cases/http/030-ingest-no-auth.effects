@@ -64,15 +64,15 @@ c7e9f1a3b5d7
 ## table saved_history_search
 ## table ticket_operation
 ## table user
-<uuid>	admin	scrypt:32768:8:1$XyR9bUhDYbaPuwQv$36856d23350880883723218be799da2d033095dd79aed324e9e4febb723d956d45869310dfa78ee3f58c8a7b665bbc81b709b51b0284fa2cccd4359a032c2f0d	\N	False	admin	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
-<uuid>	operator	scrypt:32768:8:1$JgDySuuYSoDvYVhB$c8cb76a53c9583dcc298fc54ebd4502a8efb4d80a4b4fa3b99baa684b9e28d8cde97b8c19ec0c9cde28656430a2826951be7a441f0f53f13a9fcf8a8afe894f9	\N	False	user	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
-<uuid>	viewer	scrypt:32768:8:1$Tj1YFMcnYRqWPab6$a171200e4841bda20ac123abb55b41bd8c40990e69cbe7f4c86b3fa7f7d99d2791de0c741cfaafd57821b10f53292cbef716ab11ae1ef7a5b3f7fec90d1aad3b	\N	False	viewer	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
+<uuid>	admin	scrypt:32768:8:1$EaTAn9Cz7R9mOthR$04d1b59f849fe0abdd5598b7c2c2fd8c8200c7dcfbbb43148024123edf9aa05f973e5bcaf60721fede3b2032fc004a4afe507fd3058e55f5f6cabf012cd12ff9	\N	False	admin	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
+<uuid>	operator	scrypt:32768:8:1$oBTOQbtRRCKnHQtg$7d3b76feb77c2f6062588d560f1270647cde2034a5aafa9a2b9c4034e07ed76550d31eb8534898851eeb7e40eac3eac4e2d2b2d53336da990e5bb7438ffdc6b5	\N	False	user	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
+<uuid>	viewer	scrypt:32768:8:1$ulyxx2uJsxuGA9Vh$9dbce0fcde100d2eb3a97990302214ba5d9d175bb78ba2eeba6df81867d0b5eb266a1675cbc59287258849aa42f7bc6528f4d42a44fed17d4f274c36b89f337e	\N	False	viewer	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
 ## table user_preference
 ## table webhook_config
 cfg-alpha-0000000000000000000000000000000000000000000000000001	Alpha uptime	fernet(alpha-bearer-token-0001)	ACME	Service Board	New	\N	\N	\N	Priority 3	heartbeat.status	0	1	\N	\N	\N	\N	\N	\N	<ts>	\N	True	False	\N	\N	False	1	\N	False	True	False	OK	\N	\N	\N	\N	False	24	\N	\N	\N	60	True	5	1	300	False	\N	\N	60	\N	False	\N	\N	\N	True	True
 cfg-bravo-0000000000000000000000000000000000000000000000000002	Bravo backups	fernet(bravo-bearer-token-0002)	\N	\N	\N	\N	\N	\N	\N	heartbeat.status	0	1	\N	\N	[{"path": "$.monitor.name", "regex": "^db-(?=prod)", "overrides": {"priority": "Priority 1"}, "stop_processing": true}]	\N	10.0.0.0/8	\N	<ts>	\N	True	False	\N	\N	False	2	\N	False	True	False	OK	\N	\N	\N	\N	False	24	\N	\N	\N	60	True	5	1	300	False	\N	\N	60	\N	False	\N	\N	\N	True	True
 ## table webhook_log
-<uuid>	cfg-alpha-0000000000000000000000000000000000000000000000000001	<uuid>	{"rejected_body_sha256": "cb755fc252d5f15a58e660e781a8099fa5e0f3d84fba9d0f0356f6020a2cdf99", "rejected_body_bytes": 28, "preview": "{\"heartbeat\": {\"status\": 0}}", "preview_truncated": false}	failed	Missing Bearer Token	\N	<ts>	\N	{"Host": "127.0.0.1:[..]", "Connection": "close", "Content-Type": "application/json", "Content-Length": "28"}	\N	0.0	127.0.0.1	0	<uuid>	<ts>	<ts>	\N	\N	\N	<ts>	\N	request_rejected	\N	\N	\N	\N	\N
+<uuid>	cfg-alpha-0000000000000000000000000000000000000000000000000001	<uuid>	{"rejected_body_sha256": "cb755fc252d5f15a58e660e781a8099fa5e0f3d84fba9d0f0356f6020a2cdf99", "rejected_body_bytes": 28, "preview": "{\"heartbeat\": {\"status\": 0}}", "preview_truncated": false}	failed	Missing Bearer Token	\N	<ts>	\N	{"Host": "127.0.0.1:[..]", "Connection": "close", "Content-Type": "application/json", "User-Agent": "hookwise-harness/1", "Content-Length": "28"}	\N	0.0	127.0.0.1	0	<uuid>	<ts>	<ts>	\N	\N	\N	<ts>	\N	request_rejected	\N	\N	\N	\N	\N
 <uuid>	cfg-alpha-0000000000000000000000000000000000000000000000000001	req-0000	{"heartbeat": {"status": 0}, "monitor": {"name": "web-0"}, "msg": "\u00dcn\u00efc\u00f8d\u00e9 \u2713"}	processed	\N	1000	<ts>	create	{"Content-Type": "application/json"}	\N	\N	203.0.113.7	0	\N	<ts>	<ts>	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
 <uuid>	cfg-alpha-0000000000000000000000000000000000000000000000000001	req-0001	{"heartbeat": {"status": 1}, "monitor": {"name": "web-1"}, "msg": "\u00dcn\u00efc\u00f8d\u00e9 \u2713"}	failed	\N	\N	<ts>	\N	{"Content-Type": "application/json"}	\N	\N	203.0.113.7	0	\N	<ts>	<ts>	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
 <uuid>	cfg-alpha-0000000000000000000000000000000000000000000000000001	req-0002	{"heartbeat": {"status": 0}, "monitor": {"name": "web-2"}, "msg": "\u00dcn\u00efc\u00f8d\u00e9 \u2713"}	dlq	\N	\N	<ts>	\N	{"Content-Type": "application/json"}	\N	\N	203.0.113.7	0	\N	<ts>	<ts>	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
@@ -80,10 +80,10 @@ cfg-bravo-0000000000000000000000000000000000000000000000000002	Bravo backups	fer
 ## redis
 hookwise:metrics:counter:hookwise_webhooks_received_total:{"config_name": "Alpha uptime", "status": "unauthorized"} string persistent "1"
 hookwise:rate-limit:cfg-alpha-0000000000000000000000000000000000000000000000000001:[..] string expiring "1"
-hookwise:user-session:7sIv7jH9Bg2z4jmSQYdjKZ2ijTw7f3WUbgFCcGXc1Xs string expiring "{\"id\":\"7sIv7jH9Bg2z4jmSQYdjKZ2ijTw7f3WUbgFCcGXc1Xs\",\"user_id\":\"[..]\",\"username\":\"operator\",\"auth_source\":\"local\",\"created_at\":\"[..]\",\"last_seen_at\":\"[..]\",\"ip_address\":\"127.0.0.1\",\"user_agent\":\"python-requests/2.34.2\"}"
-hookwise:user-session:fy64iuDC4Xy9jdO5NEZaWEpcJ7eK6xYGp03T3AqnneU string expiring "{\"id\":\"fy64iuDC4Xy9jdO5NEZaWEpcJ7eK6xYGp03T3AqnneU\",\"user_id\":\"[..]\",\"username\":\"admin\",\"auth_source\":\"local\",\"created_at\":\"[..]\",\"last_seen_at\":\"[..]\",\"ip_address\":\"127.0.0.1\",\"user_agent\":\"python-requests/2.34.2\"}"
-hookwise:user-session:rA4tkgzqT8hx8OGyHucFCV3CL8XvaViUECWi9MuMhl0 string expiring "{\"id\":\"rA4tkgzqT8hx8OGyHucFCV3CL8XvaViUECWi9MuMhl0\",\"user_id\":\"[..]\",\"username\":\"viewer\",\"auth_source\":\"local\",\"created_at\":\"[..]\",\"last_seen_at\":\"[..]\",\"ip_address\":\"127.0.0.1\",\"user_agent\":\"python-requests/2.34.2\"}"
-hookwise:user-sessions:[..] set expiring ["7sIv7jH9Bg2z4jmSQYdjKZ2ijTw7f3WUbgFCcGXc1Xs"]
-hookwise:user-sessions:[..] set expiring ["fy64iuDC4Xy9jdO5NEZaWEpcJ7eK6xYGp03T3AqnneU"]
-hookwise:user-sessions:[..] set expiring ["rA4tkgzqT8hx8OGyHucFCV3CL8XvaViUECWi9MuMhl0"]
+hookwise:user-session:CJXsxLF6sVcPr2RdGhIop5813jV1pH0ykW_4gLG5BXs string expiring "{\"id\":\"CJXsxLF6sVcPr2RdGhIop5813jV1pH0ykW_4gLG5BXs\",\"user_id\":\"[..]\",\"username\":\"operator\",\"auth_source\":\"local\",\"created_at\":\"[..]\",\"last_seen_at\":\"[..]\",\"ip_address\":\"127.0.0.1\",\"user_agent\":\"hookwise-harness/1\"}"
+hookwise:user-session:E7wNvGz7vYyTtWz-UxshUMgTtSr1brQ8r1GMBjnaeUE string expiring "{\"id\":\"E7wNvGz7vYyTtWz-UxshUMgTtSr1brQ8r1GMBjnaeUE\",\"user_id\":\"[..]\",\"username\":\"admin\",\"auth_source\":\"local\",\"created_at\":\"[..]\",\"last_seen_at\":\"[..]\",\"ip_address\":\"127.0.0.1\",\"user_agent\":\"hookwise-harness/1\"}"
+hookwise:user-session:OtdNAWpi-F7j5s_H35QU_FZwG6oNmIHgMxy_rDzGcBI string expiring "{\"id\":\"OtdNAWpi-F7j5s_H35QU_FZwG6oNmIHgMxy_rDzGcBI\",\"user_id\":\"[..]\",\"username\":\"viewer\",\"auth_source\":\"local\",\"created_at\":\"[..]\",\"last_seen_at\":\"[..]\",\"ip_address\":\"127.0.0.1\",\"user_agent\":\"hookwise-harness/1\"}"
+hookwise:user-sessions:[..] set expiring ["E7wNvGz7vYyTtWz-UxshUMgTtSr1brQ8r1GMBjnaeUE"]
+hookwise:user-sessions:[..] set expiring ["OtdNAWpi-F7j5s_H35QU_FZwG6oNmIHgMxy_rDzGcBI"]
+hookwise:user-sessions:[..] set expiring ["CJXsxLF6sVcPr2RdGhIop5813jV1pH0ykW_4gLG5BXs"]
 ## queued jobs

@@ -2,6 +2,9 @@
 method = "GET"
 path = "/does-not-exist"
 
+[request.headers]
+User-Agent = "hookwise-harness/1"
+
 [response]
 status = 404
 optional_headers = []

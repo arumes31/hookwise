@@ -6,6 +6,7 @@ body = '{"heartbeat": {"status": 0}, "monitor": {"name": "web-1"}}'
 [request.headers]
 Authorization = "Bearer alpha-bearer-token-0001"
 Content-Type = "application/json"
+User-Agent = "hookwise-harness/1"
 
 [response]
 status = 202

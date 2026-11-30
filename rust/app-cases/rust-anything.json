@@ -9,6 +9,9 @@
     "timestamps",
     "uuids"
   ],
+  "normalizers": {
+    "minute-key": "\\b20[0-9]{10}\\b"
+  },
   "timeout_secs": 30,
   "http": {
     "ready_request": "GET /health"

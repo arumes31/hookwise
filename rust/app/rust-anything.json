@@ -1,0 +1,18 @@
+{
+  "schema": "rust-anything/front-door@1",
+  "name": "run-original",
+  "commands": [],
+  "units": [],
+  "kind": "http",
+  "routes": [
+    "GET /health",
+    "GET /login",
+    "GET /",
+    "GET /api/stats",
+    "GET /api/users",
+    "GET /api/webhooks/cfg-alpha-0000000000000000000000000000000000000000000000000001/detail",
+    "POST /endpoint/toggle/cfg-bravo-0000000000000000000000000000000000000000000000000002",
+    "POST /w/cfg-alpha-0000000000000000000000000000000000000000000000000001",
+    "GET /does-not-exist"
+  ]
+}

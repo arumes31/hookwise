@@ -92,6 +92,7 @@ def login_all() -> dict:
         cookies = {}
         for name, (password, _) in USERS.items():
             s = requests.Session()
+            s.headers["User-Agent"] = "hookwise-harness/1"
             page = s.get(base + "/login")
             token = re.search(r'name="csrf_token" value="([^"]+)"', page.text).group(1)
             r = s.post(base + "/login", data={"username": name, "password": password, "csrf_token": token}, allow_redirects=False)
@@ -105,9 +106,22 @@ def login_all() -> dict:
         proc.wait(timeout=30)
 
 
+def backdate_sessions() -> None:
+    """Move every session's last_seen_at an hour back, so the 60 s refresh runs on every replay alike."""
+    import redis
+
+    r = redis.Redis(host=os.environ["REDIS_HOST"])
+    old = (datetime.now(timezone.utc) - timedelta(hours=1)).isoformat()
+    for key in r.scan_iter("hookwise:user-session:*"):
+        record = json.loads(r.get(key))
+        record["last_seen_at"] = old
+        r.set(key, json.dumps(record, separators=(",", ":")), keepttl=True)
+
+
 def main() -> None:
     migrate_and_seed()
     cookies = login_all()
+    backdate_sessions()
     (HERE / "cookies.json").write_text(json.dumps(cookies, indent=1), encoding="utf-8")
     with open(HERE / "seed.sql", "w", encoding="utf-8") as fh:
         dump = subprocess.run(["pg_dump", "--no-owner", "--no-privileges"], check=True, capture_output=True, text=True).stdout
