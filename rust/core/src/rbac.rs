@@ -302,6 +302,17 @@ pub fn effective_role_key(u: &User) -> Option<String> {
 
 /// `resolve_permissions`: None when the authoritative query failed.
 pub async fn resolve_permissions(db: &sqlx::PgPool, u: &User) -> Option<Perms> {
+    match db.acquire().await {
+        Ok(mut conn) => resolve_permissions_in(&mut conn, u).await,
+        Err(e) => {
+            tracing::error!("Rechteaufloesung fehlgeschlagen; es werden keine Rechte gewaehrt: {e}");
+            None
+        }
+    }
+}
+
+/// `resolve_permissions` inside an open transaction, so it sees the changes not yet committed.
+pub async fn resolve_permissions_in(db: &mut sqlx::PgConnection, u: &User) -> Option<Perms> {
     if u.is_active == Some(false) {
         return Some(Perms::new());
     }
@@ -315,19 +326,19 @@ pub async fn resolve_permissions(db: &sqlx::PgPool, u: &User) -> Option<Perms> {
     let result: sqlx::Result<Perms> = async {
         let known = all();
         if auth {
-            let role_id: Option<String> = sqlx::query_scalar("SELECT id FROM rbac_role WHERE key = $1 LIMIT 1").bind(role.as_deref()).fetch_optional(db).await?;
+            let role_id: Option<String> = sqlx::query_scalar("SELECT id FROM rbac_role WHERE key = $1 LIMIT 1").bind(role.as_deref()).fetch_optional(&mut *db).await?;
             let Some(role_id) = role_id else {
                 tracing::error!("Autoritative Rolle {role:?} existiert nicht");
                 return Ok(Perms::new());
             };
-            let p: Vec<String> = sqlx::query_scalar("SELECT permission FROM rbac_role_permission WHERE role_id = $1").bind(role_id).fetch_all(db).await?;
+            let p: Vec<String> = sqlx::query_scalar("SELECT permission FROM rbac_role_permission WHERE role_id = $1").bind(role_id).fetch_all(&mut *db).await?;
             return Ok(p.into_iter().filter(|x| known.contains(x)).collect());
         }
-        let ids: Vec<String> = sqlx::query_scalar("SELECT role_id FROM rbac_user_role WHERE user_id = $1").bind(&u.id).fetch_all(db).await?;
+        let ids: Vec<String> = sqlx::query_scalar("SELECT role_id FROM rbac_user_role WHERE user_id = $1").bind(&u.id).fetch_all(&mut *db).await?;
         if ids.is_empty() {
             return Ok(legacy_role(u.role.as_deref()));
         }
-        let p: Vec<String> = sqlx::query_scalar("SELECT permission FROM rbac_role_permission WHERE role_id = ANY($1)").bind(&ids).fetch_all(db).await?;
+        let p: Vec<String> = sqlx::query_scalar("SELECT permission FROM rbac_role_permission WHERE role_id = ANY($1)").bind(&ids).fetch_all(&mut *db).await?;
         Ok(p.into_iter().filter(|x| known.contains(x)).collect())
     }
     .await;

@@ -1,0 +1,26 @@
+[request]
+method = "POST"
+path = "/api/users"
+body = '{"username": "x4"}'
+
+[request.headers]
+Content-Type = "application/json"
+Cookie = "session=eyJjc3JmX3Rva2VuIjoiODM5ZTY3OTJiYjA1Y2FjYjUzMzJjOTA1OGRhYTA0ODgwZDU2NWQzOCJ9.aw3Zxg.sb7gS9dlzwuq0KveCBUyZc2WpjI"
+User-Agent = "hookwise-harness/1"
+X-CSRFToken = "IjgzOWU2NzkyYmIwNWNhY2I1MzMyYzkwNThkYWEwNDg4MGQ1NjVkMzgi.aw3Zxg.okXjmmyNLP6ysz7ujdiUNf16axI"
+
+[response]
+status = 401
+optional_headers = []
+
+[response.headers]
+cache-control = "no-store, no-cache, must-revalidate, max-age=0"
+content-security-policy = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws: wss:;"
+content-type = "application/json"
+expires = "0"
+pragma = "no-cache"
+strict-transport-security = "max-age=31536000; includeSubDomains"
+vary = "Cookie"
+x-content-type-options = "nosniff"
+x-frame-options = "SAMEORIGIN"
+x-xss-protection = "1; mode=block"

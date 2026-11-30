@@ -20,7 +20,7 @@
     <link href="/static/css/hookwise-console.css?v=5eb33b94e179" rel="stylesheet">
     <meta name="hookwise-logo-url" content="/static/img/logo.png?v=6bac096cb166">
     <meta name="hookwise-ticket-url-template" content="http://127.0.0.1:[..]/v4_6_release/services/system_io/Service/fv_sr100_request.rails?service_recid={ticket_id}">
-    <meta name="csrf-token" content="IjhmNDE0ZWFmZjhiNGRmMDVmMjVkOGZiODkyOWFjN2JhYjk1MTVjOTMi.[..]">
+    <meta name="csrf-token" content="IjIxNmQ0N2QxMmIyYTg5ZjFhNmFmZjg2NDdkZjAyMDk3MTcxNjU4ZjIi.[..]">
     <meta name="hw-account" content="[..]">
     
     <meta name="hw-perms" content="audit:read dashboard:read endpoint:archive endpoint:read endpoint:test endpoint:write history:delete history:read history:retry secret:reveal secret:rotate settings:read settings:write tenantmap:read tenantmap:write user:manage user:read">
@@ -49,7 +49,7 @@
 </head>
 
 <body class="" hx-boost="true"
-    hx-headers='{"X-CSRFToken": "IjhmNDE0ZWFmZjhiNGRmMDVmMjVkOGZiODkyOWFjN2JhYjk1MTVjOTMi.[..]"}'>
+    hx-headers='{"X-CSRFToken": "IjIxNmQ0N2QxMmIyYTg5ZjFhNmFmZjg2NDdkZjAyMDk3MTcxNjU4ZjIi.[..]"}'>
     
     
 <svg xmlns="http://www.w3.org/2000/svg" class="hw-sprite" aria-hidden="true" focusable="false">
@@ -174,7 +174,7 @@
                         <span class="d-lg-none">Notifications</span>
                         <span id="notification-count"
                             class="notification-count badge rounded-pill bg-danger"
-                            aria-live="polite">2</span>
+                            aria-live="polite">4</span>
                     </button>
                     <div class="dropdown-menu dropdown-menu-end notification-menu" aria-labelledby="notificationMenu">
                         <div class="notification-header">
@@ -204,6 +204,26 @@
                                 <span class="notification-copy">
                                     <span class="notification-title">Failed webhook: Alpha uptime</span>
                                     <span class="notification-message">Request req-0001 requires review.</span>
+                                    <span class="notification-time">[..] UTC</span>
+                                </span>
+                            </a>
+                            
+                            <a class="dropdown-item notification-item" href="/history?status=failed&amp;search=hist-req-302"
+                                data-notification-id="webhook-failure:[..]:failed">
+                                <span class="notification-indicator bg-warning"></span>
+                                <span class="notification-copy">
+                                    <span class="notification-title">Failed webhook: Alpha uptime</span>
+                                    <span class="notification-message">Bad payload</span>
+                                    <span class="notification-time">[..] UTC</span>
+                                </span>
+                            </a>
+                            
+                            <a class="dropdown-item notification-item" href="/history?status=dlq&amp;search=hist-req-303"
+                                data-notification-id="webhook-failure:[..]:dlq">
+                                <span class="notification-indicator bg-danger"></span>
+                                <span class="notification-copy">
+                                    <span class="notification-title">Dead-lettered webhook: Alpha uptime</span>
+                                    <span class="notification-message">Request hist-req-303 requires review.</span>
                                     <span class="notification-time">[..] UTC</span>
                                 </span>
                             </a>
@@ -293,7 +313,7 @@
                 </a>
                 
                 <form action="/logout" method="POST" hx-boost="false" style="display: contents">
-                    <input type="hidden" name="csrf_token" value="IjhmNDE0ZWFmZjhiNGRmMDVmMjVkOGZiODkyOWFjN2JhYjk1MTVjOTMi.[..]">
+                    <input type="hidden" name="csrf_token" value="IjIxNmQ0N2QxMmIyYTg5ZjFhNmFmZjg2NDdkZjAyMDk3MTcxNjU4ZjIi.[..]">
                     <button type="submit" class="nav-link nav-logout">
                         
 <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">

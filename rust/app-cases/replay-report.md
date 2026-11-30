@@ -2,8 +2,8 @@
 
 Build: `rust/app/target/debug/run-original`
 
-Passed: 13/13
+Passed: 121/121
 
-Fallback rate: 69.2% (9/13 cases answered by the original)
+Fallback rate: 8.3% (10/121 cases answered by the original)
 
 Every case matches.

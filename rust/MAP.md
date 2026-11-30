@@ -25,24 +25,24 @@ Record and replay must run in the same session: fixture times are relative to no
 Wave 0: foundation (no routes yet)
 | Unit | State | Notes |
 |---|---|---|
-| harness: cover every route in contract-inventory section 2, incl. error paths and each permission level | open | 13 cases now |
+| harness: cover every route, incl. error paths and each permission level | in progress | per-module case files in harness/cases/ |
 | harness: worker cases (each Celery task and beat job run once against the fixture, CW/Ollama via effect sink with canned responses) | open | |
-| app skeleton: axum + tokio, config from env (same names/defaults), sqlx pool, Redis, alembic head check | open | rename binary `run-original` -> `hookwise` |
-| pycompat: Python json.dumps / Flask jsonify bytes, str()/repr of JSON values, isoformat, casefold/NFKC, fnmatch | open | foundation for ADR-008 |
-| flask session cookie + Flask-WTF CSRF (ADR-009) | open | itsdangerous, TaggedJSON |
-| crypto: Fernet/MultiFernet, werkzeug scrypt + pbkdf2, TOTP | open | |
-| templates: minijinja over templates/ unchanged + Flask globals (url_for, csrf_token, static_asset, flashes, ...) | open | |
-| middleware: security headers, maintenance mode, limiter (fixed window), error pages, body limit, ProxyFix | open | |
+| app skeleton: axum + tokio, config from env, sqlx pool, Redis | done | rust/core; alembic head check comes with migrate.rs |
+| pycompat: Python json.dumps / Flask jsonify bytes, str()/repr of JSON values, isoformat, casefold/NFKC, fnmatch | done | foundation for ADR-008 |
+| flask session cookie + Flask-WTF CSRF (ADR-009) | done | itsdangerous, TaggedJSON |
+| crypto: Fernet/MultiFernet, werkzeug scrypt + pbkdf2, TOTP | done | |
+| templates: minijinja over templates/ unchanged + Flask globals (url_for, csrf_token, static_asset, flashes, ...) | done | |
+| middleware: security headers, maintenance mode, limiter (fixed window), error pages, body limit, ProxyFix | done | |
 
 Wave 1: auth
-| login / 2FA / logout / account | open | |
-| session registry (user_sessions.py) | open | |
-| RBAC resolver, epoch, route guard, hard checks, schema bridge DDL | open | |
-| Basic auth, trusted IPs | open | |
-| Entra (MSAL auth-code + PKCE) | open | |
+| login / 2FA / logout / account | done | |
+| session registry (user_sessions.py) | done | |
+| RBAC resolver, epoch, route guard, hard checks, role seed | done | |
+| Basic auth, trusted IPs | done | |
+| Entra (MSAL auth-code + PKCE) | claimed by users agent 2026-11-30 | |
 
 Wave 2: ingest
-| /w/<id>: bearer, HMAC + nonce, IP allow-list, rate limits, outbox | open | |
+| /w/<id>: bearer, HMAC + nonce, IP allow-list, rate limits, outbox | done | |
 | routing: jsonpath-ng semantics, PCRE2 (ADR-005), templates, mask_secrets | open | |
 
 Wave 3: worker
@@ -54,7 +54,7 @@ Wave 3: worker
 Wave 4: UI and API routes (by module: endpoints, history/history_ops, dashboard, activity, settings/admin, users/roles,
 tenantmap, customer_webhooks, backup/restore, delivery/dry-run, health/metrics, connectwise lookups) | open | |
 
-Wave 5: Socket.IO live feed (socketioxide) | open | |
+Wave 5: Socket.IO live feed (socketioxide) | done (socketio-check.sh) | |
 
 Wave 6: ship
 | migrations as sqlx SQL with alembic_version bookkeeping (ADR-006) + schema-equality CI | open | |

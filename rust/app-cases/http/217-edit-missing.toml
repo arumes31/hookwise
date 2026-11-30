@@ -1,0 +1,26 @@
+[request]
+method = "POST"
+path = "/endpoint/edit/cfg-missing"
+body = "name=Foxtrot+new&customer_id_default=ACME&board=Service+Board&status=New&close_status=Closed&ticket_type=Incident&subtype=&item=&priority=Priority+3&trigger_field=&open_value=down&close_value=&ticket_prefix=Fox%3A&description_template=%7B%7B+msg+%7D%7D&summary_remove_strings=%5BDOWN%5D&json_mapping=%7B%22summary%22%3A+%22%24.title%22%7D&routing_rules=%5B%5D&maintenance_windows=&trusted_ips=10.0.0.0%2F8&hmac_secret=fox-hmac&bearer_auth_enabled=true&ai_rca_enabled=true&ai_prompt_template=Why%3F&timeout_alerts_enabled=true&timeout_hours=+48+&notify_failure_threshold=3&notify_window_minutes=2&rate_limit_per_minute=1_000&retry_enabled=false&retry_max_attempts=99&retry_base_delay_seconds=x&retry_max_delay_seconds=&tags=prod%2C+newtag%2C+prod&global_routing_enabled=true"
+
+[request.headers]
+Content-Type = "application/x-www-form-urlencoded"
+Cookie = "session=.eJyVkW9LwzAQh79LX1tp07_pW9ENhCEDmSBSrsltzbYmJblON_G721W7TX3luzwP97tcLu8edFSXznRWoFd4WyNg610N9vBXC2eXJZkN6l7yTPAqkvEyqEBWgYyWEHLGWRyGImNJmMiEy4RBn2vRNs4rnvu-UlFhEWRvJbi6MmDlKFDL1ihNBVhRqx1eqt8lhI4u-dUqOgZq5cjYfSFxiz_Ed4Mzkt337FD0xx53ODxxZEMwxB0SKb1yY_7E44WEGjQ10I4VZzGWdA5t0YCG1YmG2pfvzZTYGlF7BRu5U7JfcJDFOUuzwE-kYH7MOPerBHNfxlEAFUuBDcu1Znv8I5CN0sOAzimjy6FF8waPolzfuLuZqiFv5_7CPN3qemGmk9nyEB3mpsmm95P1w-Yi6ggsoSyBvCLMeBqkPMuT6zjIszgKv15Q_mfEY0BDcx7z4xOO9dAc.aw3ZmQ.X8vqQiYR5zSDRHUX1fm0fu4bpy4"
+User-Agent = "hookwise-harness/1"
+X-CSRFToken = "Ijk3YzliM2Q0ZjBiYWRiMGQzZmExOTI5MjQxMWM3MjUxNWQ1OWQ1MmEi.aw3ZmQ.HVpHTmM7ppbO6GgHuzhA7ehR14g"
+
+[response]
+status = 404
+optional_headers = []
+
+[response.headers]
+cache-control = "no-store, no-cache, must-revalidate, max-age=0"
+content-security-policy = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws: wss:;"
+content-type = "text/html; charset=utf-8"
+expires = "0"
+pragma = "no-cache"
+strict-transport-security = "max-age=31536000; includeSubDomains"
+vary = "Cookie"
+x-content-type-options = "nosniff"
+x-frame-options = "SAMEORIGIN"
+x-xss-protection = "1; mode=block"

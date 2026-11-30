@@ -1,0 +1,28 @@
+[request]
+method = "POST"
+path = "/tenantmap/add"
+body = "tenant_values=op.example&company_id=OP"
+
+[request.headers]
+Content-Type = "application/x-www-form-urlencoded"
+Cookie = "session=.eJyVkMtOwzAQRf_F6xbl5cTJDoS6qFSBeC4Qiib2pIlo7dSeFLWIf8cJRFR0xcbyPZo7M3c-GPTUlM70ViIr2MZI2LDZSI_nWDpbl2TeUHsIQSIhzmuMUaGo81rwOJUcZZRwHmIa8LAKoij2vg7t1rHixfdVLRUWQXmqwDWVAasmgFp1ptVUgJVNu8dT9LeE0NGpfrctDYamdWTsYar_lWQPXjuU_uvlHsdEkzYEo90hUavXbvITatC0he4cfE98_UlXYmdkw4po0n2r_JFkUIPkCZ9DBGKe8AzmIgzVPBQKVFbFQZqB72rNZrhz79COSzjXGl2OHfrFpU31fn0nIv54WwVxvlzdPF3v7qGvF9IJqJ4fjlfBcreSJ1ZHYAlVCcSKMMvTIM39c5GJOE1EPBsnlf_ZcDBo2A5bGh8Q_FXZ5xfHbLxQ.aw3aSA.0ISmnZW7HY4is5c6JwtAWcB29og"
+User-Agent = "hookwise-harness/1"
+X-CSRFToken = "ImEwNGNhMzlmZTNlZGU4ZjlmODUzNmM1ZWMyNDU1MWU2MDUxYjAyMjMi.aw3aSA.Z4Bgej53B9CDtwRT82uepIrNS04"
+
+[response]
+status = 302
+optional_headers = []
+
+[response.headers]
+cache-control = "no-store, no-cache, must-revalidate, max-age=0"
+content-security-policy = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws: wss:;"
+content-type = "text/html; charset=utf-8"
+expires = "0"
+location = "/tenantmap"
+pragma = "no-cache"
+set-cookie = "session=.eJyVUk1r3DAQ_StGpwZ2g78t-5ZScggsLf08lMWMpfFa1Cs50mjDJuS_V_bWdGlOvUh6j3kz8x56YW0_ghvQsebnC4soXOyIzsEB2YbtYJqUPkRPioYoiQg1aIpOMHp8524ikBJl5LwQQdH7cTzfsv3rfsPA09A6461A1rDRCBjZhX1-Swtn-5bML9SBhDgXkNU9ZiiR93XPi6wUBYo0L4oEy7hIujhNs6Cb0B7ntUNfqaixCDKwMrjpDFi5EqjlZJSmBqwY1AmvqX9LCB1d4yeraBYMypGx57X-LyR7DtihCM8AT7g4WrEhWOQOiUKMbtVfcjzC9Ja4TNz_cdfiZMTAmnTFXskQkoh7EEVebCEFvs2LCrY8SeQ24RJk1WVxWUHoas045-wd2mUJ55TR7dLB39_ZUp8On3lafPvUxVn9sPv4_cPjF_D9vXAcuh9fn9_HD487cSV1BJZQthC-SVLVZVzW4biteFbmPNssk9r_2XAWaDjOW5pgEEKq7PU3Jc_Zew.[..]; HttpOnly; Path=/; SameSite=Lax"
+strict-transport-security = "max-age=31536000; includeSubDomains"
+vary = "Cookie"
+x-content-type-options = "nosniff"
+x-frame-options = "SAMEORIGIN"
+x-xss-protection = "1; mode=block"

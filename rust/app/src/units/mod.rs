@@ -56,20 +56,37 @@ fn decode(text: &str) -> String {
 
 pub fn router() -> Router<Original> {
     Router::new()
-        .route("/customer-webhooks", any(route_0))
-        .route("/customer-webhooks/new", any(route_1))
-        .route("/customer-webhooks/{webhook_id}/deliveries", any(route_2))
+        .route("/api/history/advanced", any(route_0))
+        .route("/api/history/dlq/replay", any(route_1))
+        .route("/api/history/operations", any(route_2))
+        .route("/api/history/saved-searches", any(route_3))
+        .route("/api/history/saved-searches/{search_id}", any(route_4))
+        .route("/api/history/{log_id}/diagnostics", any(route_5))
+        .route("/api/history/{log_id}/replay-edits", any(route_6))
+        .route("/api/history/{log_id}/retry", any(route_7))
+        .route("/api/logs/{log_id}/replay", any(route_8))
+        .route("/audit", any(route_9))
+        .route("/health", any(route_10))
+        .route("/history", any(route_11))
+        .route("/history/bulk-delete", any(route_12))
+        .route("/history/delete-all", any(route_13))
+        .route("/history/delete/{log_id}", any(route_14))
+        .route("/history/replay/{log_id}", any(route_15))
+        .route("/login", any(route_16))
+        .route("/logout", any(route_17))
+        .route("/readyz", any(route_18))
+        .route("/settings/2fa/disable", any(route_19))
+        .route("/settings/2fa/setup", any(route_20))
+        .route("/settings/account", any(route_21))
+        .route("/settings/account/password", any(route_22))
+        .route("/settings/account/sessions/revoke-others", any(route_23))
         .route(
-            "/customer-webhooks/{webhook_id}/deliveries/clear",
-            any(route_3),
+            "/settings/account/sessions/{session_id}/revoke",
+            any(route_24),
         )
-        .route("/customer-webhooks/{webhook_id}/edit", any(route_4))
-        .route(
-            "/customer-webhooks/{webhook_id}/targets/{target_index}/reveal",
-            any(route_5),
-        )
-        .route("/customer-webhooks/{webhook_id}/test", any(route_6))
-        .route("/customer-webhooks/{webhook_id}/toggle", any(route_7))
+        .route("/socket.io/", any(route_25))
+        .route("/socket.io/{*rest}", any(route_26))
+        .route("/w/{config_id}", any(route_27))
         .fallback(original::proxy)
 }
 
@@ -77,44 +94,28 @@ async fn route_0(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
-    hookwise_core::handle("/customer-webhooks", HashMap::new(), req).await
+    hookwise_core::handle("/api/history/advanced", HashMap::new(), req).await
 }
 
 async fn route_1(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
-    hookwise_core::handle("/customer-webhooks/new", HashMap::new(), req).await
+    hookwise_core::handle("/api/history/dlq/replay", HashMap::new(), req).await
 }
 
 async fn route_2(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
-    hookwise_core::handle(
-        "/customer-webhooks/{webhook_id}/deliveries",
-        path_params(
-            "/customer-webhooks/{webhook_id}/deliveries",
-            req.uri().path(),
-        ),
-        req,
-    )
-    .await
+    hookwise_core::handle("/api/history/operations", HashMap::new(), req).await
 }
 
 async fn route_3(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("HOOKWISE_CORE") {
         return original::proxy(State(original), req).await;
     }
-    hookwise_core::handle(
-        "/customer-webhooks/{webhook_id}/deliveries/clear",
-        path_params(
-            "/customer-webhooks/{webhook_id}/deliveries/clear",
-            req.uri().path(),
-        ),
-        req,
-    )
-    .await
+    hookwise_core::handle("/api/history/saved-searches", HashMap::new(), req).await
 }
 
 async fn route_4(State(original): State<Original>, req: Request) -> Response {
@@ -122,8 +123,8 @@ async fn route_4(State(original): State<Original>, req: Request) -> Response {
         return original::proxy(State(original), req).await;
     }
     hookwise_core::handle(
-        "/customer-webhooks/{webhook_id}/edit",
-        path_params("/customer-webhooks/{webhook_id}/edit", req.uri().path()),
+        "/api/history/saved-searches/{search_id}",
+        path_params("/api/history/saved-searches/{search_id}", req.uri().path()),
         req,
     )
     .await
@@ -134,11 +135,8 @@ async fn route_5(State(original): State<Original>, req: Request) -> Response {
         return original::proxy(State(original), req).await;
     }
     hookwise_core::handle(
-        "/customer-webhooks/{webhook_id}/targets/{target_index}/reveal",
-        path_params(
-            "/customer-webhooks/{webhook_id}/targets/{target_index}/reveal",
-            req.uri().path(),
-        ),
+        "/api/history/{log_id}/diagnostics",
+        path_params("/api/history/{log_id}/diagnostics", req.uri().path()),
         req,
     )
     .await
@@ -149,8 +147,8 @@ async fn route_6(State(original): State<Original>, req: Request) -> Response {
         return original::proxy(State(original), req).await;
     }
     hookwise_core::handle(
-        "/customer-webhooks/{webhook_id}/test",
-        path_params("/customer-webhooks/{webhook_id}/test", req.uri().path()),
+        "/api/history/{log_id}/replay-edits",
+        path_params("/api/history/{log_id}/replay-edits", req.uri().path()),
         req,
     )
     .await
@@ -161,8 +159,186 @@ async fn route_7(State(original): State<Original>, req: Request) -> Response {
         return original::proxy(State(original), req).await;
     }
     hookwise_core::handle(
-        "/customer-webhooks/{webhook_id}/toggle",
-        path_params("/customer-webhooks/{webhook_id}/toggle", req.uri().path()),
+        "/api/history/{log_id}/retry",
+        path_params("/api/history/{log_id}/retry", req.uri().path()),
+        req,
+    )
+    .await
+}
+
+async fn route_8(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle(
+        "/api/logs/{log_id}/replay",
+        path_params("/api/logs/{log_id}/replay", req.uri().path()),
+        req,
+    )
+    .await
+}
+
+async fn route_9(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle("/audit", HashMap::new(), req).await
+}
+
+async fn route_10(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle("/health", HashMap::new(), req).await
+}
+
+async fn route_11(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle("/history", HashMap::new(), req).await
+}
+
+async fn route_12(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle("/history/bulk-delete", HashMap::new(), req).await
+}
+
+async fn route_13(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle("/history/delete-all", HashMap::new(), req).await
+}
+
+async fn route_14(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle(
+        "/history/delete/{log_id}",
+        path_params("/history/delete/{log_id}", req.uri().path()),
+        req,
+    )
+    .await
+}
+
+async fn route_15(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle(
+        "/history/replay/{log_id}",
+        path_params("/history/replay/{log_id}", req.uri().path()),
+        req,
+    )
+    .await
+}
+
+async fn route_16(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle("/login", HashMap::new(), req).await
+}
+
+async fn route_17(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle("/logout", HashMap::new(), req).await
+}
+
+async fn route_18(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle("/readyz", HashMap::new(), req).await
+}
+
+async fn route_19(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle("/settings/2fa/disable", HashMap::new(), req).await
+}
+
+async fn route_20(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle("/settings/2fa/setup", HashMap::new(), req).await
+}
+
+async fn route_21(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle("/settings/account", HashMap::new(), req).await
+}
+
+async fn route_22(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle("/settings/account/password", HashMap::new(), req).await
+}
+
+async fn route_23(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle(
+        "/settings/account/sessions/revoke-others",
+        HashMap::new(),
+        req,
+    )
+    .await
+}
+
+async fn route_24(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle(
+        "/settings/account/sessions/{session_id}/revoke",
+        path_params(
+            "/settings/account/sessions/{session_id}/revoke",
+            req.uri().path(),
+        ),
+        req,
+    )
+    .await
+}
+
+async fn route_25(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle("/socket.io/", HashMap::new(), req).await
+}
+
+async fn route_26(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle(
+        "/socket.io/{*rest}",
+        path_params("/socket.io/{*rest}", req.uri().path()),
+        req,
+    )
+    .await
+}
+
+async fn route_27(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("HOOKWISE_CORE") {
+        return original::proxy(State(original), req).await;
+    }
+    hookwise_core::handle(
+        "/w/{config_id}",
+        path_params("/w/{config_id}", req.uri().path()),
         req,
     )
     .await

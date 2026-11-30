@@ -893,28 +893,7 @@ pub fn fromisoformat(s: &str) -> Result<(NaiveDateTime, Option<i64>), ()> {
 
 /// `normalize_tenant_match_value(value)` (services/tenant_mappings.py).
 pub fn normalize_tenant_match_value(value: &str) -> String {
-    use unicode_normalization::UnicodeNormalization;
-    let nfkc: String = value.nfkc().collect();
-    let mut normalized = py_strip(&nfkc).to_string();
-    if normalized.is_empty() {
-        return String::new();
-    }
-    if normalized.contains("://") {
-        match checked_urlsplit(&normalized) {
-            Ok(s) => {
-                if let Some(h) = s.hostname() {
-                    normalized = h;
-                }
-            }
-            Err(()) => return caseless::default_case_fold_str(&normalized),
-        }
-    } else if normalized.matches('@').count() == 1 && !normalized.chars().any(|c| c.is_whitespace() || ('\u{1c}'..='\u{1f}').contains(&c)) {
-        let (local, domain) = normalized.rsplit_once('@').unwrap_or_default();
-        if !local.is_empty() && !domain.is_empty() && !domain.contains(['/', '?', '#']) {
-            normalized = domain.to_string();
-        }
-    }
-    caseless::default_case_fold_str(normalized.trim_end_matches('.'))
+    crate::views::tenantmap::normalize_tenant_match_value(Some(value))
 }
 
 /// `fnmatch.fnmatchcase(name, pattern)`.

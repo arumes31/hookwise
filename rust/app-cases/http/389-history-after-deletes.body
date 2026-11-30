@@ -1,0 +1,1640 @@
+
+
+<tr class="hw-row border-bottom border-light border-opacity-5" data-history-status="queued">
+    <td class="ps-4 py-3"><input type="checkbox" class="log-check" data-id="[..]"
+            aria-label="Select history entry" onchange="updateBulkHistory()"></td>
+
+    
+    <td class="py-3 text-secondary font-monospace">
+        <button type="button" class="hw-rowtoggle" data-toggle-detail="detail-[..]"
+            aria-expanded="false" aria-controls="detail-[..]"
+            aria-label="Show details for this entry">
+            <svg width="9" height="9" viewBox="0 0 10 10" fill="currentColor" aria-hidden="true" focusable="false">
+                <path d="M2.5 0.5 L8 5 L2.5 9.5 Z" />
+            </svg>
+        </button><time class="hw-local-datetime"
+            datetime="[..]"
+            data-utc-label="[..] UTC">[..] UTC</time>
+    </td>
+
+    
+    <td class="py-3 fw-bold">Alpha uptime</td>
+
+    <td class="py-3">
+        
+        <span class="badge bg-info bg-opacity-10 text-info border border-info border-opacity-25">QUEUED</span>
+        
+        
+        
+    </td>
+
+    <td class="py-3 text-secondary font-monospace small">-</td>
+
+    <td class="py-3 font-monospace">
+        
+        
+        <span class="lightgrey opacity-50">-</span>
+        
+    </td>
+
+    <td class="py-3 text-secondary font-monospace small" data-request-id="replay_[..]_hist-req">
+        <span class="user-select-all">replay_[..]...</span>
+        <button class="btn btn-sm btn-link p-0 ms-1 opacity-50" data-hw-arg="replay_[..]_hist-req" onclick="copyToClipboard(this.dataset.hwArg)"
+            data-tooltip="Copy Full ID" aria-label="Copy full request ID">
+            <svg class="hw-icon" width="10" height="10" aria-hidden="true" focusable="false"><use href="#i-clipboard"></use></svg>
+        </button>
+    </td>
+
+    
+    <td class="pe-4 py-3 text-end hw-actioncell">
+        <details class="hw-more">
+            <summary aria-label="Actions for this entry" data-tooltip="Actions">
+                <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"
+                    focusable="false">
+                    <circle cx="3" cy="8" r="1.4" />
+                    <circle cx="8" cy="8" r="1.4" />
+                    <circle cx="13" cy="8" r="1.4" />
+                </svg>
+            </summary>
+            <div class="hw-more-menu">
+                <button class="hw-more-row" data-hw-arg="[..]" onclick="viewPayload(this.dataset.hwArg)"
+                    data-payload='"{\"api_key\": \"***\", \"score\": 100.0, \"nested\": {\"Password\": \"***\", \"ok\": [1, 2.5]}, \"name\": \"Zo\\u00eb\"}"'
+                    data-headers='null'
+                    data-rule=""><span class="hw-more-text">View payload</span></button>
+                <button class="hw-more-row" data-hw-arg="[..]" onclick="comparePayload(this.dataset.hwArg, event)"
+                    data-payload='"{\"api_key\": \"***\", \"score\": 100.0, \"nested\": {\"Password\": \"***\", \"ok\": [1, 2.5]}, \"name\": \"Zo\\u00eb\"}"'><span
+                        class="hw-more-text">Compare</span></button>
+                <button class="hw-more-row history-diagnostics" type="button" data-log-id="[..]"><span
+                        class="hw-more-text">Diagnose</span></button>
+                
+                <button class="hw-more-row" data-braucht="history:retry" data-hw-arg="[..]" onclick="replayWebhook(this.dataset.hwArg)"><span
+                        class="hw-more-text">Resend</span></button>
+                <button class="hw-more-row hw-more-danger" data-braucht="history:delete" data-hw-arg="[..]" onclick="deleteHistory(this.dataset.hwArg)"><span
+                        class="hw-more-text">Delete</span></button>
+            </div>
+        </details>
+    </td>
+</tr>
+
+
+<tr class="hw-detail" id="detail-[..]" hidden>
+    <td colspan="8">
+        <dl class="hw-detail-grid">
+            <dt>Matched rule</dt>
+            <dd><span
+                    class="hw-detail-empty">no rule matched</span></dd>
+            <dt>Wiederholungen</dt>
+            <dd><span
+                    class="hw-detail-empty">none</span></dd>
+            <dt>Request ID</dt>
+            <dd><span class="user-select-all">replay_[..]_hist-req</span></dd>
+            <dt>Ticket</dt>
+            <dd><span class="hw-detail-empty">none created</span></dd>
+        </dl>
+    </td>
+</tr>
+
+<tr class="hw-row border-bottom border-light border-opacity-5" data-history-status="queued">
+    <td class="ps-4 py-3"><input type="checkbox" class="log-check" data-id="[..]"
+            aria-label="Select history entry" onchange="updateBulkHistory()"></td>
+
+    
+    <td class="py-3 text-secondary font-monospace">
+        <button type="button" class="hw-rowtoggle" data-toggle-detail="detail-[..]"
+            aria-expanded="false" aria-controls="detail-[..]"
+            aria-label="Show details for this entry">
+            <svg width="9" height="9" viewBox="0 0 10 10" fill="currentColor" aria-hidden="true" focusable="false">
+                <path d="M2.5 0.5 L8 5 L2.5 9.5 Z" />
+            </svg>
+        </button><time class="hw-local-datetime"
+            datetime="[..]"
+            data-utc-label="[..] UTC">[..] UTC</time>
+    </td>
+
+    
+    <td class="py-3 fw-bold">Alpha uptime</td>
+
+    <td class="py-3">
+        
+        <span class="badge bg-info bg-opacity-10 text-info border border-info border-opacity-25">QUEUED</span>
+        
+        
+        
+    </td>
+
+    <td class="py-3 text-secondary font-monospace small">-</td>
+
+    <td class="py-3 font-monospace">
+        
+        
+        <span class="lightgrey opacity-50">-</span>
+        
+    </td>
+
+    <td class="py-3 text-secondary font-monospace small" data-request-id="replay_[..]_hist-req">
+        <span class="user-select-all">replay_[..]...</span>
+        <button class="btn btn-sm btn-link p-0 ms-1 opacity-50" data-hw-arg="replay_[..]_hist-req" onclick="copyToClipboard(this.dataset.hwArg)"
+            data-tooltip="Copy Full ID" aria-label="Copy full request ID">
+            <svg class="hw-icon" width="10" height="10" aria-hidden="true" focusable="false"><use href="#i-clipboard"></use></svg>
+        </button>
+    </td>
+
+    
+    <td class="pe-4 py-3 text-end hw-actioncell">
+        <details class="hw-more">
+            <summary aria-label="Actions for this entry" data-tooltip="Actions">
+                <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"
+                    focusable="false">
+                    <circle cx="3" cy="8" r="1.4" />
+                    <circle cx="8" cy="8" r="1.4" />
+                    <circle cx="13" cy="8" r="1.4" />
+                </svg>
+            </summary>
+            <div class="hw-more-menu">
+                <button class="hw-more-row" data-hw-arg="[..]" onclick="viewPayload(this.dataset.hwArg)"
+                    data-payload='"{\"monitor\": {\"name\": \"web-9\"}}"'
+                    data-headers='null'
+                    data-rule=""><span class="hw-more-text">View payload</span></button>
+                <button class="hw-more-row" data-hw-arg="[..]" onclick="comparePayload(this.dataset.hwArg, event)"
+                    data-payload='"{\"monitor\": {\"name\": \"web-9\"}}"'><span
+                        class="hw-more-text">Compare</span></button>
+                <button class="hw-more-row history-diagnostics" type="button" data-log-id="[..]"><span
+                        class="hw-more-text">Diagnose</span></button>
+                
+                <button class="hw-more-row" data-braucht="history:retry" data-hw-arg="[..]" onclick="replayWebhook(this.dataset.hwArg)"><span
+                        class="hw-more-text">Resend</span></button>
+                <button class="hw-more-row hw-more-danger" data-braucht="history:delete" data-hw-arg="[..]" onclick="deleteHistory(this.dataset.hwArg)"><span
+                        class="hw-more-text">Delete</span></button>
+            </div>
+        </details>
+    </td>
+</tr>
+
+
+<tr class="hw-detail" id="detail-[..]" hidden>
+    <td colspan="8">
+        <dl class="hw-detail-grid">
+            <dt>Matched rule</dt>
+            <dd><span
+                    class="hw-detail-empty">no rule matched</span></dd>
+            <dt>Wiederholungen</dt>
+            <dd><span
+                    class="hw-detail-empty">none</span></dd>
+            <dt>Request ID</dt>
+            <dd><span class="user-select-all">replay_[..]_hist-req</span></dd>
+            <dt>Ticket</dt>
+            <dd><span class="hw-detail-empty">none created</span></dd>
+        </dl>
+    </td>
+</tr>
+
+<tr class="hw-row border-bottom border-light border-opacity-5" data-history-status="queued">
+    <td class="ps-4 py-3"><input type="checkbox" class="log-check" data-id="[..]"
+            aria-label="Select history entry" onchange="updateBulkHistory()"></td>
+
+    
+    <td class="py-3 text-secondary font-monospace">
+        <button type="button" class="hw-rowtoggle" data-toggle-detail="detail-[..]"
+            aria-expanded="false" aria-controls="detail-[..]"
+            aria-label="Show details for this entry">
+            <svg width="9" height="9" viewBox="0 0 10 10" fill="currentColor" aria-hidden="true" focusable="false">
+                <path d="M2.5 0.5 L8 5 L2.5 9.5 Z" />
+            </svg>
+        </button><time class="hw-local-datetime"
+            datetime="[..]"
+            data-utc-label="[..] UTC">[..] UTC</time>
+    </td>
+
+    
+    <td class="py-3 fw-bold">Alpha uptime</td>
+
+    <td class="py-3">
+        
+        <span class="badge bg-info bg-opacity-10 text-info border border-info border-opacity-25">QUEUED</span>
+        
+        
+        
+    </td>
+
+    <td class="py-3 text-secondary font-monospace small">-</td>
+
+    <td class="py-3 font-monospace">
+        
+        
+        <span class="lightgrey opacity-50">-</span>
+        
+    </td>
+
+    <td class="py-3 text-secondary font-monospace small" data-request-id="replay_[..]_hist-req-303_dlq">
+        <span class="user-select-all">replay_[..]...</span>
+        <button class="btn btn-sm btn-link p-0 ms-1 opacity-50" data-hw-arg="replay_[..]_hist-req-303_dlq" onclick="copyToClipboard(this.dataset.hwArg)"
+            data-tooltip="Copy Full ID" aria-label="Copy full request ID">
+            <svg class="hw-icon" width="10" height="10" aria-hidden="true" focusable="false"><use href="#i-clipboard"></use></svg>
+        </button>
+    </td>
+
+    
+    <td class="pe-4 py-3 text-end hw-actioncell">
+        <details class="hw-more">
+            <summary aria-label="Actions for this entry" data-tooltip="Actions">
+                <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"
+                    focusable="false">
+                    <circle cx="3" cy="8" r="1.4" />
+                    <circle cx="8" cy="8" r="1.4" />
+                    <circle cx="13" cy="8" r="1.4" />
+                </svg>
+            </summary>
+            <div class="hw-more-menu">
+                <button class="hw-more-row" data-hw-arg="[..]" onclick="viewPayload(this.dataset.hwArg)"
+                    data-payload='"{\"monitor\": {\"name\": \"db-1\"}, \"heartbeat\": {\"status\": 0}}"'
+                    data-headers='null'
+                    data-rule=""><span class="hw-more-text">View payload</span></button>
+                <button class="hw-more-row" data-hw-arg="[..]" onclick="comparePayload(this.dataset.hwArg, event)"
+                    data-payload='"{\"monitor\": {\"name\": \"db-1\"}, \"heartbeat\": {\"status\": 0}}"'><span
+                        class="hw-more-text">Compare</span></button>
+                <button class="hw-more-row history-diagnostics" type="button" data-log-id="[..]"><span
+                        class="hw-more-text">Diagnose</span></button>
+                
+                <button class="hw-more-row" data-braucht="history:retry" data-hw-arg="[..]" onclick="replayWebhook(this.dataset.hwArg)"><span
+                        class="hw-more-text">Resend</span></button>
+                <button class="hw-more-row hw-more-danger" data-braucht="history:delete" data-hw-arg="[..]" onclick="deleteHistory(this.dataset.hwArg)"><span
+                        class="hw-more-text">Delete</span></button>
+            </div>
+        </details>
+    </td>
+</tr>
+
+
+<tr class="hw-detail" id="detail-[..]" hidden>
+    <td colspan="8">
+        <dl class="hw-detail-grid">
+            <dt>Matched rule</dt>
+            <dd><span
+                    class="hw-detail-empty">no rule matched</span></dd>
+            <dt>Wiederholungen</dt>
+            <dd><span
+                    class="hw-detail-empty">none</span></dd>
+            <dt>Request ID</dt>
+            <dd><span class="user-select-all">replay_[..]_hist-req-303_dlq</span></dd>
+            <dt>Ticket</dt>
+            <dd><span class="hw-detail-empty">none created</span></dd>
+        </dl>
+    </td>
+</tr>
+
+<tr class="hw-row border-bottom border-light border-opacity-5" data-history-status="queued">
+    <td class="ps-4 py-3"><input type="checkbox" class="log-check" data-id="[..]"
+            aria-label="Select history entry" onchange="updateBulkHistory()"></td>
+
+    
+    <td class="py-3 text-secondary font-monospace">
+        <button type="button" class="hw-rowtoggle" data-toggle-detail="detail-[..]"
+            aria-expanded="false" aria-controls="detail-[..]"
+            aria-label="Show details for this entry">
+            <svg width="9" height="9" viewBox="0 0 10 10" fill="currentColor" aria-hidden="true" focusable="false">
+                <path d="M2.5 0.5 L8 5 L2.5 9.5 Z" />
+            </svg>
+        </button><time class="hw-local-datetime"
+            datetime="[..]"
+            data-utc-label="[..] UTC">[..] UTC</time>
+    </td>
+
+    
+    <td class="py-3 fw-bold">Alpha uptime</td>
+
+    <td class="py-3">
+        
+        <span class="badge bg-info bg-opacity-10 text-info border border-info border-opacity-25">QUEUED</span>
+        
+        
+        
+    </td>
+
+    <td class="py-3 text-secondary font-monospace small">-</td>
+
+    <td class="py-3 font-monospace">
+        
+        
+        <span class="lightgrey opacity-50">-</span>
+        
+    </td>
+
+    <td class="py-3 text-secondary font-monospace small" data-request-id="replay_[..]_hist-req-302_edited">
+        <span class="user-select-all">replay_[..]...</span>
+        <button class="btn btn-sm btn-link p-0 ms-1 opacity-50" data-hw-arg="replay_[..]_hist-req-302_edited" onclick="copyToClipboard(this.dataset.hwArg)"
+            data-tooltip="Copy Full ID" aria-label="Copy full request ID">
+            <svg class="hw-icon" width="10" height="10" aria-hidden="true" focusable="false"><use href="#i-clipboard"></use></svg>
+        </button>
+    </td>
+
+    
+    <td class="pe-4 py-3 text-end hw-actioncell">
+        <details class="hw-more">
+            <summary aria-label="Actions for this entry" data-tooltip="Actions">
+                <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"
+                    focusable="false">
+                    <circle cx="3" cy="8" r="1.4" />
+                    <circle cx="8" cy="8" r="1.4" />
+                    <circle cx="13" cy="8" r="1.4" />
+                </svg>
+            </summary>
+            <div class="hw-more-menu">
+                <button class="hw-more-row" data-hw-arg="[..]" onclick="viewPayload(this.dataset.hwArg)"
+                    data-payload='"[{\"a\": 1}]"'
+                    data-headers='null'
+                    data-rule=""><span class="hw-more-text">View payload</span></button>
+                <button class="hw-more-row" data-hw-arg="[..]" onclick="comparePayload(this.dataset.hwArg, event)"
+                    data-payload='"[{\"a\": 1}]"'><span
+                        class="hw-more-text">Compare</span></button>
+                <button class="hw-more-row history-diagnostics" type="button" data-log-id="[..]"><span
+                        class="hw-more-text">Diagnose</span></button>
+                
+                <button class="hw-more-row" data-braucht="history:retry" data-hw-arg="[..]" onclick="replayWebhook(this.dataset.hwArg)"><span
+                        class="hw-more-text">Resend</span></button>
+                <button class="hw-more-row hw-more-danger" data-braucht="history:delete" data-hw-arg="[..]" onclick="deleteHistory(this.dataset.hwArg)"><span
+                        class="hw-more-text">Delete</span></button>
+            </div>
+        </details>
+    </td>
+</tr>
+
+
+<tr class="hw-detail" id="detail-[..]" hidden>
+    <td colspan="8">
+        <dl class="hw-detail-grid">
+            <dt>Matched rule</dt>
+            <dd><span
+                    class="hw-detail-empty">no rule matched</span></dd>
+            <dt>Wiederholungen</dt>
+            <dd><span
+                    class="hw-detail-empty">none</span></dd>
+            <dt>Request ID</dt>
+            <dd><span class="user-select-all">replay_[..]_hist-req-302_edited</span></dd>
+            <dt>Ticket</dt>
+            <dd><span class="hw-detail-empty">none created</span></dd>
+        </dl>
+    </td>
+</tr>
+
+<tr class="hw-row border-bottom border-light border-opacity-5" data-history-status="queued">
+    <td class="ps-4 py-3"><input type="checkbox" class="log-check" data-id="[..]"
+            aria-label="Select history entry" onchange="updateBulkHistory()"></td>
+
+    
+    <td class="py-3 text-secondary font-monospace">
+        <button type="button" class="hw-rowtoggle" data-toggle-detail="detail-[..]"
+            aria-expanded="false" aria-controls="detail-[..]"
+            aria-label="Show details for this entry">
+            <svg width="9" height="9" viewBox="0 0 10 10" fill="currentColor" aria-hidden="true" focusable="false">
+                <path d="M2.5 0.5 L8 5 L2.5 9.5 Z" />
+            </svg>
+        </button><time class="hw-local-datetime"
+            datetime="[..]"
+            data-utc-label="[..] UTC">[..] UTC</time>
+    </td>
+
+    
+    <td class="py-3 fw-bold">Alpha uptime</td>
+
+    <td class="py-3">
+        
+        <span class="badge bg-info bg-opacity-10 text-info border border-info border-opacity-25">QUEUED</span>
+        
+        
+        
+    </td>
+
+    <td class="py-3 text-secondary font-monospace small">-</td>
+
+    <td class="py-3 font-monospace">
+        
+        
+        <span class="lightgrey opacity-50">-</span>
+        
+    </td>
+
+    <td class="py-3 text-secondary font-monospace small" data-request-id="replay_[..]_hist-req-304_edited">
+        <span class="user-select-all">replay_[..]...</span>
+        <button class="btn btn-sm btn-link p-0 ms-1 opacity-50" data-hw-arg="replay_[..]_hist-req-304_edited" onclick="copyToClipboard(this.dataset.hwArg)"
+            data-tooltip="Copy Full ID" aria-label="Copy full request ID">
+            <svg class="hw-icon" width="10" height="10" aria-hidden="true" focusable="false"><use href="#i-clipboard"></use></svg>
+        </button>
+    </td>
+
+    
+    <td class="pe-4 py-3 text-end hw-actioncell">
+        <details class="hw-more">
+            <summary aria-label="Actions for this entry" data-tooltip="Actions">
+                <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"
+                    focusable="false">
+                    <circle cx="3" cy="8" r="1.4" />
+                    <circle cx="8" cy="8" r="1.4" />
+                    <circle cx="13" cy="8" r="1.4" />
+                </svg>
+            </summary>
+            <div class="hw-more-menu">
+                <button class="hw-more-row" data-hw-arg="[..]" onclick="viewPayload(this.dataset.hwArg)"
+                    data-payload='"{\"monitor\": {\"name\": \"edited\", \"token\": \"***\"}, \"n\": 1.0, \"u\": \"\\u00fc\"}"'
+                    data-headers='null'
+                    data-rule=""><span class="hw-more-text">View payload</span></button>
+                <button class="hw-more-row" data-hw-arg="[..]" onclick="comparePayload(this.dataset.hwArg, event)"
+                    data-payload='"{\"monitor\": {\"name\": \"edited\", \"token\": \"***\"}, \"n\": 1.0, \"u\": \"\\u00fc\"}"'><span
+                        class="hw-more-text">Compare</span></button>
+                <button class="hw-more-row history-diagnostics" type="button" data-log-id="[..]"><span
+                        class="hw-more-text">Diagnose</span></button>
+                
+                <button class="hw-more-row" data-braucht="history:retry" data-hw-arg="[..]" onclick="replayWebhook(this.dataset.hwArg)"><span
+                        class="hw-more-text">Resend</span></button>
+                <button class="hw-more-row hw-more-danger" data-braucht="history:delete" data-hw-arg="[..]" onclick="deleteHistory(this.dataset.hwArg)"><span
+                        class="hw-more-text">Delete</span></button>
+            </div>
+        </details>
+    </td>
+</tr>
+
+
+<tr class="hw-detail" id="detail-[..]" hidden>
+    <td colspan="8">
+        <dl class="hw-detail-grid">
+            <dt>Matched rule</dt>
+            <dd><span
+                    class="hw-detail-empty">no rule matched</span></dd>
+            <dt>Wiederholungen</dt>
+            <dd><span
+                    class="hw-detail-empty">none</span></dd>
+            <dt>Request ID</dt>
+            <dd><span class="user-select-all">replay_[..]_hist-req-304_edited</span></dd>
+            <dt>Ticket</dt>
+            <dd><span class="hw-detail-empty">none created</span></dd>
+        </dl>
+    </td>
+</tr>
+
+<tr class="hw-row border-bottom border-light border-opacity-5" data-history-status="queued">
+    <td class="ps-4 py-3"><input type="checkbox" class="log-check" data-id="[..]"
+            aria-label="Select history entry" onchange="updateBulkHistory()"></td>
+
+    
+    <td class="py-3 text-secondary font-monospace">
+        <button type="button" class="hw-rowtoggle" data-toggle-detail="detail-[..]"
+            aria-expanded="false" aria-controls="detail-[..]"
+            aria-label="Show details for this entry">
+            <svg width="9" height="9" viewBox="0 0 10 10" fill="currentColor" aria-hidden="true" focusable="false">
+                <path d="M2.5 0.5 L8 5 L2.5 9.5 Z" />
+            </svg>
+        </button><time class="hw-local-datetime"
+            datetime="[..]"
+            data-utc-label="[..] UTC">[..] UTC</time>
+    </td>
+
+    
+    <td class="py-3 fw-bold">Alpha uptime</td>
+
+    <td class="py-3">
+        
+        <span class="badge bg-info bg-opacity-10 text-info border border-info border-opacity-25">QUEUED</span>
+        
+        
+        
+    </td>
+
+    <td class="py-3 text-secondary font-monospace small">-</td>
+
+    <td class="py-3 font-monospace">
+        
+        
+        <span class="lightgrey opacity-50">-</span>
+        
+    </td>
+
+    <td class="py-3 text-secondary font-monospace small" data-request-id="replay_[..]_hist-req-301_retry">
+        <span class="user-select-all">replay_[..]...</span>
+        <button class="btn btn-sm btn-link p-0 ms-1 opacity-50" data-hw-arg="replay_[..]_hist-req-301_retry" onclick="copyToClipboard(this.dataset.hwArg)"
+            data-tooltip="Copy Full ID" aria-label="Copy full request ID">
+            <svg class="hw-icon" width="10" height="10" aria-hidden="true" focusable="false"><use href="#i-clipboard"></use></svg>
+        </button>
+    </td>
+
+    
+    <td class="pe-4 py-3 text-end hw-actioncell">
+        <details class="hw-more">
+            <summary aria-label="Actions for this entry" data-tooltip="Actions">
+                <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"
+                    focusable="false">
+                    <circle cx="3" cy="8" r="1.4" />
+                    <circle cx="8" cy="8" r="1.4" />
+                    <circle cx="13" cy="8" r="1.4" />
+                </svg>
+            </summary>
+            <div class="hw-more-menu">
+                <button class="hw-more-row" data-hw-arg="[..]" onclick="viewPayload(this.dataset.hwArg)"
+                    data-payload='"{\"api_key\": \"***\", \"score\": 100.0, \"nested\": {\"Password\": \"***\", \"ok\": [1, 2.5]}, \"name\": \"Zo\\u00eb\"}"'
+                    data-headers='null'
+                    data-rule=""><span class="hw-more-text">View payload</span></button>
+                <button class="hw-more-row" data-hw-arg="[..]" onclick="comparePayload(this.dataset.hwArg, event)"
+                    data-payload='"{\"api_key\": \"***\", \"score\": 100.0, \"nested\": {\"Password\": \"***\", \"ok\": [1, 2.5]}, \"name\": \"Zo\\u00eb\"}"'><span
+                        class="hw-more-text">Compare</span></button>
+                <button class="hw-more-row history-diagnostics" type="button" data-log-id="[..]"><span
+                        class="hw-more-text">Diagnose</span></button>
+                
+                <button class="hw-more-row" data-braucht="history:retry" data-hw-arg="[..]" onclick="replayWebhook(this.dataset.hwArg)"><span
+                        class="hw-more-text">Resend</span></button>
+                <button class="hw-more-row hw-more-danger" data-braucht="history:delete" data-hw-arg="[..]" onclick="deleteHistory(this.dataset.hwArg)"><span
+                        class="hw-more-text">Delete</span></button>
+            </div>
+        </details>
+    </td>
+</tr>
+
+
+<tr class="hw-detail" id="detail-[..]" hidden>
+    <td colspan="8">
+        <dl class="hw-detail-grid">
+            <dt>Matched rule</dt>
+            <dd><span
+                    class="hw-detail-empty">no rule matched</span></dd>
+            <dt>Wiederholungen</dt>
+            <dd><span
+                    class="hw-detail-empty">none</span></dd>
+            <dt>Request ID</dt>
+            <dd><span class="user-select-all">replay_[..]_hist-req-301_retry</span></dd>
+            <dt>Ticket</dt>
+            <dd><span class="hw-detail-empty">none created</span></dd>
+        </dl>
+    </td>
+</tr>
+
+<tr class="hw-row border-bottom border-light border-opacity-5" data-history-status="queued">
+    <td class="ps-4 py-3"><input type="checkbox" class="log-check" data-id="[..]"
+            aria-label="Select history entry" onchange="updateBulkHistory()"></td>
+
+    
+    <td class="py-3 text-secondary font-monospace">
+        <button type="button" class="hw-rowtoggle" data-toggle-detail="detail-[..]"
+            aria-expanded="false" aria-controls="detail-[..]"
+            aria-label="Show details for this entry">
+            <svg width="9" height="9" viewBox="0 0 10 10" fill="currentColor" aria-hidden="true" focusable="false">
+                <path d="M2.5 0.5 L8 5 L2.5 9.5 Z" />
+            </svg>
+        </button><time class="hw-local-datetime"
+            datetime="[..]"
+            data-utc-label="[..] UTC">[..] UTC</time>
+    </td>
+
+    
+    <td class="py-3 fw-bold">Alpha uptime</td>
+
+    <td class="py-3">
+        
+        <span class="badge bg-info bg-opacity-10 text-info border border-info border-opacity-25">QUEUED</span>
+        
+        
+        
+    </td>
+
+    <td class="py-3 text-secondary font-monospace small">127.0.0.1</td>
+
+    <td class="py-3 font-monospace">
+        
+        
+        <span class="lightgrey opacity-50">-</span>
+        
+    </td>
+
+    <td class="py-3 text-secondary font-monospace small" data-request-id="[..]">
+        <span class="user-select-all">[..]...</span>
+        <button class="btn btn-sm btn-link p-0 ms-1 opacity-50" data-hw-arg="[..]" onclick="copyToClipboard(this.dataset.hwArg)"
+            data-tooltip="Copy Full ID" aria-label="Copy full request ID">
+            <svg class="hw-icon" width="10" height="10" aria-hidden="true" focusable="false"><use href="#i-clipboard"></use></svg>
+        </button>
+    </td>
+
+    
+    <td class="pe-4 py-3 text-end hw-actioncell">
+        <details class="hw-more">
+            <summary aria-label="Actions for this entry" data-tooltip="Actions">
+                <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"
+                    focusable="false">
+                    <circle cx="3" cy="8" r="1.4" />
+                    <circle cx="8" cy="8" r="1.4" />
+                    <circle cx="13" cy="8" r="1.4" />
+                </svg>
+            </summary>
+            <div class="hw-more-menu">
+                <button class="hw-more-row" data-hw-arg="[..]" onclick="viewPayload(this.dataset.hwArg)"
+                    data-payload='"{\"heartbeat\": {\"status\": 0}, \"monitor\": {\"name\": \"web-1\"}}"'
+                    data-headers='"{\"Host\": \"127.0.0.1:[..]\", \"Connection\": \"close\", \"Content-Type\": \"application/json\", \"User-Agent\": \"hookwise-harness/1\", \"Content-Length\": \"58\"}"'
+                    data-rule=""><span class="hw-more-text">View payload</span></button>
+                <button class="hw-more-row" data-hw-arg="[..]" onclick="comparePayload(this.dataset.hwArg, event)"
+                    data-payload='"{\"heartbeat\": {\"status\": 0}, \"monitor\": {\"name\": \"web-1\"}}"'><span
+                        class="hw-more-text">Compare</span></button>
+                <button class="hw-more-row history-diagnostics" type="button" data-log-id="[..]"><span
+                        class="hw-more-text">Diagnose</span></button>
+                
+                <button class="hw-more-row" data-braucht="history:retry" data-hw-arg="[..]" onclick="replayWebhook(this.dataset.hwArg)"><span
+                        class="hw-more-text">Resend</span></button>
+                <button class="hw-more-row hw-more-danger" data-braucht="history:delete" data-hw-arg="[..]" onclick="deleteHistory(this.dataset.hwArg)"><span
+                        class="hw-more-text">Delete</span></button>
+            </div>
+        </details>
+    </td>
+</tr>
+
+
+<tr class="hw-detail" id="detail-[..]" hidden>
+    <td colspan="8">
+        <dl class="hw-detail-grid">
+            <dt>Matched rule</dt>
+            <dd><span
+                    class="hw-detail-empty">no rule matched</span></dd>
+            <dt>Wiederholungen</dt>
+            <dd><span
+                    class="hw-detail-empty">none</span></dd>
+            <dt>Request ID</dt>
+            <dd><span class="user-select-all">[..]</span></dd>
+            <dt>Ticket</dt>
+            <dd><span class="hw-detail-empty">none created</span></dd>
+        </dl>
+    </td>
+</tr>
+
+<tr class="hw-row border-bottom border-light border-opacity-5" data-history-status="failed">
+    <td class="ps-4 py-3"><input type="checkbox" class="log-check" data-id="[..]"
+            aria-label="Select history entry" onchange="updateBulkHistory()"></td>
+
+    
+    <td class="py-3 text-secondary font-monospace">
+        <button type="button" class="hw-rowtoggle" data-toggle-detail="detail-[..]"
+            aria-expanded="false" aria-controls="detail-[..]"
+            aria-label="Show details for this entry">
+            <svg width="9" height="9" viewBox="0 0 10 10" fill="currentColor" aria-hidden="true" focusable="false">
+                <path d="M2.5 0.5 L8 5 L2.5 9.5 Z" />
+            </svg>
+        </button><time class="hw-local-datetime"
+            datetime="[..]"
+            data-utc-label="[..] UTC">[..] UTC</time>
+    </td>
+
+    
+    <td class="py-3 fw-bold">Alpha uptime</td>
+
+    <td class="py-3">
+        
+        <span class="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25">FAILED</span>
+        
+        
+        
+    </td>
+
+    <td class="py-3 text-secondary font-monospace small">127.0.0.1</td>
+
+    <td class="py-3 font-monospace">
+        
+        
+        <span class="lightgrey opacity-50">-</span>
+        
+    </td>
+
+    <td class="py-3 text-secondary font-monospace small" data-request-id="[..]">
+        <span class="user-select-all">[..]...</span>
+        <button class="btn btn-sm btn-link p-0 ms-1 opacity-50" data-hw-arg="[..]" onclick="copyToClipboard(this.dataset.hwArg)"
+            data-tooltip="Copy Full ID" aria-label="Copy full request ID">
+            <svg class="hw-icon" width="10" height="10" aria-hidden="true" focusable="false"><use href="#i-clipboard"></use></svg>
+        </button>
+    </td>
+
+    
+    <td class="pe-4 py-3 text-end hw-actioncell">
+        <details class="hw-more">
+            <summary aria-label="Actions for this entry" data-tooltip="Actions">
+                <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"
+                    focusable="false">
+                    <circle cx="3" cy="8" r="1.4" />
+                    <circle cx="8" cy="8" r="1.4" />
+                    <circle cx="13" cy="8" r="1.4" />
+                </svg>
+            </summary>
+            <div class="hw-more-menu">
+                <button class="hw-more-row" data-hw-arg="[..]" onclick="viewPayload(this.dataset.hwArg)"
+                    data-payload='"{\"rejected_body_sha256\": \"cb755fc252d5f15a58e660e781a8099fa5e0f3d84fba9d0f0356f6020a2cdf99\", \"rejected_body_bytes\": 28, \"preview\": \"{\\\"heartbeat\\\": {\\\"status\\\": 0}}\", \"preview_truncated\": false}"'
+                    data-headers='"{\"Host\": \"127.0.0.1:[..]\", \"Connection\": \"close\", \"Content-Type\": \"application/json\", \"User-Agent\": \"hookwise-harness/1\", \"Content-Length\": \"28\"}"'
+                    data-rule=""><span class="hw-more-text">View payload</span></button>
+                <button class="hw-more-row" data-hw-arg="[..]" onclick="comparePayload(this.dataset.hwArg, event)"
+                    data-payload='"{\"rejected_body_sha256\": \"cb755fc252d5f15a58e660e781a8099fa5e0f3d84fba9d0f0356f6020a2cdf99\", \"rejected_body_bytes\": 28, \"preview\": \"{\\\"heartbeat\\\": {\\\"status\\\": 0}}\", \"preview_truncated\": false}"'><span
+                        class="hw-more-text">Compare</span></button>
+                <button class="hw-more-row history-diagnostics" type="button" data-log-id="[..]"><span
+                        class="hw-more-text">Diagnose</span></button>
+                
+                <button class="hw-more-row history-retry" type="button" data-braucht="history:retry" data-log-id="[..]"><span
+                        class="hw-more-text">Retry now</span></button>
+                
+                <button class="hw-more-row" data-braucht="history:retry" data-hw-arg="[..]" onclick="replayWebhook(this.dataset.hwArg)"><span
+                        class="hw-more-text">Resend</span></button>
+                <button class="hw-more-row hw-more-danger" data-braucht="history:delete" data-hw-arg="[..]" onclick="deleteHistory(this.dataset.hwArg)"><span
+                        class="hw-more-text">Delete</span></button>
+            </div>
+        </details>
+    </td>
+</tr>
+
+
+<tr class="hw-detail" id="detail-[..]" hidden>
+    <td colspan="8">
+        <dl class="hw-detail-grid">
+            <dt>Matched rule</dt>
+            <dd><span
+                    class="hw-detail-empty">no rule matched</span></dd>
+            <dt>Wiederholungen</dt>
+            <dd><span
+                    class="hw-detail-empty">none</span></dd>
+            <dt>Request ID</dt>
+            <dd><span class="user-select-all">[..]</span></dd>
+            <dt>Ticket</dt>
+            <dd><span class="hw-detail-empty">none created</span></dd>
+        </dl>
+    </td>
+</tr>
+
+<tr class="hw-row border-bottom border-light border-opacity-5" data-history-status="dlq">
+    <td class="ps-4 py-3"><input type="checkbox" class="log-check" data-id="[..]"
+            aria-label="Select history entry" onchange="updateBulkHistory()"></td>
+
+    
+    <td class="py-3 text-secondary font-monospace">
+        <button type="button" class="hw-rowtoggle" data-toggle-detail="detail-[..]"
+            aria-expanded="false" aria-controls="detail-[..]"
+            aria-label="Show details for this entry">
+            <svg width="9" height="9" viewBox="0 0 10 10" fill="currentColor" aria-hidden="true" focusable="false">
+                <path d="M2.5 0.5 L8 5 L2.5 9.5 Z" />
+            </svg>
+        </button><time class="hw-local-datetime"
+            datetime="[..]"
+            data-utc-label="[..] UTC">[..] UTC</time>
+    </td>
+
+    
+    <td class="py-3 fw-bold">Alpha uptime</td>
+
+    <td class="py-3">
+        
+        <span class="badge bg-info bg-opacity-10 text-info border border-info border-opacity-25">DLQ</span>
+        
+        
+        
+    </td>
+
+    <td class="py-3 text-secondary font-monospace small">203.0.113.7</td>
+
+    <td class="py-3 font-monospace">
+        
+        
+        <span class="lightgrey opacity-50">-</span>
+        
+    </td>
+
+    <td class="py-3 text-secondary font-monospace small" data-request-id="req-0002">
+        <span class="user-select-all">req-0002...</span>
+        <button class="btn btn-sm btn-link p-0 ms-1 opacity-50" data-hw-arg="req-0002" onclick="copyToClipboard(this.dataset.hwArg)"
+            data-tooltip="Copy Full ID" aria-label="Copy full request ID">
+            <svg class="hw-icon" width="10" height="10" aria-hidden="true" focusable="false"><use href="#i-clipboard"></use></svg>
+        </button>
+    </td>
+
+    
+    <td class="pe-4 py-3 text-end hw-actioncell">
+        <details class="hw-more">
+            <summary aria-label="Actions for this entry" data-tooltip="Actions">
+                <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"
+                    focusable="false">
+                    <circle cx="3" cy="8" r="1.4" />
+                    <circle cx="8" cy="8" r="1.4" />
+                    <circle cx="13" cy="8" r="1.4" />
+                </svg>
+            </summary>
+            <div class="hw-more-menu">
+                <button class="hw-more-row" data-hw-arg="[..]" onclick="viewPayload(this.dataset.hwArg)"
+                    data-payload='"{\"heartbeat\": {\"status\": 0}, \"monitor\": {\"name\": \"web-2\"}, \"msg\": \"\\u00dcn\\u00efc\\u00f8d\\u00e9 \\u2713\"}"'
+                    data-headers='"{\"Content-Type\": \"application/json\"}"'
+                    data-rule=""><span class="hw-more-text">View payload</span></button>
+                <button class="hw-more-row" data-hw-arg="[..]" onclick="comparePayload(this.dataset.hwArg, event)"
+                    data-payload='"{\"heartbeat\": {\"status\": 0}, \"monitor\": {\"name\": \"web-2\"}, \"msg\": \"\\u00dcn\\u00efc\\u00f8d\\u00e9 \\u2713\"}"'><span
+                        class="hw-more-text">Compare</span></button>
+                <button class="hw-more-row history-diagnostics" type="button" data-log-id="[..]"><span
+                        class="hw-more-text">Diagnose</span></button>
+                
+                <button class="hw-more-row history-retry" type="button" data-braucht="history:retry" data-log-id="[..]"><span
+                        class="hw-more-text">Retry now</span></button>
+                
+                <button class="hw-more-row" data-braucht="history:retry" data-hw-arg="[..]" onclick="replayWebhook(this.dataset.hwArg)"><span
+                        class="hw-more-text">Resend</span></button>
+                <button class="hw-more-row hw-more-danger" data-braucht="history:delete" data-hw-arg="[..]" onclick="deleteHistory(this.dataset.hwArg)"><span
+                        class="hw-more-text">Delete</span></button>
+            </div>
+        </details>
+    </td>
+</tr>
+
+
+<tr class="hw-detail" id="detail-[..]" hidden>
+    <td colspan="8">
+        <dl class="hw-detail-grid">
+            <dt>Matched rule</dt>
+            <dd><span
+                    class="hw-detail-empty">no rule matched</span></dd>
+            <dt>Wiederholungen</dt>
+            <dd><span
+                    class="hw-detail-empty">none</span></dd>
+            <dt>Request ID</dt>
+            <dd><span class="user-select-all">req-0002</span></dd>
+            <dt>Ticket</dt>
+            <dd><span class="hw-detail-empty">none created</span></dd>
+        </dl>
+    </td>
+</tr>
+
+<tr class="hw-row border-bottom border-light border-opacity-5" data-history-status="failed">
+    <td class="ps-4 py-3"><input type="checkbox" class="log-check" data-id="[..]"
+            aria-label="Select history entry" onchange="updateBulkHistory()"></td>
+
+    
+    <td class="py-3 text-secondary font-monospace">
+        <button type="button" class="hw-rowtoggle" data-toggle-detail="detail-[..]"
+            aria-expanded="false" aria-controls="detail-[..]"
+            aria-label="Show details for this entry">
+            <svg width="9" height="9" viewBox="0 0 10 10" fill="currentColor" aria-hidden="true" focusable="false">
+                <path d="M2.5 0.5 L8 5 L2.5 9.5 Z" />
+            </svg>
+        </button><time class="hw-local-datetime"
+            datetime="[..]"
+            data-utc-label="[..] UTC">[..] UTC</time>
+    </td>
+
+    
+    <td class="py-3 fw-bold">Alpha uptime</td>
+
+    <td class="py-3">
+        
+        <span class="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25">FAILED</span>
+        
+        
+        
+    </td>
+
+    <td class="py-3 text-secondary font-monospace small">203.0.113.7</td>
+
+    <td class="py-3 font-monospace">
+        
+        
+        <span class="lightgrey opacity-50">-</span>
+        
+    </td>
+
+    <td class="py-3 text-secondary font-monospace small" data-request-id="req-0001">
+        <span class="user-select-all">req-0001...</span>
+        <button class="btn btn-sm btn-link p-0 ms-1 opacity-50" data-hw-arg="req-0001" onclick="copyToClipboard(this.dataset.hwArg)"
+            data-tooltip="Copy Full ID" aria-label="Copy full request ID">
+            <svg class="hw-icon" width="10" height="10" aria-hidden="true" focusable="false"><use href="#i-clipboard"></use></svg>
+        </button>
+    </td>
+
+    
+    <td class="pe-4 py-3 text-end hw-actioncell">
+        <details class="hw-more">
+            <summary aria-label="Actions for this entry" data-tooltip="Actions">
+                <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"
+                    focusable="false">
+                    <circle cx="3" cy="8" r="1.4" />
+                    <circle cx="8" cy="8" r="1.4" />
+                    <circle cx="13" cy="8" r="1.4" />
+                </svg>
+            </summary>
+            <div class="hw-more-menu">
+                <button class="hw-more-row" data-hw-arg="[..]" onclick="viewPayload(this.dataset.hwArg)"
+                    data-payload='"{\"heartbeat\": {\"status\": 1}, \"monitor\": {\"name\": \"web-1\"}, \"msg\": \"\\u00dcn\\u00efc\\u00f8d\\u00e9 \\u2713\"}"'
+                    data-headers='"{\"Content-Type\": \"application/json\"}"'
+                    data-rule=""><span class="hw-more-text">View payload</span></button>
+                <button class="hw-more-row" data-hw-arg="[..]" onclick="comparePayload(this.dataset.hwArg, event)"
+                    data-payload='"{\"heartbeat\": {\"status\": 1}, \"monitor\": {\"name\": \"web-1\"}, \"msg\": \"\\u00dcn\\u00efc\\u00f8d\\u00e9 \\u2713\"}"'><span
+                        class="hw-more-text">Compare</span></button>
+                <button class="hw-more-row history-diagnostics" type="button" data-log-id="[..]"><span
+                        class="hw-more-text">Diagnose</span></button>
+                
+                <button class="hw-more-row history-retry" type="button" data-braucht="history:retry" data-log-id="[..]"><span
+                        class="hw-more-text">Retry now</span></button>
+                
+                <button class="hw-more-row" data-braucht="history:retry" data-hw-arg="[..]" onclick="replayWebhook(this.dataset.hwArg)"><span
+                        class="hw-more-text">Resend</span></button>
+                <button class="hw-more-row hw-more-danger" data-braucht="history:delete" data-hw-arg="[..]" onclick="deleteHistory(this.dataset.hwArg)"><span
+                        class="hw-more-text">Delete</span></button>
+            </div>
+        </details>
+    </td>
+</tr>
+
+
+<tr class="hw-detail" id="detail-[..]" hidden>
+    <td colspan="8">
+        <dl class="hw-detail-grid">
+            <dt>Matched rule</dt>
+            <dd><span
+                    class="hw-detail-empty">no rule matched</span></dd>
+            <dt>Wiederholungen</dt>
+            <dd><span
+                    class="hw-detail-empty">none</span></dd>
+            <dt>Request ID</dt>
+            <dd><span class="user-select-all">req-0001</span></dd>
+            <dt>Ticket</dt>
+            <dd><span class="hw-detail-empty">none created</span></dd>
+        </dl>
+    </td>
+</tr>
+
+<tr class="hw-row border-bottom border-light border-opacity-5" data-history-status="processed">
+    <td class="ps-4 py-3"><input type="checkbox" class="log-check" data-id="[..]"
+            aria-label="Select history entry" onchange="updateBulkHistory()"></td>
+
+    
+    <td class="py-3 text-secondary font-monospace">
+        <button type="button" class="hw-rowtoggle" data-toggle-detail="detail-[..]"
+            aria-expanded="false" aria-controls="detail-[..]"
+            aria-label="Show details for this entry">
+            <svg width="9" height="9" viewBox="0 0 10 10" fill="currentColor" aria-hidden="true" focusable="false">
+                <path d="M2.5 0.5 L8 5 L2.5 9.5 Z" />
+            </svg>
+        </button><time class="hw-local-datetime"
+            datetime="[..]"
+            data-utc-label="[..] UTC">[..] UTC</time>
+    </td>
+
+    
+    <td class="py-3 fw-bold">Alpha uptime</td>
+
+    <td class="py-3">
+        
+        <span
+            class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25">PROCESSED</span>
+        
+        <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 ms-1">CREATE</span>
+        
+        
+        
+        
+    </td>
+
+    <td class="py-3 text-secondary font-monospace small">203.0.113.7</td>
+
+    <td class="py-3 font-monospace">
+        
+        
+        <a href="http://127.0.0.1:[..]/v4_6_release/services/system_io/Service/fv_sr100_request.rails?service_recid=1000" target="_blank" rel="noopener noreferrer"
+            class="btn btn-sm btn-primary py-0 px-2 fw-bold hw-t-xs">
+            <svg class="hw-icon me-1" width="12" height="12" aria-hidden="true" focusable="false"><use href="#i-box-arrow-up-right"></use></svg>
+            #1000
+        </a>
+        
+    </td>
+
+    <td class="py-3 text-secondary font-monospace small" data-request-id="req-0000">
+        <span class="user-select-all">req-0000...</span>
+        <button class="btn btn-sm btn-link p-0 ms-1 opacity-50" data-hw-arg="req-0000" onclick="copyToClipboard(this.dataset.hwArg)"
+            data-tooltip="Copy Full ID" aria-label="Copy full request ID">
+            <svg class="hw-icon" width="10" height="10" aria-hidden="true" focusable="false"><use href="#i-clipboard"></use></svg>
+        </button>
+    </td>
+
+    
+    <td class="pe-4 py-3 text-end hw-actioncell">
+        <details class="hw-more">
+            <summary aria-label="Actions for this entry" data-tooltip="Actions">
+                <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"
+                    focusable="false">
+                    <circle cx="3" cy="8" r="1.4" />
+                    <circle cx="8" cy="8" r="1.4" />
+                    <circle cx="13" cy="8" r="1.4" />
+                </svg>
+            </summary>
+            <div class="hw-more-menu">
+                <button class="hw-more-row" data-hw-arg="[..]" onclick="viewPayload(this.dataset.hwArg)"
+                    data-payload='"{\"heartbeat\": {\"status\": 0}, \"monitor\": {\"name\": \"web-0\"}, \"msg\": \"\\u00dcn\\u00efc\\u00f8d\\u00e9 \\u2713\"}"'
+                    data-headers='"{\"Content-Type\": \"application/json\"}"'
+                    data-rule=""><span class="hw-more-text">View payload</span></button>
+                <button class="hw-more-row" data-hw-arg="[..]" onclick="comparePayload(this.dataset.hwArg, event)"
+                    data-payload='"{\"heartbeat\": {\"status\": 0}, \"monitor\": {\"name\": \"web-0\"}, \"msg\": \"\\u00dcn\\u00efc\\u00f8d\\u00e9 \\u2713\"}"'><span
+                        class="hw-more-text">Compare</span></button>
+                <button class="hw-more-row history-diagnostics" type="button" data-log-id="[..]"><span
+                        class="hw-more-text">Diagnose</span></button>
+                
+                <button class="hw-more-row" data-braucht="history:retry" data-hw-arg="[..]" onclick="replayWebhook(this.dataset.hwArg)"><span
+                        class="hw-more-text">Resend</span></button>
+                <button class="hw-more-row hw-more-danger" data-braucht="history:delete" data-hw-arg="[..]" onclick="deleteHistory(this.dataset.hwArg)"><span
+                        class="hw-more-text">Delete</span></button>
+            </div>
+        </details>
+    </td>
+</tr>
+
+
+<tr class="hw-detail" id="detail-[..]" hidden>
+    <td colspan="8">
+        <dl class="hw-detail-grid">
+            <dt>Matched rule</dt>
+            <dd><span
+                    class="hw-detail-empty">no rule matched</span></dd>
+            <dt>Wiederholungen</dt>
+            <dd><span
+                    class="hw-detail-empty">none</span></dd>
+            <dt>Request ID</dt>
+            <dd><span class="user-select-all">req-0000</span></dd>
+            <dt>Ticket</dt>
+            <dd><a href="http://127.0.0.1:[..]/v4_6_release/services/system_io/Service/fv_sr100_request.rails?service_recid=1000" target="_blank" rel="noopener noreferrer">#1000</a></dd>
+        </dl>
+    </td>
+</tr>
+
+<tr class="hw-row border-bottom border-light border-opacity-5" data-history-status="retrying">
+    <td class="ps-4 py-3"><input type="checkbox" class="log-check" data-id="[..]"
+            aria-label="Select history entry" onchange="updateBulkHistory()"></td>
+
+    
+    <td class="py-3 text-secondary font-monospace">
+        <button type="button" class="hw-rowtoggle" data-toggle-detail="detail-[..]"
+            aria-expanded="false" aria-controls="detail-[..]"
+            aria-label="Show details for this entry">
+            <svg width="9" height="9" viewBox="0 0 10 10" fill="currentColor" aria-hidden="true" focusable="false">
+                <path d="M2.5 0.5 L8 5 L2.5 9.5 Z" />
+            </svg>
+        </button><time class="hw-local-datetime"
+            datetime="[..]"
+            data-utc-label="[..] UTC">[..] UTC</time>
+    </td>
+
+    
+    <td class="py-3 fw-bold">Alpha uptime</td>
+
+    <td class="py-3">
+        
+        <span class="badge bg-info bg-opacity-10 text-info border border-info border-opacity-25">RETRYING</span>
+        
+        
+        
+        <span class="hw-retry" data-tooltip="2 Wiederholungen"><svg class="hw-icon" width="10" height="10" aria-hidden="true" focusable="false"><use href="#i-arrow-clockwise"></use></svg>2</span>
+        
+    </td>
+
+    <td class="py-3 text-secondary font-monospace small">198.51.100.4</td>
+
+    <td class="py-3 font-monospace">
+        
+        
+        <span class="lightgrey opacity-50">-</span>
+        
+    </td>
+
+    <td class="py-3 text-secondary font-monospace small" data-request-id="hist-req-301">
+        <span class="user-select-all">hist-req-301...</span>
+        <button class="btn btn-sm btn-link p-0 ms-1 opacity-50" data-hw-arg="hist-req-301" onclick="copyToClipboard(this.dataset.hwArg)"
+            data-tooltip="Copy Full ID" aria-label="Copy full request ID">
+            <svg class="hw-icon" width="10" height="10" aria-hidden="true" focusable="false"><use href="#i-clipboard"></use></svg>
+        </button>
+    </td>
+
+    
+    <td class="pe-4 py-3 text-end hw-actioncell">
+        <details class="hw-more">
+            <summary aria-label="Actions for this entry" data-tooltip="Actions">
+                <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"
+                    focusable="false">
+                    <circle cx="3" cy="8" r="1.4" />
+                    <circle cx="8" cy="8" r="1.4" />
+                    <circle cx="13" cy="8" r="1.4" />
+                </svg>
+            </summary>
+            <div class="hw-more-menu">
+                <button class="hw-more-row" data-hw-arg="[..]" onclick="viewPayload(this.dataset.hwArg)"
+                    data-payload='"{\"api_key\": \"***\", \"score\": 100.0, \"nested\": {\"Password\": \"***\", \"ok\": [1, 2.5]}, \"name\": \"Zo\\u00eb\"}"'
+                    data-headers='"{\"Authorization\": \"***\", \"X-Trace\": \"t1\"}"'
+                    data-rule="rule-a"><span class="hw-more-text">View payload</span></button>
+                <button class="hw-more-row" data-hw-arg="[..]" onclick="comparePayload(this.dataset.hwArg, event)"
+                    data-payload='"{\"api_key\": \"***\", \"score\": 100.0, \"nested\": {\"Password\": \"***\", \"ok\": [1, 2.5]}, \"name\": \"Zo\\u00eb\"}"'><span
+                        class="hw-more-text">Compare</span></button>
+                <button class="hw-more-row history-diagnostics" type="button" data-log-id="[..]"><span
+                        class="hw-more-text">Diagnose</span></button>
+                
+                <button class="hw-more-row history-retry" type="button" data-braucht="history:retry" data-log-id="[..]"><span
+                        class="hw-more-text">Retry now</span></button>
+                
+                <button class="hw-more-row" data-braucht="history:retry" data-hw-arg="[..]" onclick="replayWebhook(this.dataset.hwArg)"><span
+                        class="hw-more-text">Resend</span></button>
+                <button class="hw-more-row hw-more-danger" data-braucht="history:delete" data-hw-arg="[..]" onclick="deleteHistory(this.dataset.hwArg)"><span
+                        class="hw-more-text">Delete</span></button>
+            </div>
+        </details>
+    </td>
+</tr>
+
+
+<tr class="hw-detail" id="detail-[..]" hidden>
+    <td colspan="8">
+        <dl class="hw-detail-grid">
+            <dt>Matched rule</dt>
+            <dd><code>rule-a</code></dd>
+            <dt>Wiederholungen</dt>
+            <dd>2</dd>
+            <dt>Request ID</dt>
+            <dd><span class="user-select-all">hist-req-301</span></dd>
+            <dt>Ticket</dt>
+            <dd><span class="hw-detail-empty">none created</span></dd>
+        </dl>
+    </td>
+</tr>
+
+<tr class="hw-row border-bottom border-light border-opacity-5" data-history-status="failed">
+    <td class="ps-4 py-3"><input type="checkbox" class="log-check" data-id="[..]"
+            aria-label="Select history entry" onchange="updateBulkHistory()"></td>
+
+    
+    <td class="py-3 text-secondary font-monospace">
+        <button type="button" class="hw-rowtoggle" data-toggle-detail="detail-[..]"
+            aria-expanded="false" aria-controls="detail-[..]"
+            aria-label="Show details for this entry">
+            <svg width="9" height="9" viewBox="0 0 10 10" fill="currentColor" aria-hidden="true" focusable="false">
+                <path d="M2.5 0.5 L8 5 L2.5 9.5 Z" />
+            </svg>
+        </button><time class="hw-local-datetime"
+            datetime="[..]"
+            data-utc-label="[..] UTC">[..] UTC</time>
+    </td>
+
+    
+    <td class="py-3 fw-bold">Alpha uptime</td>
+
+    <td class="py-3">
+        
+        <span class="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25">FAILED</span>
+        
+        
+        
+    </td>
+
+    <td class="py-3 text-secondary font-monospace small">-</td>
+
+    <td class="py-3 font-monospace">
+        
+        
+        <span class="lightgrey opacity-50">-</span>
+        
+    </td>
+
+    <td class="py-3 text-secondary font-monospace small" data-request-id="hist-req-302">
+        <span class="user-select-all">hist-req-302...</span>
+        <button class="btn btn-sm btn-link p-0 ms-1 opacity-50" data-hw-arg="hist-req-302" onclick="copyToClipboard(this.dataset.hwArg)"
+            data-tooltip="Copy Full ID" aria-label="Copy full request ID">
+            <svg class="hw-icon" width="10" height="10" aria-hidden="true" focusable="false"><use href="#i-clipboard"></use></svg>
+        </button>
+    </td>
+
+    
+    <td class="pe-4 py-3 text-end hw-actioncell">
+        <details class="hw-more">
+            <summary aria-label="Actions for this entry" data-tooltip="Actions">
+                <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"
+                    focusable="false">
+                    <circle cx="3" cy="8" r="1.4" />
+                    <circle cx="8" cy="8" r="1.4" />
+                    <circle cx="13" cy="8" r="1.4" />
+                </svg>
+            </summary>
+            <div class="hw-more-menu">
+                <button class="hw-more-row" data-hw-arg="[..]" onclick="viewPayload(this.dataset.hwArg)"
+                    data-payload='"not json{"'
+                    data-headers='null'
+                    data-rule=""><span class="hw-more-text">View payload</span></button>
+                <button class="hw-more-row" data-hw-arg="[..]" onclick="comparePayload(this.dataset.hwArg, event)"
+                    data-payload='"not json{"'><span
+                        class="hw-more-text">Compare</span></button>
+                <button class="hw-more-row history-diagnostics" type="button" data-log-id="[..]"><span
+                        class="hw-more-text">Diagnose</span></button>
+                
+                <button class="hw-more-row history-retry" type="button" data-braucht="history:retry" data-log-id="[..]"><span
+                        class="hw-more-text">Retry now</span></button>
+                
+                <button class="hw-more-row" data-braucht="history:retry" data-hw-arg="[..]" onclick="replayWebhook(this.dataset.hwArg)"><span
+                        class="hw-more-text">Resend</span></button>
+                <button class="hw-more-row hw-more-danger" data-braucht="history:delete" data-hw-arg="[..]" onclick="deleteHistory(this.dataset.hwArg)"><span
+                        class="hw-more-text">Delete</span></button>
+            </div>
+        </details>
+    </td>
+</tr>
+
+
+<tr class="hw-detail" id="detail-[..]" hidden>
+    <td colspan="8">
+        <dl class="hw-detail-grid">
+            <dt>Matched rule</dt>
+            <dd><span
+                    class="hw-detail-empty">no rule matched</span></dd>
+            <dt>Wiederholungen</dt>
+            <dd><span
+                    class="hw-detail-empty">none</span></dd>
+            <dt>Request ID</dt>
+            <dd><span class="user-select-all">hist-req-302</span></dd>
+            <dt>Ticket</dt>
+            <dd><span class="hw-detail-empty">none created</span></dd>
+        </dl>
+    </td>
+</tr>
+
+<tr class="hw-row border-bottom border-light border-opacity-5" data-history-status="dlq">
+    <td class="ps-4 py-3"><input type="checkbox" class="log-check" data-id="[..]"
+            aria-label="Select history entry" onchange="updateBulkHistory()"></td>
+
+    
+    <td class="py-3 text-secondary font-monospace">
+        <button type="button" class="hw-rowtoggle" data-toggle-detail="detail-[..]"
+            aria-expanded="false" aria-controls="detail-[..]"
+            aria-label="Show details for this entry">
+            <svg width="9" height="9" viewBox="0 0 10 10" fill="currentColor" aria-hidden="true" focusable="false">
+                <path d="M2.5 0.5 L8 5 L2.5 9.5 Z" />
+            </svg>
+        </button><time class="hw-local-datetime"
+            datetime="[..]"
+            data-utc-label="[..] UTC">[..] UTC</time>
+    </td>
+
+    
+    <td class="py-3 fw-bold">Alpha uptime</td>
+
+    <td class="py-3">
+        
+        <span class="badge bg-info bg-opacity-10 text-info border border-info border-opacity-25">DLQ</span>
+        
+        
+        
+        <span class="hw-retry" data-tooltip="5 Wiederholungen"><svg class="hw-icon" width="10" height="10" aria-hidden="true" focusable="false"><use href="#i-arrow-clockwise"></use></svg>5</span>
+        
+    </td>
+
+    <td class="py-3 text-secondary font-monospace small">-</td>
+
+    <td class="py-3 font-monospace">
+        
+        
+        <span class="lightgrey opacity-50">-</span>
+        
+    </td>
+
+    <td class="py-3 text-secondary font-monospace small" data-request-id="hist-req-303">
+        <span class="user-select-all">hist-req-303...</span>
+        <button class="btn btn-sm btn-link p-0 ms-1 opacity-50" data-hw-arg="hist-req-303" onclick="copyToClipboard(this.dataset.hwArg)"
+            data-tooltip="Copy Full ID" aria-label="Copy full request ID">
+            <svg class="hw-icon" width="10" height="10" aria-hidden="true" focusable="false"><use href="#i-clipboard"></use></svg>
+        </button>
+    </td>
+
+    
+    <td class="pe-4 py-3 text-end hw-actioncell">
+        <details class="hw-more">
+            <summary aria-label="Actions for this entry" data-tooltip="Actions">
+                <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"
+                    focusable="false">
+                    <circle cx="3" cy="8" r="1.4" />
+                    <circle cx="8" cy="8" r="1.4" />
+                    <circle cx="13" cy="8" r="1.4" />
+                </svg>
+            </summary>
+            <div class="hw-more-menu">
+                <button class="hw-more-row" data-hw-arg="[..]" onclick="viewPayload(this.dataset.hwArg)"
+                    data-payload='"{\"monitor\": {\"name\": \"db-1\"}, \"heartbeat\": {\"status\": 0}}"'
+                    data-headers='null'
+                    data-rule=""><span class="hw-more-text">View payload</span></button>
+                <button class="hw-more-row" data-hw-arg="[..]" onclick="comparePayload(this.dataset.hwArg, event)"
+                    data-payload='"{\"monitor\": {\"name\": \"db-1\"}, \"heartbeat\": {\"status\": 0}}"'><span
+                        class="hw-more-text">Compare</span></button>
+                <button class="hw-more-row history-diagnostics" type="button" data-log-id="[..]"><span
+                        class="hw-more-text">Diagnose</span></button>
+                
+                <button class="hw-more-row history-retry" type="button" data-braucht="history:retry" data-log-id="[..]"><span
+                        class="hw-more-text">Retry now</span></button>
+                
+                <button class="hw-more-row" data-braucht="history:retry" data-hw-arg="[..]" onclick="replayWebhook(this.dataset.hwArg)"><span
+                        class="hw-more-text">Resend</span></button>
+                <button class="hw-more-row hw-more-danger" data-braucht="history:delete" data-hw-arg="[..]" onclick="deleteHistory(this.dataset.hwArg)"><span
+                        class="hw-more-text">Delete</span></button>
+            </div>
+        </details>
+    </td>
+</tr>
+
+
+<tr class="hw-detail" id="detail-[..]" hidden>
+    <td colspan="8">
+        <dl class="hw-detail-grid">
+            <dt>Matched rule</dt>
+            <dd><span
+                    class="hw-detail-empty">no rule matched</span></dd>
+            <dt>Wiederholungen</dt>
+            <dd>5</dd>
+            <dt>Request ID</dt>
+            <dd><span class="user-select-all">hist-req-303</span></dd>
+            <dt>Ticket</dt>
+            <dd><span class="hw-detail-empty">none created</span></dd>
+        </dl>
+    </td>
+</tr>
+
+<tr class="hw-row border-bottom border-light border-opacity-5" data-history-status="processed">
+    <td class="ps-4 py-3"><input type="checkbox" class="log-check" data-id="[..]"
+            aria-label="Select history entry" onchange="updateBulkHistory()"></td>
+
+    
+    <td class="py-3 text-secondary font-monospace">
+        <button type="button" class="hw-rowtoggle" data-toggle-detail="detail-[..]"
+            aria-expanded="false" aria-controls="detail-[..]"
+            aria-label="Show details for this entry">
+            <svg width="9" height="9" viewBox="0 0 10 10" fill="currentColor" aria-hidden="true" focusable="false">
+                <path d="M2.5 0.5 L8 5 L2.5 9.5 Z" />
+            </svg>
+        </button><time class="hw-local-datetime"
+            datetime="[..]"
+            data-utc-label="[..] UTC">[..] UTC</time>
+    </td>
+
+    
+    <td class="py-3 fw-bold">Alpha uptime</td>
+
+    <td class="py-3">
+        
+        <span
+            class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25">PROCESSED</span>
+        
+        <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 ms-1">CLOSE</span>
+        
+        
+        
+        
+    </td>
+
+    <td class="py-3 text-secondary font-monospace small">-</td>
+
+    <td class="py-3 font-monospace">
+        
+        
+        <a href="http://127.0.0.1:[..]/v4_6_release/services/system_io/Service/fv_sr100_request.rails?service_recid=2001" target="_blank" rel="noopener noreferrer"
+            class="btn btn-sm btn-primary py-0 px-2 fw-bold hw-t-xs">
+            <svg class="hw-icon me-1" width="12" height="12" aria-hidden="true" focusable="false"><use href="#i-box-arrow-up-right"></use></svg>
+            #2001
+        </a>
+        
+    </td>
+
+    <td class="py-3 text-secondary font-monospace small" data-request-id="hist-req-304">
+        <span class="user-select-all">hist-req-304...</span>
+        <button class="btn btn-sm btn-link p-0 ms-1 opacity-50" data-hw-arg="hist-req-304" onclick="copyToClipboard(this.dataset.hwArg)"
+            data-tooltip="Copy Full ID" aria-label="Copy full request ID">
+            <svg class="hw-icon" width="10" height="10" aria-hidden="true" focusable="false"><use href="#i-clipboard"></use></svg>
+        </button>
+    </td>
+
+    
+    <td class="pe-4 py-3 text-end hw-actioncell">
+        <details class="hw-more">
+            <summary aria-label="Actions for this entry" data-tooltip="Actions">
+                <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"
+                    focusable="false">
+                    <circle cx="3" cy="8" r="1.4" />
+                    <circle cx="8" cy="8" r="1.4" />
+                    <circle cx="13" cy="8" r="1.4" />
+                </svg>
+            </summary>
+            <div class="hw-more-menu">
+                <button class="hw-more-row" data-hw-arg="[..]" onclick="viewPayload(this.dataset.hwArg)"
+                    data-payload='"{\"monitor\": {\"name\": \"web-9\"}}"'
+                    data-headers='null'
+                    data-rule=""><span class="hw-more-text">View payload</span></button>
+                <button class="hw-more-row" data-hw-arg="[..]" onclick="comparePayload(this.dataset.hwArg, event)"
+                    data-payload='"{\"monitor\": {\"name\": \"web-9\"}}"'><span
+                        class="hw-more-text">Compare</span></button>
+                <button class="hw-more-row history-diagnostics" type="button" data-log-id="[..]"><span
+                        class="hw-more-text">Diagnose</span></button>
+                
+                <button class="hw-more-row" data-braucht="history:retry" data-hw-arg="[..]" onclick="replayWebhook(this.dataset.hwArg)"><span
+                        class="hw-more-text">Resend</span></button>
+                <button class="hw-more-row hw-more-danger" data-braucht="history:delete" data-hw-arg="[..]" onclick="deleteHistory(this.dataset.hwArg)"><span
+                        class="hw-more-text">Delete</span></button>
+            </div>
+        </details>
+    </td>
+</tr>
+
+
+<tr class="hw-detail" id="detail-[..]" hidden>
+    <td colspan="8">
+        <dl class="hw-detail-grid">
+            <dt>Matched rule</dt>
+            <dd><span
+                    class="hw-detail-empty">no rule matched</span></dd>
+            <dt>Wiederholungen</dt>
+            <dd><span
+                    class="hw-detail-empty">none</span></dd>
+            <dt>Request ID</dt>
+            <dd><span class="user-select-all">hist-req-304</span></dd>
+            <dt>Ticket</dt>
+            <dd><a href="http://127.0.0.1:[..]/v4_6_release/services/system_io/Service/fv_sr100_request.rails?service_recid=2001" target="_blank" rel="noopener noreferrer">#2001</a></dd>
+        </dl>
+    </td>
+</tr>
+
+<tr class="hw-row border-bottom border-light border-opacity-5" data-history-status="failed">
+    <td class="ps-4 py-3"><input type="checkbox" class="log-check" data-id="[..]"
+            aria-label="Select history entry" onchange="updateBulkHistory()"></td>
+
+    
+    <td class="py-3 text-secondary font-monospace">
+        <button type="button" class="hw-rowtoggle" data-toggle-detail="detail-[..]"
+            aria-expanded="false" aria-controls="detail-[..]"
+            aria-label="Show details for this entry">
+            <svg width="9" height="9" viewBox="0 0 10 10" fill="currentColor" aria-hidden="true" focusable="false">
+                <path d="M2.5 0.5 L8 5 L2.5 9.5 Z" />
+            </svg>
+        </button><time class="hw-local-datetime"
+            datetime="[..]"
+            data-utc-label="[..] UTC">[..] UTC</time>
+    </td>
+
+    
+    <td class="py-3 fw-bold">Charlie paused</td>
+
+    <td class="py-3">
+        
+        <span class="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25">FAILED</span>
+        
+        
+        
+    </td>
+
+    <td class="py-3 text-secondary font-monospace small">-</td>
+
+    <td class="py-3 font-monospace">
+        
+        
+        <span class="lightgrey opacity-50">-</span>
+        
+    </td>
+
+    <td class="py-3 text-secondary font-monospace small" data-request-id="hist-req-305">
+        <span class="user-select-all">hist-req-305...</span>
+        <button class="btn btn-sm btn-link p-0 ms-1 opacity-50" data-hw-arg="hist-req-305" onclick="copyToClipboard(this.dataset.hwArg)"
+            data-tooltip="Copy Full ID" aria-label="Copy full request ID">
+            <svg class="hw-icon" width="10" height="10" aria-hidden="true" focusable="false"><use href="#i-clipboard"></use></svg>
+        </button>
+    </td>
+
+    
+    <td class="pe-4 py-3 text-end hw-actioncell">
+        <details class="hw-more">
+            <summary aria-label="Actions for this entry" data-tooltip="Actions">
+                <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"
+                    focusable="false">
+                    <circle cx="3" cy="8" r="1.4" />
+                    <circle cx="8" cy="8" r="1.4" />
+                    <circle cx="13" cy="8" r="1.4" />
+                </svg>
+            </summary>
+            <div class="hw-more-menu">
+                <button class="hw-more-row" data-hw-arg="[..]" onclick="viewPayload(this.dataset.hwArg)"
+                    data-payload='"{\"monitor\": {\"name\": \"c-1\"}}"'
+                    data-headers='null'
+                    data-rule=""><span class="hw-more-text">View payload</span></button>
+                <button class="hw-more-row" data-hw-arg="[..]" onclick="comparePayload(this.dataset.hwArg, event)"
+                    data-payload='"{\"monitor\": {\"name\": \"c-1\"}}"'><span
+                        class="hw-more-text">Compare</span></button>
+                <button class="hw-more-row history-diagnostics" type="button" data-log-id="[..]"><span
+                        class="hw-more-text">Diagnose</span></button>
+                
+                <button class="hw-more-row history-retry" type="button" data-braucht="history:retry" data-log-id="[..]"><span
+                        class="hw-more-text">Retry now</span></button>
+                
+                <button class="hw-more-row" data-braucht="history:retry" data-hw-arg="[..]" onclick="replayWebhook(this.dataset.hwArg)"><span
+                        class="hw-more-text">Resend</span></button>
+                <button class="hw-more-row hw-more-danger" data-braucht="history:delete" data-hw-arg="[..]" onclick="deleteHistory(this.dataset.hwArg)"><span
+                        class="hw-more-text">Delete</span></button>
+            </div>
+        </details>
+    </td>
+</tr>
+
+
+<tr class="hw-detail" id="detail-[..]" hidden>
+    <td colspan="8">
+        <dl class="hw-detail-grid">
+            <dt>Matched rule</dt>
+            <dd><span
+                    class="hw-detail-empty">no rule matched</span></dd>
+            <dt>Wiederholungen</dt>
+            <dd><span
+                    class="hw-detail-empty">none</span></dd>
+            <dt>Request ID</dt>
+            <dd><span class="user-select-all">hist-req-305</span></dd>
+            <dt>Ticket</dt>
+            <dd><span class="hw-detail-empty">none created</span></dd>
+        </dl>
+    </td>
+</tr>
+
+<tr class="hw-row border-bottom border-light border-opacity-5" data-history-status="dlq">
+    <td class="ps-4 py-3"><input type="checkbox" class="log-check" data-id="[..]"
+            aria-label="Select history entry" onchange="updateBulkHistory()"></td>
+
+    
+    <td class="py-3 text-secondary font-monospace">
+        <button type="button" class="hw-rowtoggle" data-toggle-detail="detail-[..]"
+            aria-expanded="false" aria-controls="detail-[..]"
+            aria-label="Show details for this entry">
+            <svg width="9" height="9" viewBox="0 0 10 10" fill="currentColor" aria-hidden="true" focusable="false">
+                <path d="M2.5 0.5 L8 5 L2.5 9.5 Z" />
+            </svg>
+        </button><time class="hw-local-datetime"
+            datetime="[..]"
+            data-utc-label="[..] UTC">[..] UTC</time>
+    </td>
+
+    
+    <td class="py-3 fw-bold">Charlie paused</td>
+
+    <td class="py-3">
+        
+        <span class="badge bg-info bg-opacity-10 text-info border border-info border-opacity-25">DLQ</span>
+        
+        
+        
+    </td>
+
+    <td class="py-3 text-secondary font-monospace small">-</td>
+
+    <td class="py-3 font-monospace">
+        
+        
+        <span class="lightgrey opacity-50">-</span>
+        
+    </td>
+
+    <td class="py-3 text-secondary font-monospace small" data-request-id="hist-req-306">
+        <span class="user-select-all">hist-req-306...</span>
+        <button class="btn btn-sm btn-link p-0 ms-1 opacity-50" data-hw-arg="hist-req-306" onclick="copyToClipboard(this.dataset.hwArg)"
+            data-tooltip="Copy Full ID" aria-label="Copy full request ID">
+            <svg class="hw-icon" width="10" height="10" aria-hidden="true" focusable="false"><use href="#i-clipboard"></use></svg>
+        </button>
+    </td>
+
+    
+    <td class="pe-4 py-3 text-end hw-actioncell">
+        <details class="hw-more">
+            <summary aria-label="Actions for this entry" data-tooltip="Actions">
+                <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"
+                    focusable="false">
+                    <circle cx="3" cy="8" r="1.4" />
+                    <circle cx="8" cy="8" r="1.4" />
+                    <circle cx="13" cy="8" r="1.4" />
+                </svg>
+            </summary>
+            <div class="hw-more-menu">
+                <button class="hw-more-row" data-hw-arg="[..]" onclick="viewPayload(this.dataset.hwArg)"
+                    data-payload='"{\"monitor\": {\"name\": \"c-2\"}}"'
+                    data-headers='null'
+                    data-rule=""><span class="hw-more-text">View payload</span></button>
+                <button class="hw-more-row" data-hw-arg="[..]" onclick="comparePayload(this.dataset.hwArg, event)"
+                    data-payload='"{\"monitor\": {\"name\": \"c-2\"}}"'><span
+                        class="hw-more-text">Compare</span></button>
+                <button class="hw-more-row history-diagnostics" type="button" data-log-id="[..]"><span
+                        class="hw-more-text">Diagnose</span></button>
+                
+                <button class="hw-more-row history-retry" type="button" data-braucht="history:retry" data-log-id="[..]"><span
+                        class="hw-more-text">Retry now</span></button>
+                
+                <button class="hw-more-row" data-braucht="history:retry" data-hw-arg="[..]" onclick="replayWebhook(this.dataset.hwArg)"><span
+                        class="hw-more-text">Resend</span></button>
+                <button class="hw-more-row hw-more-danger" data-braucht="history:delete" data-hw-arg="[..]" onclick="deleteHistory(this.dataset.hwArg)"><span
+                        class="hw-more-text">Delete</span></button>
+            </div>
+        </details>
+    </td>
+</tr>
+
+
+<tr class="hw-detail" id="detail-[..]" hidden>
+    <td colspan="8">
+        <dl class="hw-detail-grid">
+            <dt>Matched rule</dt>
+            <dd><span
+                    class="hw-detail-empty">no rule matched</span></dd>
+            <dt>Wiederholungen</dt>
+            <dd><span
+                    class="hw-detail-empty">none</span></dd>
+            <dt>Request ID</dt>
+            <dd><span class="user-select-all">hist-req-306</span></dd>
+            <dt>Ticket</dt>
+            <dd><span class="hw-detail-empty">none created</span></dd>
+        </dl>
+    </td>
+</tr>

@@ -8,8 +8,25 @@ from cases import CASES
 HERE = Path(__file__).resolve().parent
 cookies = json.loads((HERE / "cookies.json").read_text(encoding="utf-8"))
 
+
+def _ids() -> dict:
+    """`{uid:<username>}` / `{rid:<role key>}` in a path stand for that fixture row's random id."""
+    import psycopg2
+
+    with psycopg2.connect("") as conn, conn.cursor() as cur:
+        cur.execute('select username, id from "user"')
+        found = {f"{{uid:{name}}}": i for name, i in cur.fetchall()}
+        cur.execute("select key, id from rbac_role")
+        found.update({f"{{rid:{key}}}": i for key, i in cur.fetchall()})
+    return found
+
+
+IDS = _ids()
+
 with open(HERE / "inputs.jsonl", "w", encoding="utf-8") as out:
     for case in CASES:
+        for placeholder, value in IDS.items():
+            case["path"] = case["path"].replace(placeholder, value)
         headers = {"User-Agent": "hookwise-harness/1", **case.get("headers", {})}
         user = case.get("as")
         if user:

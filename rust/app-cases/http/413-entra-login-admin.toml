@@ -1,0 +1,24 @@
+[request]
+method = "GET"
+path = "/auth/entra/login"
+
+[request.headers]
+Cookie = "session=.eJyVkUtPwzAQhP9LzhTlHTdXRDmAEIiHeAhFa3tDTBs72JuWgvjvJKFpC5y4-RvNjHftDw9aqgpnWivQy72FEbDwDgb1_a8snC0LMnPUncilAAxDCGPgPIAoSCWPwjLJUIgsC2IW8mkEftzlGrS18_LHrlcqyi2C7FQJruIGrBwF1LIxSlMOVlRqifvSbwuho31eWUV9oFKOjF3nEhf4Q9gU7JDsumOHojt2uMRhxZENwRB3SKT0sxvzWx4vJNSgqYZmdOyE0dI6tHkNGp63NHifNi9TYGNE5eXhyK2S_QMzX6aBLyZTGclJLNJ0wsOSTzIOIeNZ6TMmuj5rFv0fgayVHgZ0ThldDBVtc3piGixuorer9er4_khenvsPd9ezs9fz8vjijM3ek_rlViXxfC_qCCyhLIC8PMimqZ9OWeQfsiBJWMq-Nyj-M2If0FDvxvz8AlF40f0.aw3Zxg.hmZWkk5mltUzrdPLwMGHP2DXP28"
+User-Agent = "hookwise-harness/1"
+
+[response]
+status = 302
+optional_headers = []
+
+[response.headers]
+cache-control = "no-store, no-cache, must-revalidate, max-age=0"
+content-security-policy = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws: wss:;"
+content-type = "text/html; charset=utf-8"
+expires = "0"
+location = "/login"
+pragma = "no-cache"
+strict-transport-security = "max-age=31536000; includeSubDomains"
+vary = "Cookie"
+x-content-type-options = "nosniff"
+x-frame-options = "SAMEORIGIN"
+x-xss-protection = "1; mode=block"

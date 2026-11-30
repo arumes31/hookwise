@@ -1,0 +1,147 @@
+db
+## table alembic_version
+c7e9f1a3b5d7
+## table audit_log
+<uuid>	<uuid>	create_mapping	admin	Added global mapping: single.example -> SINGLE	<ts>
+<uuid>	<uuid>	create_mapping	admin	Added global mapping: sub.example.com, mail.example, abc corp (+1 more) -> ACME	<ts>
+<uuid>	\N	2fa_disable_denied	operator	Failed confirmation disabling 2FA for operator	<ts>
+<uuid>	\N	clear_cache	admin	Cleared 0 ConnectWise API cache keys	<ts>
+<uuid>	\N	feedback_submitted	viewer	Feedback: Great ✓ | UA: None	<ts>
+<uuid>	\N	generate_master_api_key	admin	New master API key generated	<ts>
+<uuid>	\N	login	admin	User admin logged in	<ts>
+<uuid>	\N	login	operator	User operator logged in	<ts>
+<uuid>	\N	login	operator	User operator logged in	<ts>
+<uuid>	\N	login	viewer	User viewer logged in	<ts>
+<uuid>	\N	login_failed	System	Failed login attempt for username 'ghost'	<ts>
+<uuid>	\N	login_failed	System	Failed login attempt for username 'operator'	<ts>
+<uuid>	\N	maintenance_toggle	admin	Maintenance mode set to false	<ts>
+<uuid>	\N	maintenance_toggle	admin	Maintenance mode set to false	<ts>
+<uuid>	\N	maintenance_toggle	admin	Maintenance mode set to true	<ts>
+<uuid>	\N	maintenance_toggle	admin	Maintenance mode set to true	<ts>
+<uuid>	\N	perm_denied	operator	operator lacks settings:write for /admin/backup	<ts>
+<uuid>	\N	perm_denied	operator	operator lacks settings:write for /admin/maintenance	<ts>
+<uuid>	\N	perm_denied	viewer	viewer lacks settings:write for /admin/clear-cache	<ts>
+<uuid>	\N	perm_denied	viewer	viewer lacks settings:write for /admin/llm-test	<ts>
+<uuid>	\N	perm_denied	viewer	viewer lacks settings:write for /admin/restore	<ts>
+<uuid>	\N	perm_denied	viewer	viewer lacks settings:write for /api/activity/trigger-timeout-check	<ts>
+<uuid>	\N	perm_denied	viewer	viewer lacks settings:write for /settings/update	<ts>
+<uuid>	\N	perm_denied	viewer	viewer lacks tenantmap:write for /tenantmap/add	<ts>
+<uuid>	\N	perm_denied	viewer	viewer lacks user:read for /api/users	<ts>
+<uuid>	\N	restore_config	admin	Restored 1 endpoint configurations	<ts>
+<uuid>	\N	restore_config	admin	Restored 1 endpoint configurations	<ts>
+<uuid>	\N	restore_config	admin	Restored 2 endpoint configurations	<ts>
+<uuid>	cfg-bravo-0000000000000000000000000000000000000000000000000002	enable	admin	Endpoint Bravo backups enabled	<ts>
+## table cipp_defender_incident_state
+## table customer_webhook
+cwh-bravo-0001	Bravo forward moved	\N	cfg-bravo-0000000000000000000000000000000000000000000000000002	ACME	fernet(https://hooks.example.com/moved)	$.score	7.0	\N	\N	False	<ts>	2	fernet(["https://hooks2.example.com/b"])	hookwise	\N		high	
+cwh-restored-0001	Restored PD	from backup	cfg-restored-0001	ACME	fernet(https://events.pagerduty.com/v2/enqueue)	$.score	2.5	\N	\N	True	<ts>	4	\N	pagerduty	fernet(AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA)	$.severity	informational	$.status
+## table customer_webhook_delivery
+## table delivery_outbox
+<uuid>	<uuid>	hookwise.process_webhook	{"config_id":"cfg-alpha-0000000000000000000000000000000000000000000000000001","data":{"heartbeat":{"status":0},"monitor":{"name":"web-1"}},"request_id":"<uuid>","source_ip":"127.0.0.1","headers":{"Host":"127.0.0.1:[..]","Connection":"close","Content-Type":"application/json","User-Agent":"hookwise-harness/1","Content-Length":"58"},"log_id":"<uuid>"}	dispatched	1	\N	<ts>	<ts>
+## table endpoint_tag
+<uuid>	restored	<ts>
+tag-backups-0001	backups	<ts>
+## table endpoint_tag_association
+cfg-bravo-0000000000000000000000000000000000000000000000000002	tag-backups-0001
+cfg-restored-0001	<uuid>
+cfg-restored-0001	tag-backups-0001
+## table event_annotation
+## table global_mapping
+<uuid>	abc corp	ACME	Multi alias	<ts>	<ts>	<uuid>
+<uuid>	mail.example	ACME	Multi alias	<ts>	<ts>	<uuid>
+<uuid>	restored.example	RESTORED	From backup	<ts>	<ts>	map-restored-0001
+<uuid>	single.example	SINGLE	\N	<ts>	<ts>	<uuid>
+<uuid>	strasse.example	ACME	Multi alias	<ts>	<ts>	<uuid>
+<uuid>	sub.example.com	ACME	Multi alias	<ts>	<ts>	<uuid>
+map-contoso-0001	contoso.com	CONTOSO-NEW	42	<ts>	<ts>	map-contoso-0001
+map-contoso-0002	contoso.onmicrosoft.com	CONTOSO	Contoso tenant	<ts>	<ts>	map-contoso-0001
+map-legacy-0001	Fabrikam.Example	FABRIKAM	\N	<ts>	<ts>	\N
+## table rbac_meta
+1	2
+## table rbac_role
+<uuid>	admin	Administrator	Full access including secrets, settings and user management.	True	<ts>
+<uuid>	operator	Operator	Runs the platform day to day, including delivery credentials; no user management.	True	<ts>
+<uuid>	viewer	Viewer	Read-only access to dashboard, endpoints and history.	True	<ts>
+## table rbac_role_permission
+<uuid>	audit:read
+<uuid>	audit:read
+<uuid>	dashboard:read
+<uuid>	dashboard:read
+<uuid>	dashboard:read
+<uuid>	endpoint:archive
+<uuid>	endpoint:archive
+<uuid>	endpoint:read
+<uuid>	endpoint:read
+<uuid>	endpoint:read
+<uuid>	endpoint:test
+<uuid>	endpoint:test
+<uuid>	endpoint:write
+<uuid>	endpoint:write
+<uuid>	history:delete
+<uuid>	history:read
+<uuid>	history:read
+<uuid>	history:read
+<uuid>	history:retry
+<uuid>	history:retry
+<uuid>	secret:reveal
+<uuid>	secret:reveal
+<uuid>	secret:rotate
+<uuid>	secret:rotate
+<uuid>	settings:read
+<uuid>	settings:read
+<uuid>	settings:read
+<uuid>	settings:write
+<uuid>	tenantmap:read
+<uuid>	tenantmap:read
+<uuid>	tenantmap:read
+<uuid>	tenantmap:write
+<uuid>	tenantmap:write
+<uuid>	user:manage
+<uuid>	user:read
+## table rbac_user_role
+<uuid>	<uuid>	<ts>	backfill
+<uuid>	<uuid>	<ts>	backfill
+<uuid>	<uuid>	<ts>	backfill
+## table saved_history_search
+## table ticket_operation
+## table user
+<uuid>	admin	scrypt:32768:8:1$BPxX6oy8KCyFqDft$36b2013e9ea9ba2b8cbe813c1593136320bcbb5d7e799ebcd0e1e4df54e2757e5c7129cb4333188819c10d2c54aba70195b743a385c51a74261ffd27b576047b	\N	False	admin	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
+<uuid>	operator	scrypt:32768:8:1$zIL5aA6gFY5xNWuN$32df6edfff25ba064cbb8016dccc81d070f6d8cbc9ce7e166d6814843a389acb2563ef551639034474967a6b520c6b46a3b6089eb0537572465f075b6bb53525	\N	False	user	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
+<uuid>	viewer	scrypt:32768:8:1$6YWt8NLDSrMvfBEa$2077588ba459d7e5154fe9d491f73e7410b49193c2db090ce69f960da96446d28c29aa95887a79475fccea3a1ebeff5f7f0c4664ee95767305141271b9fe00b6	\N	False	viewer	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
+## table user_preference
+<uuid>	<uuid>	\N	["errors"]	False	30	\N	200	False	False	<ts>	<ts>
+pref-admin-0001	<uuid>	["kpis","activity"]	[]	False	60	UTC	200	False	False	<ts>	<ts>
+## table webhook_config
+cfg-alpha-0000000000000000000000000000000000000000000000000001	Alpha uptime	fernet(alpha-bearer-token-0001)	ACME	Service Board	New	\N	\N	\N	Priority 3	heartbeat.status	0	1	\N	\N	\N	\N	\N	\N	<ts>	\N	True	False	\N	\N	False	1	\N	False	True	False	OK	\N	\N	\N	\N	False	24	\N	\N	\N	60	True	5	1	300	False	\N	\N	60	\N	False	\N	\N	\N	True	True
+cfg-bravo-0000000000000000000000000000000000000000000000000002	Bravo backups	fernet(bravo-bearer-token-0002)	\N	\N	\N	\N	\N	\N	\N	heartbeat.status	0	1	\N	\N	[{"path": "$.monitor.name", "regex": "^db-(?=prod)", "overrides": {"priority": "Priority 1"}, "stop_processing": true}]	\N	10.0.0.0/8	\N	<ts>	\N	False	False	\N	\N	False	2	\N	False	True	False	OK	\N	\N	\N	\N	False	24	\N	\N	\N	60	True	5	1	300	False	\N	\N	60	\N	False	\N	\N	\N	True	True
+cfg-legacy-0001	Legacy endpoint	fernet([..])	\N	\N	\N	\N	\N	\N	\N	heartbeat.status	0	1	\N	\N	\N	\N	\N	\N	<ts>	\N	True	False	\N	\N	False	0	\N	False	True	False	OK	\N	\N	\N	\N	False	12	\N	\N	\N	60	True	5	1	300	False	\N	\N	60	\N	False	\N	\N	\N	True	True
+cfg-restored-0001	Restored endpoint	fernet([..])	\N	5	\N	\N	\N	\N	\N	heartbeat.status	0	1	\N	{}	\N	\N	\N	\N	<ts>	\N	True	False	\N	fernet(plain-hmac-secret)	False	0	\N	False	False	False	OK	\N	\N	\N	\N	False	24	\N	\N	\N	60	True	5	10	20	True	\N	\N	30	\N	False	\N	\N	\N	True	True
+## table webhook_log
+<uuid>	cfg-alpha-0000000000000000000000000000000000000000000000000001	<uuid>	{"heartbeat": {"status": 0}, "monitor": {"name": "web-1"}}	queued	\N	\N	<ts>	\N	{"Host": "127.0.0.1:[..]", "Connection": "close", "Content-Type": "application/json", "User-Agent": "hookwise-harness/1", "Content-Length": "58"}	\N	\N	127.0.0.1	0	<uuid>	<ts>	<ts>	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+<uuid>	cfg-alpha-0000000000000000000000000000000000000000000000000001	<uuid>	{"rejected_body_sha256": "cb755fc252d5f15a58e660e781a8099fa5e0f3d84fba9d0f0356f6020a2cdf99", "rejected_body_bytes": 28, "preview": "{\"heartbeat\": {\"status\": 0}}", "preview_truncated": false}	failed	Missing Bearer Token	\N	<ts>	\N	{"Host": "127.0.0.1:[..]", "Connection": "close", "Content-Type": "application/json", "User-Agent": "hookwise-harness/1", "Content-Length": "28"}	\N	0.0	127.0.0.1	0	<uuid>	<ts>	<ts>	\N	\N	\N	<ts>	\N	request_rejected	\N	\N	\N	\N	\N
+<uuid>	cfg-alpha-0000000000000000000000000000000000000000000000000001	req-0000	{"heartbeat": {"status": 0}, "monitor": {"name": "web-0"}, "msg": "\u00dcn\u00efc\u00f8d\u00e9 \u2713"}	processed	\N	1000	<ts>	create	{"Content-Type": "application/json"}	\N	\N	203.0.113.7	0	\N	<ts>	<ts>	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+<uuid>	cfg-alpha-0000000000000000000000000000000000000000000000000001	req-0001	{"heartbeat": {"status": 1}, "monitor": {"name": "web-1"}, "msg": "\u00dcn\u00efc\u00f8d\u00e9 \u2713"}	failed	\N	\N	<ts>	\N	{"Content-Type": "application/json"}	\N	\N	203.0.113.7	0	\N	<ts>	<ts>	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+<uuid>	cfg-alpha-0000000000000000000000000000000000000000000000000001	req-0002	{"heartbeat": {"status": 0}, "monitor": {"name": "web-2"}, "msg": "\u00dcn\u00efc\u00f8d\u00e9 \u2713"}	dlq	\N	\N	<ts>	\N	{"Content-Type": "application/json"}	\N	\N	203.0.113.7	0	\N	<ts>	<ts>	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+## table webhook_retry_attempt
+## redis
+hookwise:metrics:counter:hookwise_webhooks_received_total:{"config_name": "Alpha uptime", "status": "queued"} string persistent "1"
+hookwise:metrics:counter:hookwise_webhooks_received_total:{"config_name": "Alpha uptime", "status": "unauthorized"} string persistent "1"
+hookwise:rate-limit:cfg-alpha-0000000000000000000000000000000000000000000000000001:[..] string expiring "2"
+hookwise:tenantmap:revision string persistent "4"
+hookwise:tenantmap:undo:harness-undo-token-0001 string persistent "{\"version\":1,\"owner_id\":\"user:[..]\",\"original_mapping_id\":\"map-northwind-0001\",\"tenant_values\":[\"northwind.example\",\"northwind.onmicrosoft.com\"],\"company_id\":\"NORTHWIND\",\"description\":\"Restored by undo\"}"
+hookwise:user-session:<sid> string expiring "{\"id\":\"<sid>\",\"user_id\":\"[..]\",\"username\":\"admin\",\"auth_source\":\"local\",\"created_at\":\"[..]\",\"last_seen_at\":\"[..]\",\"ip_address\":\"127.0.0.1\",\"user_agent\":\"hookwise-harness/1\"}"
+hookwise:user-session:<sid> string expiring "{\"id\":\"<sid>\",\"user_id\":\"[..]\",\"username\":\"viewer\",\"auth_source\":\"local\",\"created_at\":\"[..]\",\"last_seen_at\":\"[..]\",\"ip_address\":\"127.0.0.1\",\"user_agent\":\"hookwise-harness/1\"}"
+hookwise:user-session:<sid> string expiring "{\"id\":\"<sid>\",\"user_id\":\"[..]\",\"username\":\"operator\",\"auth_source\":\"local\",\"created_at\":\"[..]\",\"last_seen_at\":\"[..]\",\"ip_address\":\"127.0.0.1\",\"user_agent\":\"hookwise-harness/1\"}"
+hookwise:user-session:<sid> string expiring "{\"id\":\"<sid>\",\"user_id\":\"[..]\",\"username\":\"operator\",\"auth_source\":\"local\",\"created_at\":\"[..]\",\"last_seen_at\":\"[..]\",\"ip_address\":\"127.0.0.1\",\"user_agent\":\"hookwise-harness/1\"}"
+hookwise:user-sessions:[..] set expiring ["<sid>"]
+hookwise:user-sessions:[..] set expiring ["<sid>"]
+hookwise:user-sessions:[..] set expiring ["<sid>", "<sid>"]
+hookwise_cipp_app_certificate_exclude_names string persistent "App A\nHornet*"
+hookwise_health_webhook string persistent "https://Discord.com/api/webhooks/1/secret-token"
+hookwise_log_retention_days string persistent "45"
+hookwise_maintenance_mode string persistent "false"
+hookwise_master_api_key_sha256 string persistent "[..]
+## queued jobs
+{"args": ["cfg-alpha-0000000000000000000000000000000000000000000000000001", {"heartbeat": {"status": 0}, "monitor": {"name": "web-1"}}, "[..]"], "kwargs": {"headers": {"Connection": "close", "Content-Length": "58", "Content-Type": "application/json", "Host": "127.0.0.1:[..]", "User-Agent": "hookwise-harness/1"}, "log_id": "[..]", "source_ip": "127.0.0.1"}, "task": "hookwise.process_webhook"}
+{"args": ["Say hi"], "kwargs": {}, "task": "hookwise.run_llm_test"}
+{"args": [], "kwargs": {}, "task": "hookwise.check_webhook_timeouts"}

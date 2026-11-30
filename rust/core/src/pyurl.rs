@@ -30,6 +30,7 @@ impl Split {
         self.userinfo().and_then(|u| u.split_once(':').map(|(_, p)| p))
     }
     /// `.port`: None when absent; Err for a non-numeric or out-of-range port.
+    #[allow(clippy::result_unit_err)]
     pub fn port(&self) -> Result<Option<u16>, ()> {
         let host = self.netloc.rsplit_once('@').map_or(self.netloc.as_str(), |(_, h)| h);
         let after = if host.starts_with('[') { host.split_once(']').map(|(_, r)| r).unwrap_or("") } else { host };
