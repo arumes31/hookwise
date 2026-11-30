@@ -38,6 +38,21 @@
     "021-toggle",
     "030-ingest-no-auth",
     "031-ingest-bearer",
+    "040-login-wrong-password",
+    "041-login-unknown-user",
+    "042-login-no-csrf",
+    "043-account-settings",
+    "044-password-wrong-current",
+    "045-password-too-short",
+    "046-password-mismatch",
+    "047-2fa-disable-wrong-password",
+    "048-revoke-own-unknown-session",
+    "049-account-settings-anon",
+    "050-logout-get-not-allowed",
+    "051-account-settings-json-anon",
+    "052-login-success",
+    "990-logout-viewer",
+    "991-after-logout-viewer",
     "999-unknown-route"
   ]
 }

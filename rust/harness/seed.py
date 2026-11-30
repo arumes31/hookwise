@@ -90,6 +90,12 @@ def login_all() -> dict:
         else:
             raise SystemExit("original app did not start")
         cookies = {}
+        # An anonymous browser that has opened the sign-in page: its session holds only a CSRF token.
+        anon = requests.Session()
+        anon.headers["User-Agent"] = "hookwise-harness/1"
+        page = anon.get(base + "/login")
+        token = re.search(r'name="csrf_token" value="([^"]+)"', page.text).group(1)
+        cookies["anon"] = {"cookie": f"session={anon.cookies['session']}", "csrf": token}
         for name, (password, _) in USERS.items():
             s = requests.Session()
             s.headers["User-Agent"] = "hookwise-harness/1"

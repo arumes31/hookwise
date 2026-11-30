@@ -7,6 +7,7 @@ load: restores the keys written by `dump --json` (used for the seeded fixture).
 """
 
 import base64
+import re
 import json
 import os
 import sys
@@ -51,6 +52,16 @@ def read_key(r: redis.Redis, key: bytes) -> tuple[str, object]:
     return kind, None
 
 
+SESSION_ID_KEY = re.compile(r"(hookwise:(?:user-session|revoked-session):)([A-Za-z0-9_-]{43})$")
+
+
+def mask_session_ids(line: str, ids: set[str]) -> str:
+    """Browser-session ids are random (token_urlsafe(32)); mask them in key names and values."""
+    for sid in ids:
+        line = line.replace(sid, "<sid>")
+    return line
+
+
 def app_keys(r: redis.Redis) -> list[bytes]:
     keys = [k for k in r.scan_iter() if not k.decode().startswith(SKIP_PREFIXES)]
     return sorted(k for k in keys if k.decode() not in (CELERY_QUEUE, RUST_QUEUE))
@@ -66,10 +77,16 @@ def dump(as_json: bool) -> None:
         print(json.dumps(state, indent=1, sort_keys=True))
         return
     print("## redis")
+    lines = []
     for name, item in state.items():
         # TTLs tick down between runs; only whether a key expires is compared.
         expires = "expiring" if item["ttl"] >= 0 else "persistent"
-        print(f"{name} {item['type']} {expires} {json.dumps(item['value'], sort_keys=True)}")
+        lines.append(f"{name} {item['type']} {expires} {json.dumps(item['value'], sort_keys=True)}")
+    ids = {m.group(2) for name in state for m in [SESSION_ID_KEY.match(name)] if m}
+    lines = [mask_session_ids(line, ids) for line in lines]
+    # Masking can change the order (random ids no longer sort the keys), so sort after it.
+    for line in sorted(lines):
+        print(line)
     print("## queued jobs")
     for job in queued_jobs(r):
         print(job)
