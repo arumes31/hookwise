@@ -1,0 +1,20 @@
+# Dashboard, activity, stats, health, metrics and static files (rust/core/src/views/dashboard.rs).
+main.index
+main.webhooks
+main.webhook_detail
+main.webhook_detail_json
+main.favicon_ico
+main.dashboard_overview
+main.dashboard_analytics
+main.dashboard_preferences
+main.activity_stream
+main.get_activity_history
+main.activity_annotation
+main.endpoint_summary
+main.get_stats
+main.get_stats_history
+main.metrics
+main.health_services
+main.health_llm
+main.api_health_llm
+static

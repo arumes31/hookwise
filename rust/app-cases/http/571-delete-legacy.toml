@@ -1,0 +1,26 @@
+[request]
+method = "POST"
+path = "/tenantmap/delete/map-legacy-0001"
+
+[request.headers]
+Cookie = "session=.eJyVkMtOwzAQRf_F6xbl5cTJDoS6qFSBeC4Qiib2pIlo7dSeFLWIf8cJRFR0xcbyPZo7M3c-GPTUlM70ViIr2MZI2LDZSI_nWDpbl2TeUHsIQSIhzmuMUaGo81rwOJUcZZRwHmIa8LAKoij2vg7t1rHixfdVLRUWQXmqwDWVAasmgFp1ptVUgJVNu8dT9LeE0NGpfrctDYamdWTsYar_lWQPXjuU_uvlHsdEkzYEo90hUavXbvITatC0he4cfE98_UlXYmdkw4po0n2r_JFkUIPkCZ9DBGKe8AzmIgzVPBQKVFbFQZqB72rNZrhz79COSzjXGl2OHfrFpU31fn0nIv54WwVxvlzdPF3v7qGvF9IJqJ4fjlfBcreSJ1ZHYAlVCcSKMMvTIM39c5GJOE1EPBsnlf_ZcDBo2A5bGh8Q_FXZ5xfHbLxQ.aw3aSA.0ISmnZW7HY4is5c6JwtAWcB29og"
+User-Agent = "hookwise-harness/1"
+X-CSRFToken = "ImEwNGNhMzlmZTNlZGU4ZjlmODUzNmM1ZWMyNDU1MWU2MDUxYjAyMjMi.aw3aSA.Z4Bgej53B9CDtwRT82uepIrNS04"
+
+[response]
+status = 302
+optional_headers = []
+
+[response.headers]
+cache-control = "no-store, no-cache, must-revalidate, max-age=0"
+content-security-policy = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws: wss:;"
+content-type = "text/html; charset=utf-8"
+expires = "0"
+location = "/tenantmap"
+pragma = "no-cache"
+set-cookie = "session=.[..]; HttpOnly; Path=/; SameSite=Lax"
+strict-transport-security = "max-age=31536000; includeSubDomains"
+vary = "Cookie"
+x-content-type-options = "nosniff"
+x-frame-options = "SAMEORIGIN"
+x-xss-protection = "1; mode=block"

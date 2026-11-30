@@ -15,6 +15,7 @@ import sys
 import redis
 
 SKIP_PREFIXES = ("_kombu", "unacked", "celery-task-meta-", "LIMITS:", "LIMITER", "flask-socketio")
+KEEP_ALIVE = 3600
 CELERY_QUEUE = "celery"
 RUST_QUEUE = "hookwise:jobs"  # the Rust worker's queue (ADR-003: Celery queue is drained at cutover)
 
@@ -71,8 +72,17 @@ def dump(as_json: bool) -> None:
     r = client()
     state = {}
     for key in app_keys(r):
+        ttl = r.ttl(key)
+        # A TenantMap undo snapshot (random name) lives 15 s: whether a later case still sees it
+        # depends on timing, so only persistent (fixture) snapshots are compared.
+        if key.startswith(b"hookwise:tenantmap:undo:") and ttl != -1:
+            continue
         kind, value = read_key(r, key)
-        state[key.decode()] = {"type": kind, "value": value, "ttl": r.ttl(key)}
+        state[key.decode()] = {"type": kind, "value": value, "ttl": ttl}
+        # Short TTLs (rate-limit buckets: 120 s) would expire mid-run at a speed-dependent case;
+        # keep them alive for the rest of the run so every dump sees the same keys.
+        if not as_json and 0 <= state[key.decode()]["ttl"] < KEEP_ALIVE:
+            r.expire(key, KEEP_ALIVE)
     if as_json:
         print(json.dumps(state, indent=1, sort_keys=True))
         return

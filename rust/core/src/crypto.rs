@@ -133,7 +133,7 @@ pub fn random_base32() -> String {
 
 fn totp_at(secret: &str, counter: u64) -> Option<String> {
     let mut padded = secret.to_uppercase();
-    while padded.len() % 8 != 0 {
+    while !padded.len().is_multiple_of(8) {
         padded.push('=');
     }
     let key = base32::decode(base32::Alphabet::Rfc4648 { padding: true }, &padded)?;

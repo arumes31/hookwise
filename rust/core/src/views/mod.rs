@@ -1,12 +1,20 @@
 //! Views by module, one file each (see rust/core/PORTING.md for who owns which endpoints).
 
 pub mod dashboard;
+<<<<<<< HEAD
 pub mod endpoints_processing;
+=======
+pub mod dashboard_api;
+>>>>>>> feat/rust-port
 pub mod endpoints;
+pub mod endpoints_bulk;
 pub mod forwarding;
 pub mod history;
+pub mod history_ops;
 pub mod ingest;
+pub mod ops;
 pub mod settings;
+pub mod static_files;
 pub mod tenantmap;
 pub mod users;
 

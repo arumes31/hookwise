@@ -31,6 +31,8 @@ USERS = {  # username: (password, legacy role)
     "viewer": ("harness-viewer-pass", "viewer"),
 }
 CONFIG_IDS = ["cfg-alpha-0000000000000000000000000000000000000000000000000001", "cfg-bravo-0000000000000000000000000000000000000000000000000002"]
+HISTORY_CONFIG = "cfg-hist-charlie-000000000000000000000000000000000000000000000003"
+ENDPOINT_IDS = {name: f"cfg-{name}-".ljust(63, "0") + str(n) for n, name in [(3, "ep-charlie"), (4, "ep-delta"), (5, "ep-echo")]}
 
 
 def sh(*cmd: str, **kw) -> None:
@@ -50,7 +52,7 @@ def migrate_and_seed() -> None:
 
     from hookwise import create_app
     from hookwise.extensions import db
-    from hookwise.models import User, WebhookConfig, WebhookLog
+    from hookwise.models import CustomerWebhook, EndpointTag, User, WebhookConfig, WebhookLog
 
     app = create_app()
     now = datetime.now(timezone.utc)
@@ -68,6 +70,20 @@ def migrate_and_seed() -> None:
                                                          "overrides": {"priority": "Priority 1"}, "stop_processing": True}]))
         db.session.add_all([alpha, bravo])
         db.session.flush()
+        # Endpoint-management fixtures (cases/endpoints.py mutates only these).
+        charlie = WebhookConfig(id=ENDPOINT_IDS["ep-charlie"], name="Charlie edit", bearer_token="charlie-bearer-token-0003",
+                                bearer_token_last4="0003", customer_id_default="ACME", board="Service Board", status="New",
+                                priority="Priority 2", hmac_secret="charlie-hmac-secret", display_order=3,
+                                json_mapping=json.dumps({"summary": "$.title"}), maintenance_windows="[]",
+                                ai_prompt_template="Explain <it> & fix", tags=[EndpointTag(name="prod"), EndpointTag(name="db")])
+        delta = WebhookConfig(id=ENDPOINT_IDS["ep-delta"], name="Delta archived", bearer_token="delta-bearer-token-0004",
+                              is_enabled=False, display_order=4, archived_at=now - timedelta(days=1))
+        echo = WebhookConfig(id=ENDPOINT_IDS["ep-echo"], name="Echo rotate", bearer_token="echo-bearer-token-0005", display_order=5)
+        db.session.add_all([charlie, delta, echo])
+        db.session.flush()
+        db.session.add(CustomerWebhook(name="Charlie SOC", config_id=ENDPOINT_IDS["ep-charlie"], company_id="ACME",
+                                       target_url="https://soc.example.com/hook", score_path="$.score", minimum_score=5.0,
+                                       severity_path="$.severity"))
         for i, (status, action) in enumerate([("processed", "create"), ("failed", None), ("dlq", None)]):
             db.session.add(WebhookLog(config_id=CONFIG_IDS[0], request_id=f"req-{i:04d}",
                                       payload=json.dumps({"heartbeat": {"status": i % 2}, "monitor": {"name": f"web-{i}"}, "msg": "Ünïcødé ✓"}),
@@ -75,6 +91,184 @@ def migrate_and_seed() -> None:
                                       status=status, action=action, ticket_id=1000 + i if action else None,
                                       source_ip="203.0.113.7", received_at=now - timedelta(hours=i + 1)))
         db.session.commit()
+        seed_history(db, now)
+        seed_dashboard(db, now)
+        seed_settings_and_tenantmap(db)
+        seed_user_targets(db)
+
+
+def seed_history(db, now) -> None:
+    """History/audit fixture (cases 300-399): fixed ids, a paused draft endpoint, saved searches."""
+    from hookwise.models import AuditLog, SavedHistorySearch, User, WebhookConfig, WebhookLog, WebhookRetryAttempt
+
+    a, c = CONFIG_IDS[0], HISTORY_CONFIG
+    db.session.add(WebhookConfig(id=c, name="Charlie paused", bearer_token="charlie-bearer-token-0003",
+                                 is_enabled=False, is_draft=True, display_order=3))
+    db.session.flush()
+    secret_payload = '{"api_key": "s3cr3t", "score": 1e2, "nested": {"Password": "x", "ok": [1, 2.50]}, "name": "Zoë"}'
+    rows = [  # id suffix, config, status, payload, extra columns
+        ("301", a, "retrying", secret_payload, dict(
+            headers='{"Authorization": "Bearer abc", "X-Trace": "t1"}', retry_count=2, correlation_id="corr-0301",
+            error_type="cw_timeout", error_message="HTTP 502 from ConnectWise", processing_time=1.25, matched_rule="rule-a",
+            error_chain='[{"stage": "connectwise", "token": "zzz", "detail": {"status": 502}}]',
+            queued_at=now - timedelta(minutes=59), processing_started_at=now - timedelta(minutes=58),
+            connectwise_started_at=now - timedelta(minutes=58), connectwise_responded_at=now - timedelta(minutes=57),
+            retry_exhausted_at=now - timedelta(minutes=30), source_ip="198.51.100.4")),
+        ("302", a, "failed", "not json{", dict(error_chain="broken", error_message="Bad payload", error_type="parse_error")),
+        ("303", a, "dlq", '{"monitor": {"name": "db-1"}, "heartbeat": {"status": 0}}', dict(retry_count=5)),
+        ("304", a, "processed", '{"monitor": {"name": "web-9"}}', dict(action="close", ticket_id=2001, processing_time=0.5)),
+        ("305", c, "failed", '{"monitor": {"name": "c-1"}}', {}),
+        ("306", c, "dlq", '{"monitor": {"name": "c-2"}}', {}),
+        ("307", a, "skipped", '{"monitor": {"name": "bulk-victim"}}', {}),
+        ("308", a, "processed", '{"monitor": {"name": "single-victim"}}', dict(action="create")),
+    ]
+    for n, (suffix, cfg, status, payload, extra) in enumerate(rows):
+        db.session.add(WebhookLog(id=f"00000000-0000-4000-8000-000000000{suffix}", config_id=cfg, request_id=f"hist-req-{suffix}",
+                                  payload=payload, status=status, received_at=now - timedelta(hours=1),
+                                  created_at=now - timedelta(minutes=10 + n), **extra))
+    db.session.flush()
+    for k in (1, 2):
+        db.session.add(WebhookRetryAttempt(id=f"00000000-0000-4000-8000-00000000031{k}", log_id="00000000-0000-4000-8000-000000000301",
+                                           attempt_number=k, scheduled_at=now - timedelta(minutes=50 - k),
+                                           started_at=now - timedelta(minutes=49 - k), retry_interval_seconds=2.5 * k,
+                                           status="failed", error_message=f"attempt {k} failed"))
+    operator = User.query.filter_by(username="operator").one()
+    db.session.add(SavedHistorySearch(id="00000000-0000-4000-8000-000000000391", user_id=operator.id, name="Failed alpha",
+                                      filters=json.dumps({"status": "failed", "endpoint_id": a})))
+    for n, action in enumerate(["create", "update", "delete", "rotate_token"]):
+        db.session.add(AuditLog(config_id=a if n % 2 == 0 else None, action=action, user="admin" if n else None,
+                                details=f"fixture audit {n} <b>", created_at=now - timedelta(days=1, minutes=n)))
+    db.session.commit()
+
+
+# Dashboard fixture (cases/dashboard.py): a pinned, stale, unhealthy endpoint with tags and
+# multi-day logs, a draft and an archived endpoint. Times stay clear of rounding boundaries.
+CHARLIE = "cfg-charlie-000000000000000000000000000000000000000000000000003"
+ANNOTATED_LOG = "00000000-0000-4000-8000-000000000101"
+
+
+def seed_dashboard(db, now: datetime) -> None:
+    from hookwise.models import EndpointTag, WebhookConfig, WebhookLog
+
+    charlie = WebhookConfig(id=CHARLIE, name="Charlie heartbeat", bearer_token="charlie-bearer-token-0003",
+                            bearer_token_last4="0003", board="Ops Board", customer_id_default="Globex",
+                            is_pinned=True, display_order=0, timeout_alerts_enabled=True, timeout_hours=2,
+                            last_seen_at=now - timedelta(hours=5), last_rotated_at=now - timedelta(days=9, hours=23),
+                            last_stale_alert_at=now - timedelta(hours=1), config_health_status="WARNING",
+                            config_health_message="Token expires soon", last_ip="198.51.100.4",
+                            stale_checked_at=now - timedelta(minutes=30), stale_check_result="create_failed",
+                            stale_check_error="ConnectWise unreachable")
+    prod = EndpointTag.query.filter_by(name="prod").first() or EndpointTag(id="tag-prod-0001", name="prod")
+    charlie.tags = [prod, EndpointTag(id="tag-uptime-0002", name="uptime")]
+    delta = WebhookConfig(id="cfg-delta-draft-0000000000000000000000000000000000000000000004", name="Delta draft",
+                          bearer_token="delta-bearer-token-0004", is_draft=True, display_order=3)
+    echo = WebhookConfig(id="cfg-echo-archived-00000000000000000000000000000000000000000005", name="Echo archived",
+                         bearer_token="echo-bearer-token-0005", display_order=4, archived_at=now - timedelta(days=2))
+    db.session.add_all([charlie, delta, echo])
+    db.session.flush()
+    logs = [  # (id, created_at offset, status, action, ticket, processing_time, error, payload)
+        (None, timedelta(days=2, hours=1), "processed", "close", 2001, 0.25, None, {"heartbeat": {"status": 1}}),
+        (None, timedelta(minutes=50), "skipped", None, None, 0.1, "duplicate alert", {"heartbeat": {"status": 0}}),
+        (ANNOTATED_LOG, timedelta(minutes=40), "processed", "update", 2002, 1.5, None,
+         {"token": "abc", "nested": {"password": "x", "ok": 1, "list": [{"api_key": "k"}]}, "monitor": "db-1"}),
+    ]
+    for i, (log_id, ago, status, action, ticket, ptime, error, payload) in enumerate(logs):
+        db.session.add(WebhookLog(id=log_id or f"00000000-0000-4000-8000-0000000002{i:02d}", config_id=CHARLIE,
+                                  request_id=f"req-c{i:03d}", payload=json.dumps(payload), status=status,
+                                  action=action, ticket_id=ticket, processing_time=ptime, error_message=error,
+                                  source_ip="198.51.100.4", received_at=now - ago, created_at=now - ago))
+    db.session.commit()
+    # Redis-backed Prometheus counters for /metrics (one label value needs escaping).
+    from hookwise.metrics import log_psa_task, log_webhook_processed
+
+    for _ in range(3):
+        log_webhook_processed(CHARLIE, "processed")
+    log_webhook_processed('cfg "quoted" \\ name', "failed")
+    log_psa_task("close", "success")
+
+
+UNDO_TOKEN = "harness-undo-token-0001"
+
+
+def seed_settings_and_tenantmap(db) -> None:
+    """Settings/backup/tenantmap fixture rows (all on Bravo, so ingest cases on Alpha are unaffected)."""
+    from hookwise.models import CustomerWebhook, EndpointTag, GlobalMapping, User, UserPreference, WebhookConfig
+
+    bravo = db.session.get(WebhookConfig, CONFIG_IDS[1])
+    bravo.tags = [EndpointTag(id="tag-backups-0001", name="backups")]
+    db.session.add_all([
+        GlobalMapping(id="map-contoso-0001", mapping_group_id="map-contoso-0001", tenant_value="contoso.com",
+                      company_id="CONTOSO", description="Contoso tenant"),
+        GlobalMapping(id="map-contoso-0002", mapping_group_id="map-contoso-0001", tenant_value="contoso.onmicrosoft.com",
+                      company_id="CONTOSO", description="Contoso tenant"),
+        # A row from before mapping groups existed: no group id, not normalised.
+        GlobalMapping(id="map-legacy-0001", mapping_group_id=None, tenant_value="Fabrikam.Example",
+                      company_id="FABRIKAM", description=None),
+        CustomerWebhook(id="cwh-bravo-0001", name="Bravo forward", config_id=CONFIG_IDS[1], company_id="ACME",
+                        target_url="https://hooks.example.com/hookwise", score_path="$.score", minimum_score=5.0,
+                        bearer_token="cwh-bearer-0001"),
+    ])
+    admin = User.query.filter_by(username="admin").first()
+    db.session.add(UserPreference(id="pref-admin-0001", user_id=admin.id, dashboard_layout='["kpis","activity"]',
+                                  hidden_kpis="[]", timezone="Europe/Vienna"))
+    db.session.commit()
+
+
+def add_undo_identity(cookies: dict) -> None:
+    """An admin browser whose session points at a pending TenantMap undo snapshot (the token the
+    delete response would set cannot reach a later fixed request)."""
+    import redis
+
+    sys.path.insert(0, str(ROOT))
+    from hookwise import create_app
+
+    app = create_app()
+    serializer = app.session_interface.get_signing_serializer(app)
+    data = serializer.loads(cookies["admin"]["cookie"].split("=", 1)[1])
+    data["tenantmap_undo_token"] = UNDO_TOKEN
+    data["tenantmap_undo_expires_at"] = 4102444800.0
+    cookies["admin_undo"] = {"cookie": f"session={serializer.dumps(data)}", "csrf": cookies["admin"]["csrf"]}
+    payload = {"version": 1, "owner_id": f"user:{data['user_id']}", "original_mapping_id": "map-northwind-0001",
+               "tenant_values": ["northwind.example", "northwind.onmicrosoft.com"], "company_id": "NORTHWIND",
+               "description": "Restored by undo"}
+    redis.Redis(host=os.environ["REDIS_HOST"]).set(f"hookwise:tenantmap:undo:{UNDO_TOKEN}",
+                                                   json.dumps(payload, separators=(",", ":")))
+
+
+def seed_user_targets(db) -> None:
+    """Accounts and roles the user-management cases (400-499) change or delete, with fixed ids."""
+    from werkzeug.security import generate_password_hash
+
+    from hookwise.models import RbacRole, RbacRolePermission, RbacUserRole, User
+
+    def uid(n: int) -> str:
+        return f"40000000-0000-4000-8000-{n:012d}"
+
+    pw = generate_password_hash("harness-target-pass")
+    db.session.add_all([
+        User(id=uid(1), username="u-local", password_hash=pw, role="viewer", otp_secret="JBSWY3DPEHPK3PXP", is_2fa_enabled=True),
+        User(id=uid(2), username="u-entra", password_hash=pw, role="viewer", auth_source="entra", upn="u-entra@example.test",
+             entra_tid="tenant-0001", entra_oid="oid-0002", entra_role="viewer"),
+        User(id=uid(3), username="u-disable", password_hash=pw, role="viewer"),
+        User(id=uid(4), username="u-delete", password_hash=pw, role="viewer"),
+        User(id=uid(5), username="u-nomfa", password_hash=pw, role="viewer"),
+        RbacRole(id=uid(101), key="r-edit", name="Editable", description="Changed by 478", is_builtin=False),
+        RbacRole(id=uid(102), key="r-held", name="Held", is_builtin=False),
+        RbacRole(id=uid(103), key="r-mgr", name="Manager", is_builtin=False),
+    ])
+    db.session.flush()
+    admin = User.query.filter_by(username="admin").one()
+    builtin_admin = RbacRole.query.filter_by(key="admin").one()
+    db.session.add_all([
+        # An explicit assignment, so the sign-in backfill does not skip admin's built-in role.
+        RbacUserRole(user_id=admin.id, role_id=builtin_admin.id, granted_by="seed"),
+        RbacRolePermission(role_id=uid(101), permission="dashboard:read"),
+        RbacRolePermission(role_id=uid(102), permission="dashboard:read"),
+        RbacRolePermission(role_id=uid(103), permission="user:manage"),
+        RbacUserRole(user_id=uid(1), role_id=uid(102), granted_by="seed"),
+        RbacUserRole(user_id=admin.id, role_id=uid(103), granted_by="seed"),
+    ])
+    db.session.commit()
 
 
 def login_all() -> dict:
@@ -128,6 +322,7 @@ def main() -> None:
     migrate_and_seed()
     cookies = login_all()
     backdate_sessions()
+    add_undo_identity(cookies)
     (HERE / "cookies.json").write_text(json.dumps(cookies, indent=1), encoding="utf-8")
     with open(HERE / "seed.sql", "w", encoding="utf-8") as fh:
         dump = subprocess.run(["pg_dump", "--no-owner", "--no-privileges"], check=True, capture_output=True, text=True).stdout

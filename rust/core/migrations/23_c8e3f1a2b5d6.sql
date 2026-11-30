@@ -1,0 +1,2 @@
+-- Alembic c8e3f1a2b5d6_encrypt_legacy_otp_secrets.py: upgrade() needs Fernet, so it is the Rust step
+-- migrate::encrypt_legacy_otp_secrets. Nothing to run in SQL.

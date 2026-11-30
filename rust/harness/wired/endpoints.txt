@@ -1,0 +1,19 @@
+# Endpoint management (views/endpoints.rs, views/endpoints_bulk.rs).
+main.toggle_pin
+main.reorder_endpoints
+main.new_endpoint
+main.edit_endpoint
+main.toggle_endpoint
+main.rotate_token
+main.quick_update_endpoint
+main.export_endpoint
+main.import_endpoint
+main.archive_endpoint
+main.restore_endpoint
+main.clone_endpoint
+main.get_endpoint_token
+main.bulk_archive_endpoints
+main.bulk_pause_endpoints
+main.bulk_update_endpoints
+main.bulk_resume_endpoints
+main.bulk_export_endpoints

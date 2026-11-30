@@ -6,3 +6,4 @@
 # Rust port: recorded cases are compared byte for byte; shell scripts run in Linux containers.
 rust/app-cases/** -text
 rust/harness/*.sh text eol=lf
+rust/harness/fixtures/** -text

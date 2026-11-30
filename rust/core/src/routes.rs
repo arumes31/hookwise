@@ -32,7 +32,9 @@ fn parse_rule(rule: &'static str) -> Vec<Part> {
 }
 
 /// Match `segments` against `parts`; on success the view args and a weight (lower wins).
-fn match_parts(parts: &[Part], segments: &[&str]) -> Option<(Vec<(String, String)>, Vec<u8>)> {
+type Args = Vec<(String, String)>;
+
+fn match_parts(parts: &[Part], segments: &[&str]) -> Option<(Args, Vec<u8>)> {
     let mut args = Vec::new();
     let mut weight = Vec::new();
     let mut i = 0;
@@ -96,7 +98,7 @@ fn allowed_methods(methods: &str) -> Vec<&str> {
 
 pub fn match_route(method: &Method, path: &str) -> Match {
     let segments: Vec<&str> = path.trim_start_matches('/').split('/').collect();
-    let mut hits: Vec<(&'static str, &'static str, Vec<(String, String)>, Vec<u8>)> = Vec::new();
+    let mut hits: Vec<(&'static str, &'static str, Args, Vec<u8>)> = Vec::new();
     for (endpoint, rule, methods) in ROUTES {
         if let Some((args, weight)) = match_parts(&parse_rule(rule), &segments) {
             hits.push((endpoint, methods, args, weight));

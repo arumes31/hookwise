@@ -124,7 +124,7 @@ async fn navigation_notifications(cx: &mut Ctx) -> Result<Vec<serde_json::Value>
                 "id": format!("webhook-failure:{id}:{status}"),
                 "severity": if dlq { "danger" } else { "warning" },
                 "title": format!("{} webhook: {name}", if dlq { "Dead-lettered" } else { "Failed" }),
-                "message": error.filter(|e| !e.is_empty()).unwrap_or_else(|| format!("Request {} requires review.", request_id.clone().map_or("None".into(), |r| r))),
+                "message": error.filter(|e| !e.is_empty()).unwrap_or_else(|| format!("Request {} requires review.", request_id.clone().unwrap_or_else(|| "None".into()))),
                 "timestamp": created.format("%Y-%m-%d %H:%M UTC").to_string(),
                 "url": crate::routes::url("main.history", &[("status", &status), ("search", request_id.as_deref().unwrap_or("None"))]),
             }));
