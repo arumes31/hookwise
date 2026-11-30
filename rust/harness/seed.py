@@ -103,7 +103,7 @@ FWD_TEST_TOKEN = "0123456789abcdef0123456789abcdef"
 
 
 def seed_forwarding(db, now) -> None:
-    """Forwarding connectors and deliveries (cases/forwarding.py)."""
+    """Forwarding connectors and deliveries (cases/forwarding.py); cases run in order on one database, so H1/H3 stay pristine until 650+."""
     from hookwise.models import CustomerWebhook, CustomerWebhookDelivery
 
     A, B = CONFIG_IDS

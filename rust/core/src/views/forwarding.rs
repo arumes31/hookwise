@@ -134,13 +134,17 @@ async fn render_form(cx: &mut Ctx, status: u16, hook: Option<&Rec>, values: Opti
 /// `_save(hook, creating)`.
 async fn save(cx: &mut Ctx, rec: Option<Rec>) -> Result<Resp> {
     let creating = rec.is_none();
-    let mut hook = rec.as_ref().map(Hook::from_rec).unwrap_or_default();
+    let mut tx = cx.app.db.begin().await?;
+    // `.with_for_update()`: edits of one connector are serialized.
+    let mut hook = match &rec {
+        Some(r) => Hook::from_rec(&fw::load_hook(&mut *tx, &r.id(), true).await?.ok_or(Fail::Abort(404))?),
+        None => Hook::default(),
+    };
     let form: Vec<(String, String)> = cx.form().to_vec();
     let get = |k: &str| form.iter().find(|(n, _)| n == k).map(|(_, v)| v.clone());
     let has = |k: &str| form.iter().any(|(n, _)| n == k);
     let severity_submitted = ["severity_filter_present", "severity_path", "minimum_severity"].iter().any(|f| has(f));
     let status_submitted = ["status_filter_present", "status_path"].iter().any(|f| has(f));
-    let mut tx = cx.app.db.begin().await?;
     let result: std::result::Result<(), FwError> = async {
         let name = py_strip(&get("name").unwrap_or_default()).to_string();
         let comment = py_strip(&get("comment").unwrap_or_default()).to_string();
