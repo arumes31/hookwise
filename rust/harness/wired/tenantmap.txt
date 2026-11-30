@@ -1,0 +1,6 @@
+# TenantMap (tenantmap.py).
+main.tenantmap
+main.add_mapping
+main.edit_mapping
+main.delete_mapping
+main.undo_delete_mapping

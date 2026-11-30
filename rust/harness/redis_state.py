@@ -71,8 +71,13 @@ def dump(as_json: bool) -> None:
     r = client()
     state = {}
     for key in app_keys(r):
+        ttl = r.ttl(key)
+        # A TenantMap undo snapshot (random name) lives 15 s: whether a later case still sees it
+        # depends on timing, so only persistent (fixture) snapshots are compared.
+        if key.startswith(b"hookwise:tenantmap:undo:") and ttl >= 0:
+            continue
         kind, value = read_key(r, key)
-        state[key.decode()] = {"type": kind, "value": value, "ttl": r.ttl(key)}
+        state[key.decode()] = {"type": kind, "value": value, "ttl": ttl}
     if as_json:
         print(json.dumps(state, indent=1, sort_keys=True))
         return

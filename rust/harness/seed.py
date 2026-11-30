@@ -75,6 +75,55 @@ def migrate_and_seed() -> None:
                                       status=status, action=action, ticket_id=1000 + i if action else None,
                                       source_ip="203.0.113.7", received_at=now - timedelta(hours=i + 1)))
         db.session.commit()
+        seed_settings_and_tenantmap(db)
+
+
+UNDO_TOKEN = "harness-undo-token-0001"
+
+
+def seed_settings_and_tenantmap(db) -> None:
+    """Settings/backup/tenantmap fixture rows (all on Bravo, so ingest cases on Alpha are unaffected)."""
+    from hookwise.models import CustomerWebhook, EndpointTag, GlobalMapping, User, UserPreference, WebhookConfig
+
+    bravo = db.session.get(WebhookConfig, CONFIG_IDS[1])
+    bravo.tags = [EndpointTag(id="tag-backups-0001", name="backups")]
+    db.session.add_all([
+        GlobalMapping(id="map-contoso-0001", mapping_group_id="map-contoso-0001", tenant_value="contoso.com",
+                      company_id="CONTOSO", description="Contoso tenant"),
+        GlobalMapping(id="map-contoso-0002", mapping_group_id="map-contoso-0001", tenant_value="contoso.onmicrosoft.com",
+                      company_id="CONTOSO", description="Contoso tenant"),
+        # A row from before mapping groups existed: no group id, not normalised.
+        GlobalMapping(id="map-legacy-0001", mapping_group_id=None, tenant_value="Fabrikam.Example",
+                      company_id="FABRIKAM", description=None),
+        CustomerWebhook(id="cwh-bravo-0001", name="Bravo forward", config_id=CONFIG_IDS[1], company_id="ACME",
+                        target_url="https://hooks.example.com/hookwise", score_path="$.score", minimum_score=5.0,
+                        bearer_token="cwh-bearer-0001"),
+    ])
+    admin = User.query.filter_by(username="admin").first()
+    db.session.add(UserPreference(id="pref-admin-0001", user_id=admin.id, dashboard_layout='["kpis","activity"]',
+                                  hidden_kpis="[]", timezone="Europe/Vienna"))
+    db.session.commit()
+
+
+def add_undo_identity(cookies: dict) -> None:
+    """An admin browser whose session points at a pending TenantMap undo snapshot (the token the
+    delete response would set cannot reach a later fixed request)."""
+    import redis
+
+    sys.path.insert(0, str(ROOT))
+    from hookwise import create_app
+
+    app = create_app()
+    serializer = app.session_interface.get_signing_serializer(app)
+    data = serializer.loads(cookies["admin"]["cookie"].split("=", 1)[1])
+    data["tenantmap_undo_token"] = UNDO_TOKEN
+    data["tenantmap_undo_expires_at"] = 4102444800.0
+    cookies["admin_undo"] = {"cookie": f"session={serializer.dumps(data)}", "csrf": cookies["admin"]["csrf"]}
+    payload = {"version": 1, "owner_id": f"user:{data['user_id']}", "original_mapping_id": "map-northwind-0001",
+               "tenant_values": ["northwind.example", "northwind.onmicrosoft.com"], "company_id": "NORTHWIND",
+               "description": "Restored by undo"}
+    redis.Redis(host=os.environ["REDIS_HOST"]).set(f"hookwise:tenantmap:undo:{UNDO_TOKEN}",
+                                                   json.dumps(payload, separators=(",", ":")))
 
 
 def login_all() -> dict:
@@ -128,6 +177,7 @@ def main() -> None:
     migrate_and_seed()
     cookies = login_all()
     backdate_sessions()
+    add_undo_identity(cookies)
     (HERE / "cookies.json").write_text(json.dumps(cookies, indent=1), encoding="utf-8")
     with open(HERE / "seed.sql", "w", encoding="utf-8") as fh:
         dump = subprocess.run(["pg_dump", "--no-owner", "--no-privileges"], check=True, capture_output=True, text=True).stdout
