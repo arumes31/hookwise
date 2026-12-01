@@ -35,7 +35,7 @@ spec() {
 
 for v in $VARS; do unset "$v"; done
 rm -rf "$SAVED" && cp -a rust/app-cases "$SAVED"
-trap 'rm -rf rust/app-cases && cp -a "$SAVED" rust/app-cases' EXIT
+trap 'rm -rf rust/app-cases && cp -a "$SAVED" rust/app-cases; rm -f $H/seed.sql' EXIT
 mkdir -p "$OUT"
 summary=""
 for name in ${*:-$ALL}; do

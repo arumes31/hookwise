@@ -21,7 +21,11 @@ fn real_value(header: Option<&str>, trusted: usize) -> Option<String> {
 /// USE_PROXY. shortcut: contradictory scheme headers are a gunicorn 400 there; here the first
 /// one wins. Upgrade if a deployment sends conflicting ones.
 fn gunicorn_scheme(allow: &str, peer: &str, headers: &[(&str, &str)]) -> Option<&'static str> {
-    let allow: Vec<&str> = allow.split(',').map(str::trim).filter(|a| !a.is_empty()).collect();
+    let allow: Vec<&str> = allow
+        .split(',')
+        .map(str::trim)
+        .filter(|a| !a.is_empty())
+        .collect();
     let trusted = allow.contains(&"*")
         || peer.parse().is_ok_and(|ip| {
             allow
@@ -38,7 +42,11 @@ fn gunicorn_scheme(allow: &str, peer: &str, headers: &[(&str, &str)]) -> Option<
             "x-forwarded-ssl" => "on",
             _ => return None,
         };
-        Some(if value.trim() == want { "https" } else { "http" })
+        Some(if value.trim() == want {
+            "https"
+        } else {
+            "http"
+        })
     })
 }
 
@@ -90,12 +98,24 @@ mod tests {
         let d = "127.0.0.1,::1";
         let xfp = [("x-forwarded-proto", "https")];
         assert_eq!(gunicorn_scheme(d, "127.0.0.1", &xfp), Some("https"));
-        assert_eq!(gunicorn_scheme(d, "::1", &[("x-forwarded-ssl", "on")]), Some("https"));
-        assert_eq!(gunicorn_scheme(d, "127.0.0.1", &[("x-forwarded-proto", "HTTPS")]), Some("http"));
+        assert_eq!(
+            gunicorn_scheme(d, "::1", &[("x-forwarded-ssl", "on")]),
+            Some("https")
+        );
+        assert_eq!(
+            gunicorn_scheme(d, "127.0.0.1", &[("x-forwarded-proto", "HTTPS")]),
+            Some("http")
+        );
         assert_eq!(gunicorn_scheme(d, "10.0.0.2", &xfp), None);
         let ssl = [("x-forwarded-protocol", "ssl")];
-        assert_eq!(gunicorn_scheme("10.0.0.0/8", "10.0.0.2", &ssl), Some("https"));
+        assert_eq!(
+            gunicorn_scheme("10.0.0.0/8", "10.0.0.2", &ssl),
+            Some("https")
+        );
         assert_eq!(gunicorn_scheme("*", "203.0.113.9", &xfp), Some("https"));
-        assert_eq!(gunicorn_scheme(d, "127.0.0.1", &[("x-forwarded-host", "x")]), None);
+        assert_eq!(
+            gunicorn_scheme(d, "127.0.0.1", &[("x-forwarded-host", "x")]),
+            None
+        );
     }
 }

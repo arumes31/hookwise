@@ -8,7 +8,7 @@ CASES = [
     {"name": "h03-index-admin", "method": "GET", "path": "/", "as": "admin"},
     {"name": "h04-ingest", "method": "POST", "path": f"/w/{A}", "json": {"heartbeat": {"status": 0}},
      "headers": {"Authorization": "Bearer alpha-bearer-token-0001"}},
-    {"name": "h05-forwarded-proto-ignored", "method": "GET", "path": "/login", "headers": {"X-Forwarded-Proto": "https"}},
+    {"name": "h05-forwarded-proto-from-loopback", "method": "GET", "path": "/login", "headers": {"X-Forwarded-Proto": "https"}},
     {"name": "h06-static", "method": "GET", "path": "/static/css/prism.css"},
     {"name": "h07-unknown-path", "method": "GET", "path": "/nope/here?a=b"},
 ]

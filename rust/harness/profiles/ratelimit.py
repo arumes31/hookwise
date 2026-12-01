@@ -18,5 +18,5 @@ CASES = [
     {"name": "l14-health-exempt", "method": "GET", "path": "/health"},
     {"name": "l20-ingest-echo-1", "method": "POST", "path": f"/w/{E}", "json": BEAT, "headers": ECHO},
     {"name": "l21-ingest-echo-2", "method": "POST", "path": f"/w/{E}", "json": BEAT, "headers": ECHO},
-    {"name": "l22-ingest-echo-bad-token", "method": "POST", "path": f"/w/{E}", "json": BEAT, "headers": {"Authorization": "Bearer wrong"}},
+    {"name": "l15-ingest-echo-bad-token", "method": "POST", "path": f"/w/{E}", "json": BEAT, "headers": {"Authorization": "Bearer wrong"}},
 ]
