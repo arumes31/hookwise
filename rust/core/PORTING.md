@@ -19,7 +19,7 @@ known deviations) and [../research/](../research/) first.
 | `log_audit(action, config_id, details)` | `auth::audit(cx, action, config_id, details).await?` |
 | `flash(msg, cat)` | `cx.session.flash(msg, cat)` |
 | `url_for(endpoint, **kw)` | `routes::url("main.x", &[("k", "v")])` (path args by name, the rest as the query, in order) |
-| `json.dumps(x)` | `pyjson::dumps(&v, pyjson::DUMPS)`; `separators=(",", ":")`: `pyjson::COMPACT`; `json.loads`: `pyjson::loads` (keeps key order and number text) |
+| `json.dumps(x)` | `pyjson::dumps(&v, pyjson::DUMPS)`; `separators=(",", ":")`: `pyjson::COMPACT`; `json.loads`: `pyjson::loads` (keeps key order and number text, accepts NaN/Infinity); `json.loads(bytes)` (`request.get_json`): `pyjson::loads_bytes` (BOMs, UTF-16/32); `parse_constant=reject`: `pyjson::loads_without_constants` |
 | `str()`, `repr()`, truthiness of a JSON value | `pyjson::{py_str, py_repr, truthy}` |
 | `str.strip()`, `.split()`, `.isspace()`, `.splitlines()`, `.casefold()`, NFKC | `pystr::{strip, split_ws, isspace, splitlines, casefold, nfkc}` (Python's whitespace and line rules, not Rust's) |
 | `int(s)`, `float(s)` | `pyint::{parse_int, parse_i64, parse_float}` |

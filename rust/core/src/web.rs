@@ -205,7 +205,7 @@ impl Ctx {
         if !self.is_json() {
             return None;
         }
-        pyjson::loads(std::str::from_utf8(&self.body).ok()?).ok()
+        pyjson::loads_bytes(&self.body).ok()
     }
     /// werkzeug `request.accept_mimetypes.best`.
     pub fn accept_best(&self) -> Option<String> {

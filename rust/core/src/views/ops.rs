@@ -93,7 +93,7 @@ async fn sync_from_redis(cx: &Ctx) {
         let Some(raw) = raw.filter(|v| !v.is_empty()) else {
             continue;
         };
-        let Ok(value) = raw.trim().parse::<f64>() else {
+        let Some(value) = crate::pyint::parse_float(&raw) else {
             tracing::error!("Error syncing key {key}");
             continue;
         };

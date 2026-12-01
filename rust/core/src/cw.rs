@@ -351,6 +351,15 @@ impl Client {
         params: &[(&str, String)],
         body: Option<Json>,
     ) -> Result<HttpResp, ReqErr> {
+        // requests' `json=` dumps with allow_nan=False: InvalidJSONError before anything is sent.
+        if let Some(v) = body.as_ref().and_then(crate::pyjson::first_non_finite) {
+            return Err(ReqErr {
+                status: None,
+                body: None,
+                connect: false,
+                message: format!("Out of range float values are not JSON compliant: {v}"),
+            });
+        }
         let mut url = format!("{}{path}", self.base_url);
         if !params.is_empty() {
             url.push(if url.contains('?') { '&' } else { '?' });

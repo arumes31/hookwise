@@ -1,6 +1,8 @@
 //! TenantMap (tenantmap.py) and its service layer (services/tenant_mappings.py): logical mapping
 //! groups over flat `global_mapping` rows, alias normalisation, and the 15-second undo of a delete.
 
+use std::collections::HashSet;
+
 use minijinja::Value;
 use redis::AsyncCommands;
 use serde_json::{Value as Json, json};
@@ -182,9 +184,12 @@ fn normalize_input(
     description: Option<&str>,
 ) -> std::result::Result<(Vec<String>, String, Option<String>), MapErr> {
     let mut aliases: Vec<String> = Vec::new();
+    let mut seen: HashSet<String> = HashSet::new();
     for candidate in candidates {
         let alias = normalize_tenant_match_value(Some(candidate));
-        if alias.is_empty() || aliases.contains(&alias) {
+        // Past the cap only the length check can still change the answer (it is raised first).
+        let over_cap = aliases.len() > MAX_TENANT_VALUES;
+        if alias.is_empty() || (!over_cap && seen.contains(&alias)) {
             continue;
         }
         if alias.chars().count() > 255 {
@@ -192,7 +197,10 @@ fn normalize_input(
                 "Each tenant value must contain at most 255 characters.".into(),
             ));
         }
-        aliases.push(alias);
+        if !over_cap {
+            seen.insert(alias.clone());
+            aliases.push(alias);
+        }
     }
     if aliases.is_empty() {
         return Err(MapErr::Validation(
@@ -236,6 +244,7 @@ async fn ensure_aliases_available(
         sqlx::query(&format!("SELECT {COLUMNS} FROM global_mapping")),
     )
     .await?;
+    let aliases: HashSet<&String> = aliases.iter().collect();
     let mut external: Vec<String> = rows
         .iter()
         .filter(|r| aliases.contains(&normalize_tenant_match_value(r.s("tenant_value"))))
@@ -771,6 +780,35 @@ mod tests {
         assert_eq!(n("https:///nohost"), "https:///nohost");
         assert_eq!(n("Straße"), "strasse");
         assert_eq!(normalize_tenant_match_value(None), "");
+    }
+
+    #[test]
+    fn normalize_input_dedups_and_caps_like_python() {
+        let msg = |r: std::result::Result<(Vec<String>, String, Option<String>), MapErr>| match r {
+            Err(MapErr::Validation(m)) => m,
+            other => panic!("{:?}", other.map(|t| t.0)),
+        };
+        let ok = normalize_input(
+            &["A.example".into(), "a.example".into(), "b".into()],
+            Some(" C "),
+            None,
+        )
+        .map(|t| t.0);
+        assert_eq!(
+            ok.ok(),
+            Some(vec!["a.example".to_string(), "b".to_string()])
+        );
+        let mut many: Vec<String> = (0..60).map(|i| format!("t{i}")).collect();
+        assert_eq!(
+            msg(normalize_input(&many, Some("C"), None)),
+            "A mapping can contain at most 50 tenant values."
+        );
+        // Python checks every alias's length before the cap.
+        many.push("x".repeat(256));
+        assert_eq!(
+            msg(normalize_input(&many, Some("C"), None)),
+            "Each tenant value must contain at most 255 characters."
+        );
     }
 
     #[test]

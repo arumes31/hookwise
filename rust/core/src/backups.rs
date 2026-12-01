@@ -380,8 +380,9 @@ fn credential_from_other_purpose(plaintext: &str) -> bool {
     }
 }
 
+/// `decrypt_string` outside a `try`: an undecryptable stored credential is a 500, as in Python.
 fn decrypt(value: &str) -> R<String> {
-    crypto::decrypt_string(value).map_err(|_| RestoreErr::Invalid("decrypt".into()))
+    Ok(crypto::decrypt_string(value)?)
 }
 
 /// `_restored_credential` (a ValueError becomes the caller's validation message).
@@ -433,6 +434,15 @@ enum Bound {
     Float(Option<f64>),
     Bool(Option<bool>),
     Ts(chrono::NaiveDateTime),
+}
+
+impl Bound {
+    fn is_null(&self) -> bool {
+        matches!(
+            self,
+            Bound::Text(None) | Bound::Int(None) | Bound::Float(None) | Bound::Bool(None)
+        )
+    }
 }
 
 fn coerce(col: Col, field: &str, v: &Json) -> R<Bound> {
@@ -500,6 +510,12 @@ async fn write_row(
     if cols.is_empty() && !insert {
         return Ok(());
     }
+    // SQLAlchemy leaves None attributes out of an INSERT, so column defaults still apply.
+    let cols: Vec<(String, Bound)> = if insert {
+        cols.into_iter().filter(|(_, b)| !b.is_null()).collect()
+    } else {
+        cols
+    };
     let sql = if insert {
         let names: Vec<String> = std::iter::once(key.0.to_string())
             .chain(cols.iter().map(|(c, _)| c.clone()))
@@ -726,7 +742,8 @@ pub async fn restore_backup(
         if is_new {
             let mut values = new_config_defaults()?;
             values.insert("name".into(), rec["name"].clone());
-            for (k, v) in assigned {
+            // A None attribute is left out of the INSERT: the column default stays.
+            for (k, v) in assigned.into_iter().filter(|(_, v)| !v.is_null()) {
                 values.insert(k, v);
             }
             for (k, v) in values {
@@ -918,7 +935,8 @@ pub async fn restore_backup(
                 }
                 values.insert("dashboard_refresh_interval".into(), Bound::Int(Some(30)));
                 values.insert("activity_buffer_size".into(), Bound::Int(Some(200)));
-                for (k, v) in cols {
+                // A None attribute is left out of the INSERT: the column default stays.
+                for (k, v) in cols.into_iter().filter(|(_, v)| !v.is_null()) {
                     values.insert(k, v);
                 }
                 values.insert("created_at".into(), Bound::Ts(now_naive()));
@@ -1241,8 +1259,9 @@ async fn restore_customer_webhooks(tx: &mut PgConnection, records: Json) -> R<()
             .clone()
             .filter(|f| !f.is_empty())
             .unwrap_or_else(|| "hookwise".into());
-        let old_key = opt_decrypt(&h.pagerduty_routing_key)?;
-        let new_key = opt_decrypt(&key)?;
+        // Inside Python's `try: set_payload_format(...) except ValueError`.
+        let old_key = opt_decrypt(&h.pagerduty_routing_key).map_err(|_| format_err())?;
+        let new_key = opt_decrypt(&key).map_err(|_| format_err())?;
         if old_format != payload_format || old_key != new_key {
             h.destination_generation =
                 Some(h.destination_generation.filter(|g| *g != 0).unwrap_or(1) + 1);
@@ -1325,6 +1344,54 @@ mod tests {
 
     /// The record/replay harness's test-only key (tag python-oracle), also used to make the Python fixture.
     const KEY: &str = "Vd1u5n0dYc9c0b9zHq8m2tM1kq3iYp4x7l7s9oGm8aE=";
+
+    /// Explicit nulls on new rows keep the column defaults, as SQLAlchemy's INSERT does
+    /// (skipped without DATABASE_URL and ENCRYPTION_KEY; migrates the database to head).
+    #[tokio::test]
+    async fn restore_nulls_keep_insert_defaults() {
+        let (Ok(url), Ok(_)) = (
+            std::env::var("DATABASE_URL"),
+            std::env::var("ENCRYPTION_KEY"),
+        ) else {
+            return eprintln!("skipped: no DATABASE_URL/ENCRYPTION_KEY");
+        };
+        let db = sqlx::PgPool::connect(&url).await.expect("connect");
+        crate::migrate::upgrade(&db).await.expect("migrate");
+        let mut tx = db.begin().await.unwrap();
+        sqlx::query("INSERT INTO \"user\" (id, username, password_hash, is_2fa_enabled, is_override_active) VALUES ('u-nulls', 'nulls-user', 'x', false, false)")
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+        let doc = json!({
+            "configs": [{"id": "cfg-nulls", "name": "N", "trigger_field": null, "open_value": null,
+                         "notify_window_minutes": null, "bearer_token": null, "board": null}],
+            "preferences": [{"username": "nulls-user", "dashboard_compact_mode": null,
+                             "dashboard_refresh_interval": null, "timezone": null}],
+        });
+        let Json::Object(doc) = doc else {
+            unreachable!()
+        };
+        restore_backup(&mut tx, &doc)
+            .await
+            .unwrap_or_else(|e| panic!("{e:?}"));
+        let c = db::one(&mut *tx, sqlx::query("SELECT trigger_field, open_value, notify_window_minutes, bearer_token, board FROM webhook_config WHERE id = 'cfg-nulls'"))
+            .await
+            .unwrap()
+            .expect("row");
+        assert_eq!(c.s("trigger_field"), Some("heartbeat.status"));
+        assert_eq!(c.s("open_value"), Some("0"));
+        assert_eq!(c.i("notify_window_minutes"), Some(60));
+        assert!(c.s("bearer_token").is_some_and(|t| !t.is_empty()));
+        assert_eq!(c.s("board"), None);
+        let p = db::one(&mut *tx, sqlx::query("SELECT dashboard_compact_mode, dashboard_refresh_interval, timezone FROM user_preference WHERE user_id = 'u-nulls'"))
+            .await
+            .unwrap()
+            .expect("row");
+        assert!(!p.b("dashboard_compact_mode"));
+        assert_eq!(p.i("dashboard_refresh_interval"), Some(30));
+        assert_eq!(p.s("timezone"), None);
+        tx.rollback().await.unwrap();
+    }
 
     #[test]
     fn python_backup_parses_and_round_trips() {

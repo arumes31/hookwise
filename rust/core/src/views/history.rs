@@ -733,8 +733,9 @@ fn request_json(cx: &Ctx) -> Result<std::result::Result<Json, Resp>> {
             "Did not attempt to load JSON data because the request Content-Type was not &#39;application/json&#39;.",
         )));
     }
-    let text = std::str::from_utf8(&cx.body).map_err(|_| Fail::Abort(400))?;
-    pyjson::loads(text).map(Ok).map_err(|_| Fail::Abort(400))
+    pyjson::loads_bytes(&cx.body)
+        .map(Ok)
+        .map_err(|_| Fail::Abort(400))
 }
 
 pub async fn bulk_delete_logs(cx: &mut Ctx) -> Result<Resp> {
@@ -778,6 +779,15 @@ pub async fn bulk_delete_logs(cx: &mut Ctx) -> Result<Resp> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn masked_json_keeps_python_constants_and_masks() {
+        // Python: json.dumps(mask_secrets(json.loads(payload))); NaN no longer falls back to raw text.
+        assert_eq!(
+            masked_json(Some(r#"{"password": "x", "v": NaN, "n": [-Infinity]}"#)).as_deref(),
+            Some(r#"{"password": "***", "v": NaN, "n": [-Infinity]}"#)
+        );
+    }
 
     #[test]
     fn fromisoformat_like_python() {

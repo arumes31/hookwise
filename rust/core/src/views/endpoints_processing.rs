@@ -270,13 +270,7 @@ pub async fn debug_process(cx: &mut Ctx) -> Result<Resp> {
             "Did not attempt to load JSON data because the request Content-Type was not &#39;application/json&#39;.",
         ));
     }
-    let body = match std::str::from_utf8(&cx.body)
-        .ok()
-        .and_then(|b| pyjson::loads(b).ok())
-    {
-        Some(b) => b,
-        None => return Err(Fail::Abort(400)),
-    };
+    let body = pyjson::loads_bytes(&cx.body).map_err(|_| Fail::Abort(400))?;
     let data = dict_get(&body, "payload")?.cloned().unwrap_or(Json::Null);
     let config = dict_get(&body, "config")?
         .cloned()
@@ -494,9 +488,8 @@ pub async fn dry_run_llm(cx: &mut Ctx) -> Result<Resp> {
         Err(e) => return Err(e),
     };
     // get_json(force=True, silent=True) or {}
-    let data = std::str::from_utf8(&cx.body)
+    let data = pyjson::loads_bytes(&cx.body)
         .ok()
-        .and_then(|b| pyjson::loads(b).ok())
         .filter(truthy)
         .unwrap_or_else(|| json!({}));
     let template = config

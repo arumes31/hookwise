@@ -251,7 +251,7 @@ async fn forward_events(app: Arc<App>, io: SocketIo) {
             let mut stream = pubsub.on_message();
             while let Some(msg) = futures_util::StreamExt::next(&mut stream).await {
                 let raw: String = msg.get_payload()?;
-                let Ok(mut event) = serde_json::from_str::<Json>(&raw) else {
+                let Ok(mut event) = crate::pyjson::loads(&raw) else {
                     continue;
                 };
                 let _ = io.to(LIVE_PAYLOAD_ROOM).emit("new_log", &event).await;
