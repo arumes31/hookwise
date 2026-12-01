@@ -81,7 +81,7 @@ tag `harness-final`. To compare a change with Python:
 
 ```sh
 git worktree add ../hookwise-oracle python-oracle               # the last tree with the Python app
-git archive harness-final rust/harness | tar -x -C ../hookwise-oracle  # the final harness (tag harness-final)
+git archive harness-final rust/harness rust/core/examples | tar -x -C ../hookwise-oracle  # the final harness and its example binaries
 git archive HEAD rust/core rust/app | tar -x -C ../hookwise-oracle     # the current Rust code
 cd ../hookwise-oracle
 docker build -t hookwise-ra -f rust/harness/toolbox.Dockerfile .
