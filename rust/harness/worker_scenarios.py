@@ -5,6 +5,7 @@
 """
 
 import json
+import os
 import sys
 from datetime import datetime, timedelta, timezone
 
@@ -54,6 +55,13 @@ SCENARIOS = {
 }
 
 FWD = [f"00000000-0000-4000-8000-0000000006{i:02d}" for i in range(1, 5)]  # seed.py FWD_IDS
+
+
+def fernet(text: str) -> str:
+    """Connector URLs are Fernet columns (the app's ENCRYPTION_KEY)."""
+    from cryptography.fernet import Fernet
+
+    return Fernet(os.environ["ENCRYPTION_KEY"].encode()).encrypt(text.encode()).decode()
 
 
 def delivery(n: int) -> str:
@@ -107,15 +115,18 @@ def setup(name: str) -> None:
         # The target never resolves (.invalid): a retryable gaierror, or failed on the last attempt.
         # The other rows end before any network I/O: bad target index, attempts used up,
         # a stale destination generation, a stored payload that is not JSON.
-        cur.execute("UPDATE customer_webhook SET target_url = 'https://hookwise-unresolvable.invalid/hook?k=1', additional_urls = NULL WHERE id = %s", (FWD[0],))
+        cur.execute("UPDATE customer_webhook SET target_url = %s, additional_urls = NULL WHERE id = %s", (fernet("https://hookwise-unresolvable.invalid/hook?k=1"), FWD[0]))
         stage_deliveries(cur, now, [
             (1, FWD[0], 0, 1, alert, 0), (2, FWD[0], 0, 1, alert, 4), (3, FWD[0], 5, 1, alert, 0),
             (4, FWD[0], 0, 1, alert, 5), (5, FWD[0], 0, 0, alert, 0), (6, FWD[0], 0, 1, "not json", 0),
         ])
     if name == "fwd-dispatch-rejected":
-        # Non-retryable ValueErrors: a private literal address, a name that resolves to loopback,
+        # Non-retryable ValueErrors: a name that resolves to loopback,
         # a PagerDuty connector without a routing key; plus a disabled connector and a paused endpoint.
-        cur.execute("UPDATE customer_webhook SET target_url = 'https://10.0.0.5/hook', additional_urls = %s WHERE id = %s", (json.dumps(["https://localhost/hook"]), FWD[0]))
+        # (A private literal such as https://10.0.0.5/ never gets this far: destination_urls
+        # rejects it as "Ungültiges Zustellziel.", like the bad index of row 2.)
+        cur.execute("UPDATE customer_webhook SET target_url = %s, additional_urls = NULL WHERE id = %s",
+                    (fernet("https://localhost/hook"), FWD[0]))
         cur.execute("UPDATE customer_webhook SET pagerduty_routing_key = NULL WHERE id = %s", (FWD[2],))
         stage_deliveries(cur, now, [
             (1, FWD[0], 0, 1, alert, 0), (2, FWD[0], 1, 1, alert, 2), (3, FWD[2], 0, 3, alert, 0),
