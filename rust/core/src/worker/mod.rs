@@ -261,21 +261,19 @@ pub async fn execute(app: &App, job: &Json) {
     }
 }
 
-/// Move every due job from the scheduled set to the queue (each claimed once by ZREM).
+/// Due check, removal and push in one script, so a job is never in neither structure and only
+/// one promoter moves it.
+const PROMOTE_DUE: &str = "local due = redis.call('ZRANGEBYSCORE', KEYS[1], '-inf', ARGV[1])\nlocal moved = 0\nfor _, job in ipairs(due) do\n  if redis.call('ZREM', KEYS[1], job) == 1 then\n    redis.call('LPUSH', KEYS[2], job)\n    moved = moved + 1\n  end\nend\nreturn moved\n";
+
+/// Move every due job from the scheduled set to the queue, atomically.
 pub async fn promote_due(redis: &redis::aio::ConnectionManager) -> redis::RedisResult<usize> {
     let mut r = redis.clone();
-    let due: Vec<String> = r
-        .zrangebyscore(jobs::SCHEDULED, "-inf", jobs::now_f64())
-        .await?;
-    let mut moved = 0;
-    for raw in due {
-        let removed: i64 = r.zrem(jobs::SCHEDULED, &raw).await?;
-        if removed == 1 {
-            r.lpush::<_, _, ()>(jobs::QUEUE, &raw).await?;
-            moved += 1;
-        }
-    }
-    Ok(moved)
+    redis::Script::new(PROMOTE_DUE)
+        .key(jobs::SCHEDULED)
+        .key(jobs::QUEUE)
+        .arg(jobs::now_f64())
+        .invoke_async(&mut r)
+        .await
 }
 
 async fn heartbeat(redis: redis::aio::ConnectionManager) {
