@@ -716,65 +716,6 @@ async fn failure_threshold(s: &mut Session, app: &App, config_id: &str) -> Resul
     Ok(())
 }
 
-/// `_global_mapping_for_tenant(tenant_value, mappings)`: (tenant_value, company_id).
-fn global_mapping_for_tenant(
-    tenant: &str,
-    mappings: &[(Option<String>, Option<String>)],
-) -> Option<(String, Option<String>)> {
-    let n = processing::normalize_tenant(tenant);
-    if n.is_empty() {
-        return None;
-    }
-    let wild = |t: &str| t.contains('*') || t.contains('?');
-    let company = |c: &Option<String>| crate::pystr::strip(c.as_deref().unwrap_or("")).to_string();
-    let exact: Vec<&(Option<String>, Option<String>)> = mappings
-        .iter()
-        .filter(|(t, _)| {
-            t.as_deref()
-                .is_some_and(|t| !wild(t) && processing::normalize_tenant(t) == n)
-        })
-        .collect();
-    if !exact.is_empty() {
-        let mut cs: Vec<String> = exact.iter().map(|(_, c)| company(c)).collect();
-        cs.sort();
-        cs.dedup();
-        if cs.len() == 1 {
-            return Some((exact[0].0.clone().unwrap_or_default(), exact[0].1.clone()));
-        }
-        tracing::error!("Ambiguous exact TenantMap entries for normalized tenant {n}");
-        return None;
-    }
-    let wilds: Vec<&(Option<String>, Option<String>)> = mappings
-        .iter()
-        .filter(|(t, _)| {
-            t.as_deref().is_some_and(|t| {
-                wild(t) && processing::fnmatchcase(&n, &processing::normalize_tenant(t))
-            })
-        })
-        .collect();
-    if wilds.is_empty() {
-        return None;
-    }
-    let mut cs: Vec<String> = wilds.iter().map(|(_, c)| company(c)).collect();
-    cs.sort();
-    cs.dedup();
-    if cs.len() != 1 {
-        tracing::error!("Ambiguous wildcard TenantMap entries for normalized tenant {n}");
-        return None;
-    }
-    let key = |t: &str| {
-        (
-            t.matches('*').count() + t.matches('?').count(),
-            -(t.chars().count() as i64),
-        )
-    };
-    let best = wilds
-        .iter()
-        .min_by_key(|(t, _)| key(t.as_deref().unwrap_or("")))
-        .expect("non-empty");
-    Some((best.0.clone().unwrap_or_default(), best.1.clone()))
-}
-
 // ---- the task ----
 
 /// `process_webhook_task(config_id, data, request_id, source_ip, headers, log_id)`.
@@ -1165,7 +1106,10 @@ async fn handle_body(
         s.commit().await?;
         return Ok(());
     }
-    if processing::is_in_maintenance(s.str(c, "maintenance_windows").as_deref()) {
+    if crate::forwarding::is_in_maintenance(
+        s.str(c, "maintenance_windows").as_deref(),
+        chrono::Utc::now(),
+    ) {
         resolve_timeout_alert(s, app, client, c).await?;
         skip(app, s, l, "Skipped: Maintenance Window Active", start).await?;
         log_to_web(
@@ -1391,9 +1335,9 @@ async fn handle_body(
                 sqlx::query_as("SELECT tenant_value, company_id FROM global_mapping")
                     .fetch_all(&s.db)
                     .await?;
-            match global_mapping_for_tenant(&t, &rows) {
+            match crate::forwarding::global_mapping_for_tenant(&t, &rows) {
                 Some((_, cid)) => {
-                    company = cid.map(Json::String).filter(truthy);
+                    company = cid.clone().map(Json::String).filter(truthy);
                     let prev = s.str(l, "matched_rule").unwrap_or_default();
                     s.set(l, "matched_rule", orm::s(&format!("{prev} [Global: {t}]")));
                 }

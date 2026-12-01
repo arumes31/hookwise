@@ -184,8 +184,17 @@ pub fn parse_datetime(value: &str) -> std::result::Result<DateTime<Utc>, String>
 }
 
 /// Python 3.14 `datetime.fromisoformat` with its error messages, as UTC (naive = UTC).
-/// shortcut: ISO week dates and offsets of 24 h or more are reported as invalid strings.
 pub fn fromisoformat(s: &str) -> std::result::Result<DateTime<Utc>, String> {
+    let (naive, offset) = fromisoformat_parts(s)?;
+    Ok((naive - Duration::microseconds(offset.unwrap_or(0))).and_utc())
+}
+
+/// Python 3.14 `datetime.fromisoformat` with its error messages: the naive local value and the
+/// UTC offset in microseconds when one was given. The one parser behind history, the dashboard,
+/// the ops page and forwarding.
+/// shortcut: ISO week dates, offsets of 24 h or more and CPython's tolerance of one stray character
+/// before the offset are reported as invalid strings.
+pub fn fromisoformat_parts(s: &str) -> std::result::Result<(NaiveDateTime, Option<i64>), String> {
     let invalid = || format!("Invalid isoformat string: {}", pyrepr::repr_str(s));
     let c: Vec<char> = s.chars().collect();
     let digits = |from: usize, n: usize| -> Option<u32> {
@@ -207,7 +216,7 @@ pub fn fromisoformat(s: &str) -> std::result::Result<DateTime<Utc>, String> {
     let (Some(year), Some(month), Some(day)) = (year, month, day) else {
         return Err(invalid());
     };
-    let (mut hms, mut micro, mut offset) = ([0u32; 3], 0u32, 0i64);
+    let (mut hms, mut micro, mut offset) = ([0u32; 3], 0u32, None);
     if c.len() > date_len {
         let t = &c[date_len + 1..];
         if t.is_empty() {
@@ -215,22 +224,27 @@ pub fn fromisoformat(s: &str) -> std::result::Result<DateTime<Utc>, String> {
         }
         let tz_at = t
             .iter()
-            .position(|ch| *ch == '+' || *ch == '-')
+            .position(|ch| matches!(ch, '+' | '-' | 'Z'))
             .unwrap_or(t.len());
         let (body, tz) = t.split_at(tz_at);
         let (fields, frac) = parse_hms(body).ok_or_else(invalid)?;
         hms = fields;
         micro = frac;
-        if !tz.is_empty() {
+        if tz == ['Z'] {
+            offset = Some(0);
+        } else if tz.first() == Some(&'Z') {
+            return Err(invalid());
+        } else if !tz.is_empty() {
             let sign = if tz[0] == '-' { -1 } else { 1 };
             let (o, of) = parse_hms(&tz[1..]).ok_or_else(invalid)?;
             if o[0] >= 24 {
                 return Err(invalid());
             }
-            offset = sign
-                * (i64::from(o[0]) * 3600 + i64::from(o[1]) * 60 + i64::from(o[2]))
-                * 1_000_000
-                + sign * i64::from(of);
+            offset = Some(
+                sign * (i64::from(o[0]) * 3600 + i64::from(o[1]) * 60 + i64::from(o[2]))
+                    * 1_000_000
+                    + sign * i64::from(of),
+            );
         }
     }
     if !(1..=9999).contains(&year) {
@@ -265,19 +279,23 @@ pub fn fromisoformat(s: &str) -> std::result::Result<DateTime<Utc>, String> {
     if next_day {
         naive += Duration::days(1);
     }
-    Ok((naive - Duration::microseconds(offset)).and_utc())
+    Ok((naive, offset))
 }
 
-/// `HH[[:]MM[[:]SS[(.|,)f+]]]` -> ([h, m, s], microseconds).
+/// `HH[:MM[:SS[(.|,)f+]]]` or `HH[MM[SS[(.|,)f+]]]` (one separator style) -> ([h, m, s], microseconds).
 fn parse_hms(t: &[char]) -> Option<([u32; 3], u32)> {
     let mut out = [0u32; 3];
     let mut i = 0;
+    let has_sep = t.get(2) == Some(&':');
     for (n, slot) in out.iter_mut().enumerate() {
         if n > 0 {
             if i == t.len() {
                 return Some((out, 0));
             }
-            if t[i] == ':' {
+            if has_sep {
+                if t[i] != ':' {
+                    return None;
+                }
                 i += 1;
             }
         }
@@ -804,6 +822,71 @@ mod tests {
                 err(bad),
                 format!("Invalid isoformat string: '{bad}'"),
                 "{bad}"
+            );
+        }
+    }
+
+    #[test]
+    fn fromisoformat_parts_match_python_3_14() {
+        // (input, Python's naive isoformat(" ") and utcoffset in µs, or its error).
+        let ok = [
+            ("2026-01-01T1030", "2026-01-01 10:30:00", None),
+            ("2026-01-01T10:30:00.5", "2026-01-01 10:30:00.500", None),
+            ("2026-01-01T10:30:00Z", "2026-01-01 10:30:00", Some(0)),
+            (
+                "2026-01-01T10:30:00+01",
+                "2026-01-01 10:30:00",
+                Some(3_600_000_000),
+            ),
+            (
+                "2026-01-01T10:30:00+0130",
+                "2026-01-01 10:30:00",
+                Some(5_400_000_000),
+            ),
+            (
+                "2026-01-01T10:30:00+01:30:15.5",
+                "2026-01-01 10:30:00",
+                Some(5_415_500_000),
+            ),
+            (
+                "2026-01-01T24:00:00+01:00",
+                "2026-01-02 00:00:00",
+                Some(3_600_000_000),
+            ),
+            ("2026-01-01T10:30:00-00:00", "2026-01-01 10:30:00", Some(0)),
+            ("2026-01-01T10Z", "2026-01-01 10:00:00", Some(0)),
+            ("2026-01-01T10:30:00.5Z", "2026-01-01 10:30:00.500", Some(0)),
+            (
+                "2026-01-01T10:30:00-0530",
+                "2026-01-01 10:30:00",
+                Some(-19_800_000_000),
+            ),
+            (
+                "2026-01-01T10:30:00+01:00:00.123456",
+                "2026-01-01 10:30:00",
+                Some(3_600_123_456),
+            ),
+        ];
+        for (s, naive, off) in ok {
+            let (n, o) = fromisoformat_parts(s).unwrap();
+            assert_eq!((n.to_string().as_str(), o), (naive, off), "{s}");
+        }
+        for bad in [
+            "2026-01-01T10:3000",
+            "2026-01-01T1030:00",
+            "2026-01-01T10:30.5",
+            "2026-01-01T10:30:00+01:3",
+            "2026-01-01T10:30:00Z+01:00",
+            "2026-01-01T10:30:00+01:30.5",
+            "2026-01-01Z",
+            "2026-01-01T10:30:00z",
+            "2026-01-01T10:30:00.5 +01:00",
+            "2026-01-01T10:30:00  +01:00",
+            "2026-01-01T10:30:00+01:00 ",
+        ] {
+            assert_eq!(
+                fromisoformat_parts(bad).unwrap_err(),
+                format!("Invalid isoformat string: '{bad}'")
             );
         }
     }

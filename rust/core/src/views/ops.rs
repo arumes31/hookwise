@@ -301,11 +301,11 @@ fn last_run_status(raw: Option<String>, now: chrono::DateTime<chrono::Utc>) -> J
     let Some(Json::String(finished)) = summary.get("finished_at") else {
         return unreadable();
     };
-    let Some((at, offset)) = super::dashboard_api::fromisoformat(finished) else {
+    let Ok((at, offset)) = super::history::fromisoformat_parts(finished) else {
         return unreadable();
     };
-    let offset = offset.unwrap_or(0);
-    let utc = at - chrono::Duration::seconds(i64::from(offset));
+    let utc = at - chrono::Duration::microseconds(offset.unwrap_or(0));
+    let offset = (offset.unwrap_or(0) / 1_000_000) as i32;
     let age = (now.naive_utc() - utc)
         .num_microseconds()
         .map_or(0, |us| us / 1_000_000);

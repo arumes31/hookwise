@@ -136,7 +136,7 @@ fn canonical_ip(value: &Json) -> Option<String> {
         return None;
     }
     let stripped = strip(v);
-    let mut cand = rstrip_punct(&stripped).to_string();
+    let mut cand = rstrip_punct(stripped).to_string();
     if cand.is_empty() {
         return None;
     }
@@ -254,10 +254,10 @@ fn positive_id(v: &Json) -> Option<i64> {
         }
         Json::String(s) => {
             let t = strip(s);
-            if !is_decimal(&t) {
+            if !is_decimal(t) {
                 return None;
             }
-            crate::pyint::parse_int(&t)?
+            crate::pyint::parse_int(t)?
         }
         _ => return None,
     };
@@ -284,7 +284,7 @@ fn mac_shape(s: &str) -> bool {
 
 fn canonical_mac(v: &Json) -> Option<String> {
     let Json::String(s) = v else { return None };
-    let c = casefold(&strip(s));
+    let c = casefold(strip(s));
     if !mac_shape(&c) {
         return None;
     }
@@ -304,7 +304,7 @@ fn canonical_identity(v: &Json, is_name: bool) -> Option<String> {
         Json::Number(n) if !n.to_string().contains(['.', 'e', 'E']) => crate::pyjson::number(n),
         _ => return None,
     };
-    let c = casefold(&strip(&raw));
+    let c = casefold(strip(&raw));
     if c.is_empty()
         || chars(&c) > MAX_IDENTITY_LENGTH
         || !c
@@ -443,7 +443,7 @@ fn discover_text(text: &str) -> Vec<(&'static str, Vec<Cand>)> {
         .into_iter()
         .take(MAX_TEXT_TOKENS)
     {
-        let Some((field, raw)) = parse_text_label(&line) else {
+        let Some((field, raw)) = parse_text_label(line) else {
             continue;
         };
         let pos = d.iter().position(|(f, _)| *f == field);

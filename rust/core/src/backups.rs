@@ -4,28 +4,26 @@
 //! File format: one Fernet token of `hookwise-config-backup\n` + `json.dumps(doc,
 //! separators=(",", ":"), sort_keys=True)`. Restore also takes plaintext JSON (a list = legacy v1).
 //!
-//! shortcut: the customer-webhook validators and setters are private copies here; dedupe them with
-//! the forwarding port once it lands.
-
-use std::net::IpAddr;
+//! The customer-webhook validators are `crate::forwarding`'s. shortcut: the restore keeps its own
+//! setters (destination, payload format, filters) over its attribute-state `Hook`; merge them with
+//! forwarding's setters when either changes.
 
 use indexmap::IndexMap;
 use serde_json::{Map, Value as Json, json};
 use sqlx::PgConnection;
 
 use crate::db::{self, Rec};
+use crate::forwarding as fw;
 use crate::models::{new_id, now_naive};
 use crate::pyjson::py_str;
 use crate::pystr::strip;
-use crate::{crypto, pyint, pyjson, pyurl, templates};
+use crate::{crypto, pyint, pyjson, templates};
 
 pub const BACKUP_FORMAT: &str = "hookwise-config";
 pub const BACKUP_VERSION: i64 = 2;
 pub const BACKUP_PURPOSE_PREFIX: &[u8] = b"hookwise-config-backup\n";
 pub const MAX_BACKUP_BYTES: usize = 5 * 1024 * 1024;
 const MAX_CONFIGS: usize = 10_000;
-const MAX_TARGETS: usize = 10;
-const SEVERITY_LEVELS: [&str; 5] = ["informational", "low", "medium", "high", "critical"];
 
 /// Column types of the restored tables, for binding JSON values the way psycopg2 + Postgres coerce them.
 #[derive(Clone, Copy, PartialEq)]
@@ -959,112 +957,6 @@ fn int_or(v: Option<&Json>, default: i64) -> i64 {
 // Customer webhooks (services/customer_webhooks.py, the restore path)
 // ---------------------------------------------------------------------------------------------
 
-/// `ipaddress.ip_address(host)` and its `is_global` / `is_multicast` / `is_site_local`.
-fn public_address(host: &str) -> Option<bool> {
-    let addr: IpAddr = host.parse().ok()?;
-    let inn = |r: &str| crate::netutil::ip_in_network(addr, r).unwrap_or(false);
-    let global = match addr {
-        IpAddr::V4(_) => {
-            let private = [
-                "0.0.0.0/8",
-                "10.0.0.0/8",
-                "127.0.0.0/8",
-                "169.254.0.0/16",
-                "172.16.0.0/12",
-                "192.0.0.0/24",
-                "192.0.0.170/31",
-                "192.0.2.0/24",
-                "192.168.0.0/16",
-                "198.18.0.0/15",
-                "198.51.100.0/24",
-                "203.0.113.0/24",
-                "240.0.0.0/4",
-                "255.255.255.255/32",
-            ]
-            .iter()
-            .any(|r| inn(r))
-                && !inn("192.0.0.9/32")
-                && !inn("192.0.0.10/32");
-            !inn("100.64.0.0/10") && !private
-        }
-        IpAddr::V6(v6) => {
-            if let Some(v4) = v6.to_ipv4_mapped() {
-                return public_address(&v4.to_string());
-            }
-            let private = [
-                "::1/128",
-                "::/128",
-                "::ffff:0:0/96",
-                "64:ff9b:1::/48",
-                "100::/64",
-                "2001::/23",
-                "2001:db8::/32",
-                "2002::/16",
-                "3fff::/20",
-                "fc00::/7",
-                "fe80::/10",
-            ]
-            .iter()
-            .any(|r| inn(r))
-                && ![
-                    "2001:1::1/128",
-                    "2001:1::2/128",
-                    "2001:3::/32",
-                    "2001:4:112::/48",
-                    "2001:20::/28",
-                    "2001:30::/28",
-                ]
-                .iter()
-                .any(|r| inn(r));
-            !private
-        }
-    };
-    let multicast = inn("224.0.0.0/4") || inn("ff00::/8");
-    Some(global && !multicast && !inn("fec0::/10"))
-}
-
-fn bad_url(url: &str) -> bool {
-    url.chars().any(|c| (c as u32) < 33 || c as u32 == 127)
-}
-
-/// `validate_target_url`.
-fn validate_target_url(url: &str) -> std::result::Result<(), ()> {
-    let p = pyurl::urlsplit(url);
-    let valid = p.scheme == "https"
-        && p.hostname().is_some()
-        && p.username().is_none_or(str::is_empty)
-        && p.password().is_none_or(str::is_empty)
-        && matches!(p.port(), Ok(None | Some(443)))
-        && p.fragment.is_empty()
-        && plen(url) <= 2048
-        && !bad_url(url);
-    if !valid {
-        return Err(());
-    }
-    match public_address(&p.hostname().unwrap_or_default()) {
-        Some(false) => Err(()),
-        _ => Ok(()),
-    }
-}
-
-fn validate_target_urls(urls: &[Json]) -> std::result::Result<Vec<String>, ()> {
-    if !(1..=MAX_TARGETS).contains(&urls.len()) || urls.iter().any(|u| !u.is_string()) {
-        return Err(());
-    }
-    let urls: Vec<String> = urls
-        .iter()
-        .filter_map(|u| u.as_str().map(str::to_string))
-        .collect();
-    let unique: std::collections::HashSet<&String> = urls.iter().collect();
-    if unique.len() != urls.len() {
-        return Err(());
-    }
-    for u in &urls {
-        validate_target_url(u)?;
-    }
-    Ok(urls)
-}
-
 /// `destination_urls` over (target_url, additional_urls) as stored (ciphertext or plaintext).
 fn destination_urls(
     target_url: Option<&str>,
@@ -1084,115 +976,13 @@ fn destination_urls(
         Some(t) => crypto::decrypt_string(&enc(t)?).map_err(|_| ())?,
         None => String::new(),
     };
-    let mut urls = vec![Json::String(target)];
-    urls.extend(additional);
-    validate_target_urls(&urls)
-}
-
-fn validate_score_path(path: &str) -> std::result::Result<(), ()> {
-    if plen(path) > 200 {
-        return Err(());
-    }
-    // \$(?:\.[A-Za-z_][A-Za-z0-9_]*|\[(?:\*|[0-9]{1,5})\])+ with a final field name.
-    let b = path.as_bytes();
-    if b.first() != Some(&b'$') || b.len() == 1 {
-        return Err(());
-    }
-    let mut i = 1;
-    let mut last_field = false;
-    while i < b.len() {
-        match b[i] {
-            b'.' => {
-                i += 1;
-                if !b
-                    .get(i)
-                    .is_some_and(|c| c.is_ascii_alphabetic() || *c == b'_')
-                {
-                    return Err(());
-                }
-                while b
-                    .get(i)
-                    .is_some_and(|c| c.is_ascii_alphanumeric() || *c == b'_')
-                {
-                    i += 1;
-                }
-                last_field = true;
-            }
-            b'[' => {
-                let end = path[i..].find(']').ok_or(())? + i;
-                let inner = &path[i + 1..end];
-                if !(inner == "*"
-                    || (1..=5).contains(&inner.len()) && inner.bytes().all(|c| c.is_ascii_digit()))
-                {
-                    return Err(());
-                }
-                i = end + 1;
-                last_field = false;
-            }
-            _ => return Err(()),
-        }
-    }
-    if last_field { Ok(()) } else { Err(()) }
-}
-
-fn numeric_score(v: &Json) -> Option<f64> {
-    let n = match v {
-        Json::Number(n) => n.as_f64()?,
-        Json::String(s) => pyint::parse_float(s)?,
-        _ => return None,
-    };
-    (n.is_finite() && n >= 0.0).then_some(n)
-}
-
-fn validate_severity_filter(
-    path: &Json,
-    minimum: &Json,
-) -> std::result::Result<(String, String), ()> {
-    let (Some(path), Some(minimum)) = (path.as_str(), minimum.as_str()) else {
-        return Err(());
-    };
-    let m = strip(minimum).to_lowercase();
-    let m = if m == "info" {
-        "informational".to_string()
-    } else {
-        m
-    };
-    if !SEVERITY_LEVELS.contains(&m.as_str()) {
-        return Err(());
-    }
-    let path = strip(path).to_string();
-    if !path.is_empty() {
-        validate_score_path(&path)?;
-    }
-    Ok((path, m))
-}
-
-fn validate_status_filter(path: &Json) -> std::result::Result<String, ()> {
-    let path = strip(path.as_str().ok_or(())?).to_string();
-    if !path.is_empty() {
-        validate_score_path(&path)?;
-    }
-    Ok(path)
-}
-
-fn validate_pagerduty_url(url: &str) -> std::result::Result<(), ()> {
-    let p = pyurl::urlsplit(url);
-    let host = p.hostname().unwrap_or_default();
-    let ok = p.scheme == "https"
-        && (host == "events.pagerduty.com" || host == "events.eu.pagerduty.com")
-        && matches!(p.port(), Ok(None | Some(443)))
-        && p.path == "/v2/enqueue"
-        && p.username().is_none_or(str::is_empty)
-        && p.password().is_none_or(str::is_empty)
-        && p.query.is_empty()
-        && p.fragment.is_empty()
-        && !url.contains(['?', '#'])
-        && !bad_url(url);
-    if ok { Ok(()) } else { Err(()) }
-}
-
-fn routing_key_ok(k: &str) -> bool {
-    k.len() == 32 && k.bytes().all(|c| c.is_ascii_alphanumeric())
+    let mut urls = vec![Some(target)];
+    urls.extend(
+        additional
+            .into_iter()
+            .map(|u| u.as_str().map(str::to_string)),
+    );
+    fw::validate_target_urls(&urls).map_err(|_| ())
 }
 
 /// The hook row while the setters run (attribute state, stored values encrypted).
@@ -1309,7 +1099,7 @@ async fn restore_customer_webhooks(tx: &mut PgConnection, records: Json) -> R<()
             return invalid("Customer webhook source does not exist");
         }
         let Some(min_score) =
-            numeric_score(&r["minimum_score"]).filter(|_| r["is_enabled"].is_boolean())
+            fw::numeric_score(&r["minimum_score"]).filter(|_| r["is_enabled"].is_boolean())
         else {
             return invalid("Customer webhook threshold or state is invalid");
         };
@@ -1320,11 +1110,15 @@ async fn restore_customer_webhooks(tx: &mut PgConnection, records: Json) -> R<()
                 return Err(());
             };
             if !score_path.is_empty() {
-                validate_score_path(score_path)?;
+                fw::validate_score_path(score_path).map_err(|_| ())?;
             }
-            let (sev_path, sev_min) =
-                validate_severity_filter(&r["severity_path"], &r["minimum_severity"])?;
-            let status_path = validate_status_filter(&r["status_path"])?;
+            let (sev_path, sev_min) = fw::validate_severity_filter(
+                r["severity_path"].as_str().ok_or(())?,
+                r["minimum_severity"].as_str().ok_or(())?,
+            )
+            .map_err(|_| ())?;
+            let status_path =
+                fw::validate_status_filter(r["status_path"].as_str().ok_or(())?).map_err(|_| ())?;
             if !r["additional_urls"].is_null() && !r["additional_urls"].is_string() {
                 return Err(());
             }
@@ -1334,7 +1128,7 @@ async fn restore_customer_webhooks(tx: &mut PgConnection, records: Json) -> R<()
                     restored_credential(&r[field])?;
                 }
             }
-            Ok((urls, sev_path, sev_min, status_path))
+            Ok((urls, sev_path, sev_min.to_string(), status_path))
         })();
         let Ok((urls, sev_path, sev_min, status_path)) = checked else {
             return invalid("Customer webhook target, path or credentials are invalid");
@@ -1431,12 +1225,12 @@ async fn restore_customer_webhooks(tx: &mut PgConnection, records: Json) -> R<()
             let dest = destination_urls(h.target_url.as_deref(), h.additional_urls.as_deref())
                 .map_err(|_| format_err())?;
             for u in &dest {
-                validate_pagerduty_url(u).map_err(|_| format_err())?;
+                fw::validate_pagerduty_url(u).map_err(|_| format_err())?;
             }
             let Some(k) = key.as_deref().filter(|k| !k.is_empty()) else {
                 return Err(format_err());
             };
-            if !routing_key_ok(&decrypt(k).map_err(|_| format_err())?) {
+            if !fw::routing_key_ok(&decrypt(k).map_err(|_| format_err())?) {
                 return Err(format_err());
             }
         } else {
@@ -1593,26 +1387,26 @@ mod tests {
 
     #[test]
     fn helpers_match_python() {
-        assert!(validate_score_path("$.score").is_ok());
-        assert!(validate_score_path("$.Results[*].Score").is_ok());
-        assert!(validate_score_path("$.a[1]").is_err());
-        assert!(validate_score_path("$").is_err());
-        assert!(validate_score_path("$..a").is_err());
-        assert!(validate_target_url("https://hooks.example.com/x").is_ok());
-        assert!(validate_target_url("https://10.0.0.1/x").is_err());
-        assert!(validate_target_url("https://8.8.8.8/x").is_ok());
-        assert!(validate_target_url("http://hooks.example.com/x").is_err());
-        assert!(validate_target_url("https://u:p@hooks.example.com/x").is_err());
-        assert!(validate_target_url("https://hooks.example.com:8443/x").is_err());
+        assert!(fw::validate_score_path("$.score").is_ok());
+        assert!(fw::validate_score_path("$.Results[*].Score").is_ok());
+        assert!(fw::validate_score_path("$.a[1]").is_err());
+        assert!(fw::validate_score_path("$").is_err());
+        assert!(fw::validate_score_path("$..a").is_err());
+        assert!(fw::validate_target_url("https://hooks.example.com/x").is_ok());
+        assert!(fw::validate_target_url("https://10.0.0.1/x").is_err());
+        assert!(fw::validate_target_url("https://8.8.8.8/x").is_ok());
+        assert!(fw::validate_target_url("http://hooks.example.com/x").is_err());
+        assert!(fw::validate_target_url("https://u:p@hooks.example.com/x").is_err());
+        assert!(fw::validate_target_url("https://hooks.example.com:8443/x").is_err());
         assert!(credential_from_other_purpose("hookwise-config-backup\n{}"));
         assert!(credential_from_other_purpose(
             " {\"version\": 1, \"configs\": []}"
         ));
         assert!(!credential_from_other_purpose("{\"a\": 1}"));
         assert!(!credential_from_other_purpose("[]"));
-        assert_eq!(numeric_score(&json!(" 5 ")), Some(5.0));
-        assert_eq!(numeric_score(&json!(true)), None);
-        assert_eq!(numeric_score(&json!(-1)), None);
+        assert_eq!(fw::numeric_score(&json!(" 5 ")), Some(5.0));
+        assert_eq!(fw::numeric_score(&json!(true)), None);
+        assert_eq!(fw::numeric_score(&json!(-1)), None);
         assert_eq!(bounded("timeout_hours", &json!("12")).ok(), Some(12));
         assert_eq!(bounded("timeout_hours", &json!(12.9)).ok(), Some(12));
         assert!(matches!(

@@ -77,7 +77,7 @@ pub fn parse_exclude_patterns(raw: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     let mut seen: Vec<String> = Vec::new();
     for line in splitlines(raw) {
-        let p = strip(&line).to_string();
+        let p = strip(line).to_string();
         let n = casefold(&p);
         if !p.is_empty() && !seen.contains(&n) {
             out.push(p);
@@ -186,7 +186,7 @@ fn humanize_key(key: &str) -> String {
         }
         spaced.push(*c);
     }
-    crate::views::ingest::title_case(&strip(&spaced.replace('_', " ")))
+    crate::views::ingest::title_case(strip(&spaced.replace('_', " ")))
 }
 
 fn labeled(key: &str, v: &Json) -> Vec<String> {

@@ -9,9 +9,9 @@ use crate::db;
 use crate::jsonpath;
 use crate::models::{new_id, now_naive};
 use crate::pyjson::{py_str, truthy};
+use crate::routing;
 use crate::web::{Ctx, Fail, Resp, Result};
 use crate::{cw, jobs, pyjson};
-use crate::{processing, routing};
 
 const DEBUG_MAX_MAPPING_ENTRIES: usize = 50;
 const DEBUG_RESULT_BUDGET: i64 = 256 * 1024;
@@ -177,7 +177,8 @@ pub async fn dry_run_endpoint(cx: &mut Ctx) -> Result<Resp> {
             ));
         }
     };
-    let active = processing::is_in_maintenance(config.s("maintenance_windows"));
+    let active =
+        crate::forwarding::is_in_maintenance(config.s("maintenance_windows"), chrono::Utc::now());
     let mut steps = vec![
         json!({"step": "Maintenance Window", "active": active, "result": if active { "skipped" } else { "ok" }}),
     ];

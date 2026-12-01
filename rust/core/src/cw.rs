@@ -746,7 +746,7 @@ impl Client {
                 "configuration query value must contain 1 to 255 characters",
             ));
         }
-        Ok(format!("{field} = '{}'", sq(&v)))
+        Ok(format!("{field} = '{}'", sq(v)))
     }
 
     /// `find_matching_configurations(company_id, searches)`.

@@ -29,98 +29,6 @@ const KPI_KEYS: &[&str] = &[
 
 // ---------------------------------------------------------------- Python helpers
 
-/// `datetime.fromisoformat` (dates, times with optional fraction, Z/offsets): the naive local
-/// value and the UTC offset in seconds when one was given.
-pub fn fromisoformat(s: &str) -> Option<(NaiveDateTime, Option<i32>)> {
-    let b = s.as_bytes();
-    let num = |from: usize, len: usize| -> Option<u32> {
-        let part = s.get(from..from + len)?;
-        part.bytes()
-            .all(|c| c.is_ascii_digit())
-            .then(|| part.parse().ok())?
-    };
-    let (date, rest) = if b.len() >= 10 && b[4] == b'-' && b[7] == b'-' {
-        (
-            NaiveDate::from_ymd_opt(num(0, 4)? as i32, num(5, 2)?, num(8, 2)?)?,
-            10,
-        )
-    } else if b.len() >= 8 && b[..8].iter().all(u8::is_ascii_digit) {
-        (
-            NaiveDate::from_ymd_opt(num(0, 4)? as i32, num(4, 2)?, num(6, 2)?)?,
-            8,
-        )
-    } else {
-        return None;
-    };
-    if rest == b.len() {
-        return Some((date.and_time(NaiveTime::MIN), None));
-    }
-    // Any single character separates date and time.
-    let sep_len = s[rest..].chars().next()?.len_utf8();
-    let t = &s[rest + sep_len..];
-    let tz_at = t.find(['Z', '+', '-']).unwrap_or(t.len());
-    let (time_part, tz_part) = t.split_at(tz_at);
-    let time = parse_time(time_part)?;
-    let offset = if tz_part.is_empty() {
-        None
-    } else {
-        Some(parse_offset(tz_part)?)
-    };
-    Some((date.and_time(time), offset))
-}
-
-fn parse_time(t: &str) -> Option<NaiveTime> {
-    let (main, frac) = match t.find(['.', ',']) {
-        Some(i) => (&t[..i], Some(&t[i + 1..])),
-        None => (t, None),
-    };
-    let digits: String = main.chars().filter(|c| *c != ':').collect();
-    let colons = main.contains(':');
-    if !digits.bytes().all(|c| c.is_ascii_digit()) || ![2, 4, 6].contains(&digits.len()) {
-        return None;
-    }
-    if colons && main.len() != digits.len() + digits.len() / 2 - 1 {
-        return None;
-    }
-    let field = |i: usize| digits.get(i..i + 2).map_or(Some(0), |p| p.parse().ok());
-    let micros = match frac {
-        Some(f) if !f.is_empty() && f.bytes().all(|c| c.is_ascii_digit()) && digits.len() == 6 => {
-            let mut f6: String = f.chars().take(6).collect();
-            while f6.len() < 6 {
-                f6.push('0');
-            }
-            f6.parse().ok()?
-        }
-        Some(_) => return None,
-        None => 0,
-    };
-    NaiveTime::from_hms_micro_opt(field(0)?, field(2)?, field(4)?, micros)
-}
-
-fn parse_offset(tz: &str) -> Option<i32> {
-    if tz == "Z" {
-        return Some(0);
-    }
-    let sign = match tz.as_bytes().first()? {
-        b'+' => 1,
-        b'-' => -1,
-        _ => return None,
-    };
-    let t = parse_time(&tz[1..])?;
-    Some(sign * (t.num_seconds_from_midnight_i32()))
-}
-
-trait SecondsI32 {
-    fn num_seconds_from_midnight_i32(&self) -> i32;
-}
-
-impl SecondsI32 for NaiveTime {
-    fn num_seconds_from_midnight_i32(&self) -> i32 {
-        use chrono::Timelike;
-        self.num_seconds_from_midnight() as i32
-    }
-}
-
 /// `datetime.isoformat()` of an aware value with the given UTC offset.
 pub fn isoformat_offset(dt: &NaiveDateTime, offset: i32) -> String {
     let mut s = isoformat(dt, false, 'T');
@@ -366,9 +274,7 @@ fn parse_window(cx: &Ctx) -> std::result::Result<(DateTime<Utc>, DateTime<Utc>, 
         return Err(());
     }
     let parse = |k: &str| -> std::result::Result<DateTime<Utc>, ()> {
-        let (naive, offset) =
-            fromisoformat(&cx.arg(k).ok_or(())?.replace('Z', "+00:00")).ok_or(())?;
-        Ok((naive - Duration::seconds(i64::from(offset.unwrap_or(0)))).and_utc())
+        super::history::fromisoformat(&cx.arg(k).ok_or(())?.replace('Z', "+00:00")).map_err(|_| ())
     };
     let (start, end) = (parse("from")?, parse("to")?);
     if start >= end || end > now + Duration::minutes(1) || end - start > Duration::days(366) {
@@ -1529,31 +1435,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn isoformat_parsing() {
-        let (dt, off) = fromisoformat("2026-01-31T12:00:00+02:00").unwrap();
+    fn isoformat_with_offset() {
         assert_eq!(
-            (dt.to_string().as_str(), off),
-            ("2026-01-31 12:00:00", Some(7200))
-        );
-        assert_eq!(
-            fromisoformat("2026-02-01").unwrap().0.to_string(),
-            "2026-02-01 00:00:00"
-        );
-        assert_eq!(
-            fromisoformat("2026-02-01 10:30").unwrap().0.to_string(),
-            "2026-02-01 10:30:00"
-        );
-        assert_eq!(
-            fromisoformat("2026-02-01T10:30:00.5")
-                .unwrap()
-                .0
-                .to_string(),
-            "2026-02-01 10:30:00.500"
-        );
-        assert!(fromisoformat("2026-13-01").is_none());
-        assert!(fromisoformat("yesterday").is_none());
-        assert_eq!(
-            isoformat_offset(&fromisoformat("2026-01-01T05:00:00").unwrap().0, -5400),
+            isoformat_offset(&"2026-01-01T05:00:00".parse().unwrap(), -5400),
             "2026-01-01T05:00:00-01:30"
         );
     }
