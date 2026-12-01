@@ -80,3 +80,26 @@ Decision: Rust reads and writes Flask's signed session cookie (itsdangerous URLS
 HMAC-SHA1 key derivation, TaggedJSON, optional zlib) and Flask-WTF CSRF tokens (salt `wtf-csrf-token`), with the same
 SECRET_KEY. Recordings use pre-signed static cookies and CSRF tokens made with a fixed test SECRET_KEY, valid for both apps.
 Consequences: Users stay logged in at cutover. The Celery-queue drain from ADR-003 still applies.
+
+## ADR-010: How the port is proven, and the deviations that remain
+Context: rust-anything's per-function gate does not apply to a Flask app, but `app lift` accepts a hand-written unit crate
+(fmt, clippy, tests, no `todo!`). The Python app is the specification and is deleted last (ADR-001).
+Decision: done means: every endpoint answered by `rust/core` (fallback 0), `app lift` passed (591/591 recorded cases
+against the pure Rust binary with the original hidden), the worker check (15 task scenarios, Python vs Rust DB/Redis/outbound
+diff), migrate-check (fresh and 13 intermediate revisions, schema and data identical to Alembic), the Socket.IO check, the
+end-to-end stack smoke test, a cutover rehearsal on Python-written data, extra environment profiles, and the browser suite
+against both stacks. The last Python version is kept as git tag `python-oracle` (image built from it) for re-recording.
+Deviations accepted (all are either random per request or have no Rust counterpart):
+- `/metrics` omits the CPython runtime series (`python_gc_*`, `python_info`); `process_*` values come from `/proc`.
+- Socket.IO wire framing comes from socketioxide (handshake JSON spacing, sid format); events, rooms, authorisation and
+  the refusal message (`Connection rejected by server`) match.
+- The 2FA QR code PNG bytes differ (the secret is random per enrolment anyway).
+- zlib-compressed session cookies match byte for byte only with the system zlib (`flate2` `zlib` feature, kept).
+- Entra: like msal 1.39, the ID token from the token endpoint is decoded and its nonce checked, not signature-verified;
+  msal's telemetry headers are not sent.
+- PCRE2 replaces the `regex` module (ADR-005); its match limit stands in for the 50 ms timeout.
+- jsonpath-ng's rarely used `parent` operator in processing paths and urllib3's exact network-error texts are
+  approximations (documented in `rust/core/src/jsonpath.rs` and `cw.rs`).
+- Werkzeug's `Allow` header order came from a Python set (random per process); Rust sorts it.
+Consequences: re-recording needs the `python-oracle` tag; CI checks the Rust code (fmt, clippy, tests, migrations
+against Postgres) and the image, not replay, because recordings depend on time-relative fixtures.
