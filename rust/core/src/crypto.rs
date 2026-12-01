@@ -37,6 +37,10 @@ pub fn fernet() -> Result<&'static fernet::Fernet> {
             let key = std::env::var("ENCRYPTION_KEY")
                 .map_err(|_| "ENCRYPTION_KEY environment variable is not set.".to_string())?;
             reject_published_encryption_key(&key).map_err(|e| e.to_string())?;
+            // The lenient decoding below also accepts a published key wrapped in quotes or other noise.
+            if let Some(canonical) = python_b64_canonical(key.as_bytes()) {
+                reject_published_encryption_key(&canonical).map_err(|e| e.to_string())?;
+            }
             fernet_from_key(&key).ok_or_else(|| {
                 "Invalid ENCRYPTION_KEY: Fernet key must be 32 url-safe base64-encoded bytes."
                     .to_string()
@@ -50,24 +54,56 @@ pub fn fernet() -> Result<&'static fernet::Fernet> {
         })
 }
 
-/// `base64.urlsafe_b64decode` as `cryptography` uses it: characters outside the alphabet (whitespace, a
-/// trailing `\r` from a CRLF .env file, quotes) are skipped and `+/` count as `-_`. Returns the canonical
-/// padded url-safe form the `fernet` crate accepts, or None when the rest is not valid base64.
+/// `base64.urlsafe_b64decode` as `cryptography` uses it on Python 3.14 (binascii.a2b_base64, non-strict):
+/// `-_` and `+/` both count, characters outside the alphabet (whitespace, a trailing `\r` from a CRLF .env
+/// file, quotes) are skipped, `=` never ends decoding, unused trailing bits are ignored, and the input must
+/// end on a complete group or one completed by trailing `=` (checked against CPython 3.14.8).
+pub fn python_b64_decode(raw: &[u8]) -> Option<Vec<u8>> {
+    let mut out = Vec::with_capacity(raw.len() * 3 / 4);
+    let (mut quad_pos, mut left, mut pads) = (0u8, 0u8, 0u8);
+    for &c in raw {
+        let v = match c {
+            b'A'..=b'Z' => c - b'A',
+            b'a'..=b'z' => c - b'a' + 26,
+            b'0'..=b'9' => c - b'0' + 52,
+            b'-' | b'+' => 62,
+            b'_' | b'/' => 63,
+            b'=' => {
+                pads = pads.saturating_add(1);
+                continue;
+            }
+            _ => continue,
+        };
+        pads = 0;
+        match quad_pos {
+            0 => {
+                left = v;
+                quad_pos = 1;
+            }
+            1 => {
+                out.push((left << 2) | (v >> 4));
+                left = v & 0x0f;
+                quad_pos = 2;
+            }
+            2 => {
+                out.push((left << 4) | (v >> 2));
+                left = v & 0x03;
+                quad_pos = 3;
+            }
+            _ => {
+                out.push((left << 6) | v);
+                quad_pos = 0;
+            }
+        }
+    }
+    // "cannot be 1 more than a multiple of 4" / "Incorrect padding".
+    (quad_pos == 0 || (quad_pos >= 2 && pads >= 4 - quad_pos)).then_some(out)
+}
+
+/// The canonical padded url-safe form of what Python would decode (the form the `fernet` crate accepts).
 pub fn python_b64_canonical(raw: &[u8]) -> Option<String> {
     use base64::Engine;
-    let cleaned: String = raw
-        .iter()
-        .filter_map(|&b| match b {
-            b'+' => Some('-'),
-            b'/' => Some('_'),
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' => Some(b as char),
-            _ => None,
-        })
-        .collect();
-    let bytes = base64::engine::general_purpose::URL_SAFE_NO_PAD
-        .decode(cleaned.as_bytes())
-        .ok()?;
-    Some(base64::engine::general_purpose::URL_SAFE.encode(bytes))
+    Some(base64::engine::general_purpose::URL_SAFE.encode(python_b64_decode(raw)?))
 }
 
 /// `Fernet(key)`: accepts every key Python accepted (the crate alone refuses `+/`, whitespace and quotes).
@@ -79,15 +115,15 @@ pub fn fernet_from_key(key: &str) -> Option<fernet::Fernet> {
 /// Python checks that only when a TTL is given, so tokens written while a clock ran ahead stay readable.
 pub fn fernet_decrypt(f: &fernet::Fernet, token: &str) -> Option<Vec<u8>> {
     use base64::Engine;
-    let token = python_b64_canonical(token.as_bytes())?;
-    let raw = base64::engine::general_purpose::URL_SAFE
-        .decode(&token)
-        .ok()?;
+    let raw = python_b64_decode(token.as_bytes())?;
     let stamped = u64::from_be_bytes(raw.get(1..9)?.try_into().ok()?);
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_secs());
-    f.decrypt_at_time(&token, None, now.max(stamped)).ok()
+    // The stamp is unauthenticated here: keep `current_time + 60` inside the crate from overflowing.
+    let current = now.max(stamped).min(u64::MAX - 60);
+    let token = base64::engine::general_purpose::URL_SAFE.encode(raw);
+    f.decrypt_at_time(&token, None, current).ok()
 }
 
 /// `encrypt_string`: empty stays empty.
@@ -257,6 +293,52 @@ pub fn totp_provisioning_uri(secret: &str, name: &str, issuer: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn base64_decodes_like_python_314() {
+        // Expected values from base64.urlsafe_b64decode on CPython 3.14.8 (the Python release).
+        let k = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
+        let hex = |s: &str| python_b64_decode(s.as_bytes()).map(hex::encode);
+        let key_hex = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f";
+        assert_eq!(hex(k).as_deref(), Some(key_hex));
+        assert_eq!(hex(&format!(" \"{k}\"\r\n")).as_deref(), Some(key_hex));
+        assert_eq!(
+            hex(&format!("{k}x")).as_deref(),
+            Some(&*format!("{key_hex}31"))
+        );
+        assert_eq!(
+            hex(&format!("{}B=", "A".repeat(42))).as_deref(),
+            Some(&*"00".repeat(32))
+        );
+        for (input, want) in [
+            ("QUJD", Some("414243")),
+            ("QUI=", Some("4142")),
+            ("QUI==", Some("4142")),
+            ("QUJD====", Some("414243")),
+            ("QUJD=QUJD", Some("414243414243")),
+            ("QUI=x", Some("414231")),
+            ("QUI", None),
+            ("QUJDx", None),
+            ("QUI=QUJD", None),
+            ("QQ=x", None),
+            ("QUJDQQ", None),
+            ("QUI==QQ==", None),
+        ] {
+            assert_eq!(hex(input).as_deref(), want, "{input}");
+        }
+        assert!(python_b64_decode(&[b'='; 300]).is_some());
+    }
+
+    #[test]
+    fn forged_far_future_stamp_does_not_overflow() {
+        use base64::Engine;
+        let f = fernet::Fernet::new(&fernet::Fernet::generate_key()).unwrap();
+        let mut forged = vec![0x80];
+        forged.extend([0xff; 8]);
+        forged.extend([0u8; 48]);
+        let token = base64::engine::general_purpose::URL_SAFE.encode(forged);
+        assert!(fernet_decrypt(&f, &token).is_none());
+    }
 
     #[test]
     fn keys_and_tokens_decode_like_cryptography() {
