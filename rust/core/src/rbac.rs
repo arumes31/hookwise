@@ -222,7 +222,10 @@ pub fn route_permission(endpoint: &str) -> Option<&'static str> {
         | "main.replay_webhook"
         | "main.replay_with_edits"
         | "main.replay_dead_letters" => "history:retry",
-        "main.delete_log" | "main.delete_all_logs" | "main.bulk_delete_logs" => "history:delete",
+        "main.delete_log"
+        | "main.delete_all_logs"
+        | "main.bulk_delete_logs"
+        | "main.clear_dead_letters" => "history:delete",
         "main.tenantmap" => "tenantmap:read",
         "main.add_mapping"
         | "main.edit_mapping"

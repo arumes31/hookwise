@@ -245,6 +245,7 @@ pub const ROUTES: &[(&str, &str, &str)] = &[
         "/api/history/dlq/replay",
         "POST",
     ),
+    ("main.clear_dead_letters", "/api/history/dlq/clear", "POST"),
     ("main.history_operations", "/api/history/operations", "GET"),
     ("main.tenantmap", "/tenantmap", "GET"),
     ("main.add_mapping", "/tenantmap/add", "POST"),

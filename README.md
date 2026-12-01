@@ -239,7 +239,7 @@ The dashboard provides drill-down KPIs, comparison deltas, endpoint activity, an
 
 ### History and Replay
 
-History includes basic and advanced filters, saved searches, live tail, retry/DLQ state, ConnectWise quota and endpoint rate-limit context, and bulk actions. Secret-safe diagnostics show the processing timeline, error chain, and retry attempts without including stored payloads or request headers in downloads. Failed deliveries can be retried, replayed with an edited JSON payload, or replayed from the DLQ in batches of up to 50.
+History includes basic and advanced filters, saved searches, live tail, retry/DLQ state, ConnectWise quota and endpoint rate-limit context, and bulk actions. Secret-safe diagnostics show the processing timeline, error chain, and retry attempts without including stored payloads or request headers in downloads. Failed deliveries can be retried, replayed with an edited JSON payload, or replayed from the DLQ in batches of up to 50; users with `history:delete` can clear the whole DLQ (audited).
 
 ### Settings and Recovery
 
@@ -272,7 +272,7 @@ Webhook authentication is configured per endpoint: Bearer and HMAC may be used i
 - **Dashboard:** `GET /api/stats`, `GET /api/stats/history`, `GET /api/dashboard/overview`, `GET /api/dashboard/analytics`, and `GET|PATCH|DELETE /api/dashboard/preferences`.
 - **Endpoint telemetry:** `GET /api/endpoints/summary`, including optional secret-safe token-suffix matching.
 - **Activity:** `GET /api/activity/stream` and `PUT|DELETE /api/activity/events/<log_id>/annotation`.
-- **History:** `GET /api/history/advanced`, `GET|POST /api/history/saved-searches`, `GET /api/history/<log_id>/diagnostics`, `POST /api/history/<log_id>/retry`, `POST /api/history/<log_id>/replay-edits`, `POST /api/history/dlq/replay`, and `GET /api/history/operations`.
+- **History:** `GET /api/history/advanced`, `GET|POST /api/history/saved-searches`, `GET /api/history/<log_id>/diagnostics`, `POST /api/history/<log_id>/retry`, `POST /api/history/<log_id>/replay-edits`, `POST /api/history/dlq/replay`, `POST /api/history/dlq/clear`, and `GET /api/history/operations`.
 - **ConnectWise lookups:** Cached board, priority, status, type, subtype, item, and company lists under `/api/cw/*`.
 - **Endpoint validation:** `POST /endpoint/test/<config_id>` queues a real test delivery; `POST /endpoint/dry-run/<config_id>` previews maintenance and routing decisions without calling ConnectWise.
 - **Administration:** `POST /admin/maintenance`, `GET /admin/backup`, and `POST /admin/restore`.
