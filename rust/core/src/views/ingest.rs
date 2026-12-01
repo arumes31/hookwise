@@ -149,7 +149,7 @@ pub async fn check_limits(cx: &mut Ctx) -> Result<bool> {
     let mut ok = true;
     for (limit, parts, _) in [&rejection, &budget] {
         let p: Vec<&str> = parts.iter().map(String::as_str).collect();
-        ok &= limiter::test(cx, *limit, &p).await;
+        ok &= limiter::try_test(cx, *limit, &p).await?; // flask-limiter re-raised storage errors
     }
     cx.deductions = vec![rejection, budget];
     Ok(ok)

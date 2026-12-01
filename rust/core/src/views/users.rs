@@ -528,7 +528,7 @@ async fn user_create(cx: &mut Ctx) -> R<Resp> {
     )
     .bind(&id)
     .bind(&username)
-    .bind(crate::crypto::generate_password_hash(&password))
+    .bind(crate::crypto::hash_password(&password).await?)
     .bind(&role)
     .bind(now_naive())
     .bind(&source)
@@ -688,7 +688,7 @@ async fn user_set_password(cx: &mut Ctx) -> R<Resp> {
         return Ok(error(400, "Password needs at least 8 characters."));
     }
     sqlx::query("UPDATE \"user\" SET password_hash = $1 WHERE id = $2")
-        .bind(crate::crypto::generate_password_hash(&password))
+        .bind(crate::crypto::hash_password(&password).await?)
         .bind(&user_id)
         .execute(&cx.app.db)
         .await?;
@@ -1351,7 +1351,7 @@ async fn sign_in(
         )
         .bind(&id)
         .bind(&token_upn)
-        .bind(crate::crypto::generate_password_hash(&user_sessions::token_urlsafe(32)))
+        .bind(crate::crypto::hash_password(&user_sessions::token_urlsafe(32)).await?)
         .bind(role_key)
         .bind(now)
         .execute(&mut *tx)
