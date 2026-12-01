@@ -542,8 +542,20 @@ async fn write_row(
             .enumerate()
             .map(|(i, (c, _))| format!("{c} = ${}", i + 2))
             .collect();
+        // SQLAlchemy writes a row (and its onupdate timestamp) only when a value changed.
+        let changed: Vec<String> = cols
+            .iter()
+            .enumerate()
+            .filter(|(_, (c, _))| c != "updated_at")
+            .map(|(i, (c, _))| format!("{c} IS DISTINCT FROM ${}", i + 2))
+            .collect();
+        let only_if = if changed.is_empty() {
+            String::new()
+        } else {
+            format!(" AND ({})", changed.join(" OR "))
+        };
         format!(
-            "UPDATE {table} SET {} WHERE {} = $1",
+            "UPDATE {table} SET {} WHERE {} = $1{only_if}",
             sets.join(", "),
             key.0
         )
@@ -852,7 +864,8 @@ pub async fn restore_backup(
         let description = Some(description).filter(|d| !d.is_empty());
         match row {
             Some(r) => {
-                sqlx::query("UPDATE global_mapping SET mapping_group_id = $2, company_id = $3, description = $4, updated_at = $5 WHERE id = $1")
+                // SQLAlchemy emits the UPDATE (and the onupdate timestamp) only when a value changed.
+                sqlx::query("UPDATE global_mapping SET mapping_group_id = $2, company_id = $3, description = $4, updated_at = $5 WHERE id = $1 AND (mapping_group_id IS DISTINCT FROM $2 OR company_id IS DISTINCT FROM $3 OR description IS DISTINCT FROM $4)")
                     .bind(r.id())
                     .bind(&group)
                     .bind(company)

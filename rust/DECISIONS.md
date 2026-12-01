@@ -42,8 +42,10 @@ Status: accepted (2026-11-30)
 Context: Routing rules use PyPI `regex` (services/routing.py:40-55): IGNORECASE, 50 ms timeout, recursion, fuzzy matching,
 variable-length lookbehind. No Rust engine supports all of it.
 Decision: Use PCRE2 with a match limit standing in for the timeout. Keep the original's guards (pattern <= 1000 chars,
-value <= 100000, compile error or limit hit -> no match). `rust/cutover.sh` runs every stored pattern on the recorded
-payloads in both engines and refuses cutover if any result differs.
+value <= 100000, compile error or limit hit -> no match). `rust/cutover.sh` first checks that every stored pattern compiles
+under PCRE2 (`hookwise check-regexes`), then evaluates every rule on each endpoint's recent payloads with the Python
+release's own code in the old image (`rust/cutover_regex_sample.py`) and repeats each evaluation with PCRE2
+(`hookwise check-regexes --compare`); any difference refuses the cutover before anything is stopped.
 Consequences: Fuzzy `(?e)` patterns and other regex-only syntax block cutover until the user rewrites them.
 
 ## ADR-006: Alembic migrations converted to sqlx SQL

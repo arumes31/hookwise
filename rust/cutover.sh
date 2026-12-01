@@ -3,12 +3,13 @@
 # Run from the deployment directory (where the compose file and .env live):
 #   HOOKWISE_IMAGE=<new-image> sh rust/cutover.sh            (COMPOSE="docker compose -f ..." to pick a file)
 # Steps (ADR-002, ADR-003, ADR-005):
-#   1. stop the web app, so no new webhook or job enters the Celery queue;
-#   2. let the Python worker drain the queue (Celery list and unacked jobs), then stop worker and beat;
-#   3. back up Postgres (and a Redis snapshot);
-#   4. with the new image: verify every stored routing regex compiles under PCRE2, then migrate;
-#   5. start the Rust services under the same names and wait for /health.
-# Webhooks sent during steps 1-5 are refused (503/connection refused); senders retry.
+#   1. regex gate, nothing stopped yet: every stored routing regex compiles under PCRE2 and every rule
+#      gives the same result as the Python release on the endpoints' recent payloads;
+#   2. stop the web app and beat, so no new webhook or job enters the Celery queue;
+#   3. let the Python worker drain the queue (Celery list and unacked jobs), then stop it gracefully;
+#   4. back up Postgres (and a Redis snapshot);
+#   5. migrate with the new image (no-op at head), start the Rust services, wait for /health.
+# Webhooks sent during steps 2-5 are refused (503/connection refused); senders retry.
 set -eu
 
 NEW_IMAGE=${HOOKWISE_IMAGE:?set HOOKWISE_IMAGE to the Rust image}
@@ -27,6 +28,21 @@ rollback() {
 
 docker image inspect "$NEW_IMAGE" >/dev/null 2>&1 || { say "pulling $NEW_IMAGE"; docker pull "$NEW_IMAGE"; }
 
+# ADR-005 gate, before anything stops: every stored routing regex must compile under PCRE2, and
+# evaluating each rule on the endpoints' recent payloads must give the same result as the
+# Python release (its own code, run in the old image).
+say "checking stored routing regexes under PCRE2 (ADR-005)"
+$COMPOSE run --rm -T --no-deps hookwise-migrate hookwise check-regexes \
+  || { say "some stored regexes do not compile under PCRE2; rewrite them (listed above) and run again. Nothing changed."; exit 1; }
+OLD_IMAGE=$(docker inspect -f '{{.Config.Image}}' "$($COMPOSE ps -aq hookwise-proxy | head -n1)")
+sample=$(mktemp)
+HOOKWISE_IMAGE="$OLD_IMAGE" $COMPOSE run --rm -T --no-deps hookwise-migrate python - \
+  < "$(dirname "$0")/cutover_regex_sample.py" > "$sample" \
+  || { say "could not evaluate the rules with the Python release ($OLD_IMAGE). Nothing changed."; exit 1; }
+$COMPOSE run --rm -T --no-deps hookwise-migrate hookwise check-regexes --compare < "$sample" \
+  || { say "PCRE2 and the Python release disagree on the rules above; rewrite them and run again. Nothing changed."; exit 1; }
+rm -f "$sample"
+
 say "stopping the web app and the scheduler: no new work enters the queue"
 $COMPOSE stop hookwise-proxy hookwise-beat
 
@@ -39,18 +55,16 @@ while :; do
   [ "$waited" -ge "$DRAIN_TIMEOUT" ] && rollback "queue not drained (queued=$queued unacked=$unacked)."
   sleep 5; waited=$((waited + 5))
 done
-say "queue drained; stopping the Python worker"
-$COMPOSE stop hookwise-worker
+say "queue drained; stopping the Python worker (warm shutdown: running tasks finish first)"
+# Celery acks on receipt, so a task can still be running; SIGTERM makes it finish before exiting
+# (task hard limit 300 s by default), and the timeout keeps compose from killing it early.
+$COMPOSE stop -t "${WORKER_STOP_TIMEOUT:-600}" hookwise-worker
 
 mkdir -p "$BACKUP_DIR"
 dump="$BACKUP_DIR/hookwise-$(date -u +%Y%m%dT%H%M%SZ).sql"
 say "backing up the database to $dump"
 $COMPOSE exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' > "$dump"
 redis_cli SAVE >/dev/null 2>&1 || say "warning: Redis SAVE failed (snapshot skipped)"
-
-say "checking stored routing regexes under PCRE2 (ADR-005)"
-$COMPOSE run --rm -T --no-deps hookwise-migrate hookwise check-regexes \
-  || rollback "some stored regexes do not compile under PCRE2; rewrite them (listed above) and run again."
 
 say "migrating the schema with the Rust image (no-op when already at head)"
 $COMPOSE run --rm -T --no-deps hookwise-migrate hookwise migrate \

@@ -119,7 +119,48 @@ pub async fn check_regexes(app: &crate::app::App) -> anyhow::Result<i32> {
     Ok(if bad == 0 { 0 } else { 1 })
 }
 
-const USAGE: &str = "Usage: hookwise <command>\n\nCommands:\n  serve                    Run the web app (default)\n  worker                   Run the background worker\n  beat                     Run the scheduler\n  migrate                  Upgrade the database schema to head\n  bootstrap-admin [--reset-password]\n  clear-cw-cache\n  rotate-encryption-key\n";
+/// Cutover gate (ADR-005), Rust side: read the JSON lines `rust/cutover_regex_sample.py` printed
+/// in the Python image and repeat each rule evaluation with PCRE2. Returns 1 on any difference.
+pub fn compare_regexes(input: impl std::io::BufRead) -> i32 {
+    let (mut checked, mut differ, mut unreadable) = (0, 0, 0);
+    for line in input.lines() {
+        let Ok(line) = line else {
+            unreadable += 1;
+            continue;
+        };
+        if line.trim().is_empty() {
+            continue;
+        }
+        let Ok(rec) = serde_json::from_str::<serde_json::Value>(&line) else {
+            unreadable += 1;
+            continue;
+        };
+        let (Some(pattern), Some(value), Some(python)) = (
+            rec["pattern"].as_str(),
+            rec["value"].as_str(),
+            rec["matched"].as_bool(),
+        ) else {
+            unreadable += 1;
+            continue;
+        };
+        checked += 1;
+        let rust = crate::routing::routing_regex_matches(pattern, value);
+        if rust != python {
+            differ += 1;
+            println!(
+                "endpoint {} rule {}: {} on {} matched={python} in Python, matched={rust} under PCRE2",
+                rec["config_id"].as_str().unwrap_or("?"),
+                rec["rule"],
+                crate::pyrepr::repr_str(pattern),
+                crate::pyrepr::repr_str(&value.chars().take(120).collect::<String>()),
+            );
+        }
+    }
+    println!("compared {checked} rule evaluations: {differ} differ, {unreadable} unreadable lines");
+    if differ == 0 && unreadable == 0 { 0 } else { 1 }
+}
+
+const USAGE: &str = "Usage: hookwise <command>\n\nCommands:\n  serve                    Run the web app (default)\n  worker                   Run the background worker\n  beat                     Run the scheduler\n  migrate                  Upgrade the database schema to head\n  bootstrap-admin [--reset-password]\n  clear-cw-cache\n  rotate-encryption-key\n  check-regexes [--compare]  Cutover check: stored routing regexes under PCRE2\n  healthcheck web|worker|beat\n";
 
 /// Run one subcommand; returns the process exit code.
 pub async fn run(args: &[String]) -> i32 {
@@ -154,6 +195,9 @@ pub async fn run(args: &[String]) -> i32 {
                 }
                 Ok(outcome.code)
             }
+            "check-regexes" if args.iter().any(|a| a == "--compare") => {
+                Ok(compare_regexes(std::io::stdin().lock()))
+            }
             "check-regexes" => {
                 let app = crate::port::app().await;
                 check_regexes(&app).await
@@ -178,5 +222,16 @@ pub async fn run(args: &[String]) -> i32 {
             eprintln!("Error: {e:#}");
             1
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn compare_flags_engine_differences() {
+        let same = "{\"config_id\":\"c\",\"rule\":1,\"pattern\":\"^db-\\\\d+$\",\"value\":\"DB-12\",\"matched\":true}\n";
+        assert_eq!(super::compare_regexes(same.as_bytes()), 0);
+        let differs = "{\"config_id\":\"c\",\"rule\":1,\"pattern\":\"(?:web){e<=1}\",\"value\":\"wab\",\"matched\":true}\n";
+        assert_eq!(super::compare_regexes(differs.as_bytes()), 1);
     }
 }
