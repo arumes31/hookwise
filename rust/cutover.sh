@@ -65,8 +65,8 @@ while :; do
 done
 say "queue drained; stopping the Python worker (warm shutdown: running tasks finish first)"
 # Celery acks on receipt, so a task can still be running; SIGTERM makes it finish before exiting
-# (task hard limit 300 s by default), and the timeout keeps compose from killing it early.
-$COMPOSE stop -t "${WORKER_STOP_TIMEOUT:-600}" hookwise-worker
+# (hard limit 300 s by default, LLM tasks LLM_TIMEOUT + 30 = 930 s), and the timeout keeps compose from killing it early.
+$COMPOSE stop -t "${WORKER_STOP_TIMEOUT:-960}" hookwise-worker
 # A task that ran during the shutdown can queue new work (a retry with a countdown); the Rust
 # worker never reads Celery messages, so that job would be lost.
 queue_empty || rollback "the stopping worker left jobs in the queue (queued=$queued unacked=$unacked, e.g. a retry); run the script again once they are done."
