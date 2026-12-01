@@ -35,6 +35,13 @@ impl CwError {
             format!("Ticket {ticket_id} not found"),
         )
     }
+    /// billiard's `SoftTimeLimitExceeded()` (not a ConnectWiseError).
+    pub fn soft_time_limit() -> CwError {
+        CwError::new(
+            crate::worker::SOFT_TIME_LIMIT_EXCEEDED,
+            "SoftTimeLimitExceeded()",
+        )
+    }
     pub fn is_not_found(&self) -> bool {
         self.type_name == "TicketNotFoundError"
     }
@@ -56,12 +63,9 @@ pub async fn soft<T>(call: impl Future<Output = Result<T, CwError>>) -> Result<T
 
 /// [`soft`] for the calls that report a request failure as a value (`false`, `[]`).
 pub async fn soft_ok<T>(call: impl Future<Output = T>) -> Result<T, CwError> {
-    crate::worker::soft_limited(call).await.ok_or_else(|| {
-        CwError::new(
-            crate::worker::SOFT_TIME_LIMIT_EXCEEDED,
-            "SoftTimeLimitExceeded()",
-        )
-    })
+    crate::worker::soft_limited(call)
+        .await
+        .ok_or_else(CwError::soft_time_limit)
 }
 
 impl std::fmt::Display for CwError {

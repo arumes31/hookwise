@@ -104,8 +104,8 @@ Deviations accepted (all are either random per request or have no Rust counterpa
   approximations (documented in `rust/core/src/jsonpath.rs` and `cw.rs`).
 - Werkzeug's `Allow` header order came from a Python set (random per process); Rust sorts it.
 - Celery's soft task limit (`CELERY_TASK_SOFT_TIME_LIMIT`, 120 s, clamped below `CELERY_TASK_TIME_LIMIT`; LLM tasks
-  `LLM_TIMEOUT` + 15) is cooperative in Rust: it surfaces as `SoftTimeLimitExceeded()` at the ConnectWise and LLM
-  calls (`worker::soft_limited`), the points where tasks block, and the task's own error handling records it as
-  Python's did. Database and Redis waits are not interrupted (in Python the signal could land there too).
+  `LLM_TIMEOUT` + 15) is cooperative in Rust: it surfaces as `SoftTimeLimitExceeded()` at the ConnectWise, LLM and
+  forwarding calls (`worker::soft_limited`), where tasks block on the network, and the task's own error handling
+  records it as Python's did. Only short database and Redis waits are not interrupted (the signal could land there).
 Consequences: re-recording needs the `python-oracle` tag; CI checks the Rust code (fmt, clippy, tests, migrations
 against Postgres) and the image, not replay, because recordings depend on time-relative fixtures.

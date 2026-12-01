@@ -90,7 +90,10 @@ impl From<anyhow::Error> for TaskErr {
     fn from(e: anyhow::Error) -> TaskErr {
         match e.downcast::<sqlx::Error>() {
             Ok(s) => s.into(),
-            Err(e) => TaskErr::new("Exception", format!("{e:#}")),
+            Err(e) => match e.downcast::<CwError>() {
+                Ok(c) => c.into(),
+                Err(e) => TaskErr::new("Exception", format!("{e:#}")),
+            },
         }
     }
 }

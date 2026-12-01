@@ -14,7 +14,7 @@ over it if needed, then use `rust/harness/record.sh` there (the harness needs th
 since the lift).
 
 Open items: see "Known deviations" in DECISIONS.md ADR-010 (metrics runtime series, Socket.IO framing, QR bytes, Entra
-token handling like msal, PCRE2, Celery soft time limit). Not exercised: cutover rollback paths, a worker stopped while a
+token handling like msal, PCRE2, the soft time limit only at network calls). Not exercised: cutover rollback paths, a worker stopped while a
 task runs, Entra enabled end to end, successful forwarding delivery to a public HTTPS target.
 
 Next: open the PR (draft), wait for CI, request the CodeRabbit review (see the user's CLAUDE.md), merge is the user's call.

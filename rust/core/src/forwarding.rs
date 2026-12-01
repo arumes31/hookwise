@@ -2571,12 +2571,31 @@ pub async fn dispatch_customer_deliveries(
                 })
             })
             .collect();
-        for h in handles {
-            outcomes.push(h.await?);
+        // In Python the soft limit lands in the dispatcher thread waiting on pool.map: the task
+        // raises and no outcome is recorded (the claims stay "sending" until recovered).
+        let waited = crate::worker::soft_limited(async {
+            for h in handles {
+                outcomes.push(h.await?);
+            }
+            anyhow::Ok(())
+        })
+        .await;
+        match waited {
+            Some(r) => r?,
+            None => return Err(crate::cw::CwError::soft_time_limit().into()),
         }
     } else {
         for job in &jobs {
-            outcomes.push(send_attempt(job.clone()).await);
+            // The soft limit lands inside post_webhook; _send_attempt's `except Exception` records it.
+            let o = crate::worker::soft_limited(send_attempt(job.clone()))
+                .await
+                .unwrap_or_else(|| {
+                    outcome(
+                        job.attempts,
+                        Err(send_err(crate::worker::SOFT_TIME_LIMIT_EXCEEDED)),
+                    )
+                });
+            outcomes.push(o);
         }
     }
     for (job, o) in jobs.iter().zip(outcomes) {
