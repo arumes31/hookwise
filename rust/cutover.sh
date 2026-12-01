@@ -41,7 +41,9 @@ docker image inspect "$NEW_IMAGE" >/dev/null 2>&1 || { say "pulling $NEW_IMAGE";
 say "checking stored routing regexes under PCRE2 (ADR-005)"
 $COMPOSE run --rm -T --no-deps hookwise-migrate hookwise check-regexes \
   || { say "some stored regexes do not compile under PCRE2; rewrite them (listed above) and run again. Nothing changed."; exit 1; }
-OLD_IMAGE=$(docker inspect -f '{{.Config.Image}}' "$($COMPOSE ps -aq hookwise-proxy | head -n1)")
+old_proxy=$($COMPOSE ps -aq hookwise-proxy | head -n1)
+OLD_IMAGE=$(docker inspect -f '{{.Config.Image}}' "$old_proxy")
+OLD_IMAGE_ID=$(docker inspect -f '{{.Image}}' "$old_proxy")  # the tag may already name the new image
 sample=$(mktemp)
 trap 'rm -f "$sample"' EXIT  # holds patterns and payload values
 HOOKWISE_IMAGE="$OLD_IMAGE" $COMPOSE run --rm -T --no-deps hookwise-migrate python - \
@@ -87,5 +89,10 @@ for _ in $(seq 60); do
   if $COMPOSE exec -T hookwise-proxy hookwise healthcheck web 2>/dev/null; then say "done; backup in $dump"; exit 0; fi
   sleep 2
 done
-say "the Rust web app did not become healthy. Roll back: restore $dump and start the previous image."
+say "the Rust web app did not become healthy ($COMPOSE logs hookwise-proxy); the Rust worker and scheduler are running."
+say "To roll back: 1. $COMPOSE stop hookwise-proxy hookwise-worker hookwise-beat"
+say "  2. restore the state at the switch (later writes are lost): $COMPOSE exec -T postgres sh -c 'psql -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\" -c \"DROP SCHEMA public CASCADE; CREATE SCHEMA public;\"'"
+say "     then: $COMPOSE exec -T postgres sh -c 'psql -v ON_ERROR_STOP=1 -U \"\$POSTGRES_USER\" \"\$POSTGRES_DB\"' < $dump"
+say "  3. start the previous release with its own compose file (this one runs Rust commands its image lacks):"
+say "     docker tag $OLD_IMAGE_ID $OLD_IMAGE; docker compose -f <previous compose file> up -d --no-deps --force-recreate hookwise-proxy hookwise-worker hookwise-beat"
 exit 1
