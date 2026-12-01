@@ -357,13 +357,6 @@ fn validate_ip(cx: &Ctx, config: &Rec) -> (bool, String, u16) {
     }
 }
 
-/// werkzeug `request.is_json`.
-fn is_json(cx: &Ctx) -> bool {
-    let ct = cx.header("content-type").unwrap_or("").to_ascii_lowercase();
-    let mime = ct.split(';').next().unwrap_or("").trim().to_string();
-    mime == "application/json" || (mime.starts_with("application/") && mime.ends_with("+json"))
-}
-
 pub async fn dynamic_webhook(cx: &mut Ctx) -> Result<Resp> {
     let request_id = cx.request_id.clone().unwrap_or_default();
     let config_id = cx.view_arg("config_id").to_string();
@@ -396,7 +389,7 @@ pub async fn dynamic_webhook(cx: &mut Ctx) -> Result<Resp> {
         log_rejection(cx, &config_id, &request_id, &message).await;
         return Ok(err(status, &message));
     }
-    if !is_json(cx) {
+    if !cx.is_json() {
         return Ok(err(415, "Content-Type must be application/json"));
     }
     let Some(data) = cx.json_silent() else {

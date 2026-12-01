@@ -1,7 +1,7 @@
 //! Python `int(str)` and `float(str)` parsing rules.
 
 /// `int(s)`: surrounding whitespace, an optional sign, ASCII or Unicode decimal digits, single
-/// underscores between digits. None where Python raises ValueError.
+/// underscores between digits. None where Python raises ValueError; saturates past the i128 range.
 pub fn parse_int(s: &str) -> Option<i128> {
     let t = s.trim();
     let (neg, digits) = match t.strip_prefix('-') {
@@ -21,9 +21,15 @@ pub fn parse_int(s: &str) -> Option<i128> {
             continue;
         }
         let d = c.to_digit(10).or_else(|| unicode_decimal(c))?;
-        v = v.checked_mul(10)?.checked_add(i128::from(d))?;
+        // Python ints are unbounded; past i128 saturate (every caller clamps far below that).
+        v = v.saturating_mul(10).saturating_add(i128::from(d));
     }
     Some(if neg { -v } else { v })
+}
+
+/// `int(s)` clamped to the i64 range (the callers clamp to far smaller bounds).
+pub fn parse_i64(s: &str) -> Option<i64> {
+    parse_int(s).map(|v| v.clamp(i64::MIN.into(), i64::MAX.into()) as i64)
 }
 
 fn unicode_decimal(c: char) -> Option<u32> {

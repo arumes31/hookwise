@@ -263,28 +263,12 @@ fn tag_names(raw: Option<&str>) -> std::result::Result<Vec<String>, &'static str
     Ok(names)
 }
 
-/// Python `int(s)` for base-10 text (whitespace, sign, single underscores between digits).
-fn py_int(s: &str) -> Option<i64> {
-    let t = s.trim();
-    let d = t.strip_prefix(['-', '+']).unwrap_or(t);
-    if d.is_empty()
-        || d.starts_with('_')
-        || d.ends_with('_')
-        || d.contains("__")
-        || !d.chars().all(|c| c.is_ascii_digit() || c == '_')
-    {
-        return None;
-    }
-    let digits: String = d.chars().filter(|c| *c != '_').collect();
-    let n = digits.parse::<i128>().unwrap_or(i128::MAX); // more digits than fit: saturate, the caller clamps
-    let n = if t.starts_with('-') { -n } else { n };
-    Some(n.clamp(i64::MIN as i128, i64::MAX as i128) as i64)
-}
-
 /// `_get_int_form_value`.
 fn form_int(cx: &mut Ctx, key: &str, default: i64, min: i64, max: i64) -> i64 {
     match cx.form_get(key) {
-        Some(v) if !v.trim().is_empty() => py_int(&v).map_or(default, |n| n.clamp(min, max)),
+        Some(v) if !v.trim().is_empty() => {
+            crate::pyint::parse_i64(&v).map_or(default, |n| n.clamp(min, max))
+        }
         _ => default,
     }
 }
@@ -603,7 +587,7 @@ async fn toggle_pin(cx: &mut Ctx) -> Result<Resp> {
 
 /// `request.json`: 415 for a non-JSON body, 400 for JSON that does not parse.
 pub(super) fn request_json(cx: &Ctx) -> Result<std::result::Result<Json, Resp>> {
-    if !is_json(cx) {
+    if !cx.is_json() {
         return Ok(Err(werkzeug_error(
             415,
             "Unsupported Media Type",
@@ -614,13 +598,6 @@ pub(super) fn request_json(cx: &Ctx) -> Result<std::result::Result<Json, Resp>> 
     crate::pyjson::loads(text)
         .map(Ok)
         .map_err(|_| Fail::Abort(400))
-}
-
-/// werkzeug `request.is_json`.
-fn is_json(cx: &Ctx) -> bool {
-    let ct = cx.header("content-type").unwrap_or("").to_ascii_lowercase();
-    let mime = ct.split(';').next().unwrap_or("").trim().to_string();
-    mime == "application/json" || (mime.starts_with("application/") && mime.ends_with("+json"))
 }
 
 /// `data.get(key)` on a parsed body; anything but an object has no `.get` (AttributeError: 500).
@@ -793,7 +770,7 @@ async fn rotate_token(cx: &mut Ctx) -> Result<Resp> {
         &format!("Token for {name} rotated"),
     )
     .await?;
-    if cx.header("x-requested-with") == Some("XMLHttpRequest") || is_json(cx) {
+    if cx.header("x-requested-with") == Some("XMLHttpRequest") || cx.is_json() {
         let mut r = Resp::json(200, &json!({"status": "success", "token": token}));
         r.set_header("Cache-Control", "no-store");
         return Ok(r);
@@ -1044,16 +1021,16 @@ mod tests {
 
     #[test]
     fn python_int_parsing() {
-        assert_eq!(py_int(" 12 "), Some(12));
-        assert_eq!(py_int("+5"), Some(5));
-        assert_eq!(py_int("-3"), Some(-3));
-        assert_eq!(py_int("1_000"), Some(1000));
-        assert_eq!(py_int("1__0"), None);
-        assert_eq!(py_int("_1"), None);
-        assert_eq!(py_int("1.5"), None);
-        assert_eq!(py_int("abc"), None);
+        assert_eq!(crate::pyint::parse_i64(" 12 "), Some(12));
+        assert_eq!(crate::pyint::parse_i64("+5"), Some(5));
+        assert_eq!(crate::pyint::parse_i64("-3"), Some(-3));
+        assert_eq!(crate::pyint::parse_i64("1_000"), Some(1000));
+        assert_eq!(crate::pyint::parse_i64("1__0"), None);
+        assert_eq!(crate::pyint::parse_i64("_1"), None);
+        assert_eq!(crate::pyint::parse_i64("1.5"), None);
+        assert_eq!(crate::pyint::parse_i64("abc"), None);
         assert_eq!(
-            py_int("99999999999999999999999999999999999999999"),
+            crate::pyint::parse_i64("99999999999999999999999999999999999999999"),
             Some(i64::MAX)
         );
     }

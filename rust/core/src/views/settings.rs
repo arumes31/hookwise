@@ -147,16 +147,9 @@ pub async fn update_settings(cx: &mut Ctx) -> Result<Resp> {
     Ok(Resp::redirect(&url("main.settings", &[]), 302))
 }
 
-/// `request.is_json`.
-fn is_json(cx: &Ctx) -> bool {
-    let ct = cx.header("content-type").unwrap_or("").to_ascii_lowercase();
-    let mime = ct.split(';').next().unwrap_or("").trim();
-    mime == "application/json" || (mime.starts_with("application/") && mime.ends_with("+json"))
-}
-
 /// api.py `_wants_json` (not the error handlers' rule: no /api/ or Sec-Fetch-Dest check).
 fn wants_json(cx: &Ctx) -> bool {
-    is_json(cx)
+    cx.is_json()
         || cx.accept_best().as_deref() == Some("application/json")
         || cx.header("x-requested-with") == Some("XMLHttpRequest")
 }
@@ -199,7 +192,7 @@ use crate::pyjson::py_str;
 
 pub async fn maintenance_mode(cx: &mut Ctx) -> Result<Resp> {
     crate::auth_required!(cx);
-    let requested: Option<Json> = if is_json(cx) {
+    let requested: Option<Json> = if cx.is_json() {
         // `(source or {}).get("enabled")`: a truthy non-dict has no .get (AttributeError).
         match cx.json_silent() {
             Some(Json::Object(o)) => o.get("enabled").cloned(),
@@ -388,7 +381,7 @@ pub async fn llm_test_status(cx: &mut Ctx) -> Result<Resp> {
 pub async fn submit_feedback(cx: &mut Ctx) -> Result<Resp> {
     crate::auth_required!(cx);
     // `request.json`: a non-JSON body is 415, malformed JSON 400.
-    if !is_json(cx) {
+    if !cx.is_json() {
         return Ok(werkzeug_error(
             415,
             "Unsupported Media Type",

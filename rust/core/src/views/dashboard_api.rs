@@ -46,29 +46,6 @@ fn utc_iso(t: DateTime<Utc>) -> String {
     isoformat(&t.naive_utc(), true, 'T')
 }
 
-/// Python `int(str)` for a query argument.
-pub fn py_int(s: &str) -> Option<i64> {
-    let t = s.trim();
-    let (neg, digits) = match t.as_bytes().first()? {
-        b'-' => (true, &t[1..]),
-        b'+' => (false, &t[1..]),
-        _ => (false, t),
-    };
-    if digits.is_empty()
-        || digits.starts_with('_')
-        || digits.ends_with('_')
-        || digits.contains("__")
-    {
-        return None;
-    }
-    let clean: String = digits.chars().filter(|c| *c != '_').collect();
-    if !clean.bytes().all(|c| c.is_ascii_digit()) {
-        return None;
-    }
-    let v: i64 = clean.parse().ok()?;
-    Some(if neg { -v } else { v })
-}
-
 /// `request.get_json(silent=True) or {}`; a truthy non-object body makes `.get` raise (500).
 fn json_body(cx: &Ctx) -> Result<Map<String, Json>> {
     match cx.json_silent() {
@@ -826,7 +803,7 @@ pub async fn activity_stream(cx: &mut Ctx) -> Result<Resp> {
     crate::auth_required!(cx);
     let limit = cx
         .arg("limit")
-        .map_or(Some(100), py_int)
+        .map_or(Some(100), crate::pyint::parse_i64)
         .unwrap_or(100)
         .clamp(1, 250);
     let mut sql = String::from(
@@ -1412,9 +1389,9 @@ mod tests {
 
     #[test]
     fn python_numbers() {
-        assert_eq!(py_int(" 1_0 "), Some(10));
-        assert_eq!(py_int("abc"), None);
-        assert_eq!(py_int("-3"), Some(-3));
+        assert_eq!(crate::pyint::parse_i64(" 1_0 "), Some(10));
+        assert_eq!(crate::pyint::parse_i64("abc"), None);
+        assert_eq!(crate::pyint::parse_i64("-3"), Some(-3));
         assert_eq!(percentile(&[0.25, 0.1, 1.5], 50), 0.25);
         assert_eq!(percentile(&[0.1, 1.5], 95), 1.43);
         assert_eq!(fsum(&[0.1; 10]), 1.0);
