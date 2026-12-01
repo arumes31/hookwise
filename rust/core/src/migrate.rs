@@ -171,7 +171,7 @@ fn migration_fernet(what: &str) -> Result<fernet::Fernet> {
     if key.is_empty() {
         bail!("ENCRYPTION_KEY is required to migrate stored {what}");
     }
-    fernet::Fernet::new(&key).ok_or_else(|| {
+    crate::crypto::fernet_from_key(&key).ok_or_else(|| {
         anyhow!("Invalid ENCRYPTION_KEY: Fernet key must be 32 url-safe base64-encoded bytes.")
     })
 }
@@ -193,7 +193,7 @@ async fn encrypt_endpoint_secrets(conn: &mut PgConnection) -> Result<()> {
             let Some(value) = value.filter(|v| !v.is_empty()) else {
                 continue;
             };
-            if fernet.decrypt(&value).is_err() {
+            if crate::crypto::fernet_decrypt(&fernet, &value).is_none() {
                 if value.starts_with("gAAAA") {
                     bail!(
                         "Stored {field} for endpoint {id} cannot be decrypted; restore the ENCRYPTION_KEY used when it was created"
@@ -247,7 +247,7 @@ async fn encrypt_legacy_otp_secrets(conn: &mut PgConnection) -> Result<()> {
     for row in rows {
         let id: String = row.try_get("id")?;
         let value: String = row.try_get("otp_secret")?;
-        if fernet.decrypt(&value).is_ok() {
+        if crate::crypto::fernet_decrypt(&fernet, &value).is_some() {
             continue;
         }
         if value.starts_with("gAAAA") {

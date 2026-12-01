@@ -261,27 +261,8 @@ pub async fn export_backup(db: &sqlx::PgPool) -> anyhow::Result<Vec<u8>> {
 // Parse
 // ---------------------------------------------------------------------------------------------
 
-/// `base64.urlsafe_b64decode` is lenient: characters outside the alphabet are skipped and `+/`
-/// count as `-_`. Return the canonical token Python would have decoded.
-fn canonical_token(raw: &[u8]) -> Option<String> {
-    use base64::Engine;
-    let cleaned: String = raw
-        .iter()
-        .filter_map(|&b| match b {
-            b'+' => Some('-'),
-            b'/' => Some('_'),
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' => Some(b as char),
-            _ => None,
-        })
-        .collect();
-    let bytes = base64::engine::general_purpose::URL_SAFE_NO_PAD
-        .decode(cleaned.as_bytes())
-        .ok()?;
-    Some(base64::engine::general_purpose::URL_SAFE.encode(bytes))
-}
-
 fn decrypt_with(f: &fernet::Fernet, raw: &[u8]) -> Option<Vec<u8>> {
-    f.decrypt(&canonical_token(raw)?).ok()
+    crypto::fernet_decrypt(f, &crypto::python_b64_canonical(raw)?)
 }
 
 /// `parse_backup`.

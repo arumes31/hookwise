@@ -1,0 +1,41 @@
+# cargo-deny policy for rust/core and rust/app (CI: `cargo deny --manifest-path <crate>/Cargo.toml check`).
+[graph]
+all-features = false
+
+[advisories]
+# RustSec advisories fail the build. Ignores need a reason and are re-checked on every dependency upgrade.
+ignore = [
+    # chrono (and chrono-tz) were declared unmaintained in 2026 (chronotope/chrono#1768); no vulnerability. Moving the
+    # date handling to jiff must keep Python's isoformat/fromisoformat output byte-identical: tracked separately.
+    { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained, migration to jiff pending" },
+    { id = "RUSTSEC-2026-0555", reason = "chrono-tz unmaintained, migration to jiff pending" },
+]
+
+[licenses]
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "Unicode-3.0",
+    "MPL-2.0",
+    "CDLA-Permissive-2.0",
+]
+confidence-threshold = 0.9
+
+[licenses.private]
+# hookwise and hookwise-core are not published.
+ignore = true
+
+[bans]
+multiple-versions = "allow"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
