@@ -36,7 +36,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order", "arbitrary_precision", "unbounded_depth"] }
 sha1 = "0.10"
 sha2 = "0.10"
-sqlx = { version = "0.8", default-features = false, features = ["postgres", "runtime-tokio", "chrono", "uuid", "json", "derive"] }
+sqlx = { version = "0.9", default-features = false, features = ["postgres", "runtime-tokio", "chrono", "uuid", "json", "derive"] }
 tokio = { version = "1", features = ["full"] }
 socketioxide = "0.18"
 engineioxide = "0.17"
