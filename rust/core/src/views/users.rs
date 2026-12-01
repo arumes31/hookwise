@@ -188,12 +188,7 @@ async fn redis_get(cx: &Ctx, key: &str) -> Option<String> {
 /// `auto_provision_aktiv()`.
 async fn auto_provision_active(cx: &Ctx) -> bool {
     match redis_get(cx, ENTRA_AUTO_KEY).await {
-        None => {
-            env_or("ENTRA_AUTO_PROVISION", "false")
-                .trim()
-                .to_lowercase()
-                == "true"
-        }
+        None => strip(&env_or("ENTRA_AUTO_PROVISION", "false")).to_lowercase() == "true",
         Some(v) => strip(&v).to_lowercase() == "true",
     }
 }
@@ -403,7 +398,7 @@ async fn identity_settings(cx: &mut Ctx) -> R<Resp> {
             ("schema_ok", Value::from(rbac::schema_ready())),
             (
                 "entra_enabled",
-                Value::from(env_or("ENTRA_ENABLED", "false").trim().to_lowercase() == "true"),
+                Value::from(strip(&env_or("ENTRA_ENABLED", "false")).to_lowercase() == "true"),
             ),
             ("entra_tenant", Value::from(env_or("ENTRA_TENANT_ID", ""))),
             ("entra_client", Value::from(env_or("ENTRA_CLIENT_ID", ""))),
@@ -541,6 +536,7 @@ async fn user_create(cx: &mut Ctx) -> R<Resp> {
     .execute(&mut *tx)
     .await?;
     set_roles(&mut tx, &by, &id, &roles).await?;
+    bump_epoch(&mut tx).await?;
     tx.commit().await?;
     audit(
         cx,
@@ -549,7 +545,6 @@ async fn user_create(cx: &mut Ctx) -> R<Resp> {
         &format!("User {username} created ({source})"),
     )
     .await?;
-    rbac::bump_epoch(&cx.app.db).await?;
     let u = reload(cx, &id).await?;
     Ok(Resp::json(
         201,
@@ -612,6 +607,7 @@ async fn user_update(cx: &mut Ctx) -> R<Resp> {
     if invariant_broken(&mut tx, &before).await? {
         return Ok(error(409, LAST_MANAGER));
     }
+    bump_epoch(&mut tx).await?;
     tx.commit().await?;
     let u = reload(cx, &user_id).await?;
     audit(
@@ -621,7 +617,6 @@ async fn user_update(cx: &mut Ctx) -> R<Resp> {
         &format!("User {} updated", u.username),
     )
     .await?;
-    rbac::bump_epoch(&cx.app.db).await?;
     if u.is_active == Some(false) {
         end_sessions(cx, &user_id).await;
     }
@@ -661,6 +656,7 @@ async fn user_delete(cx: &mut Ctx) -> R<Resp> {
     if invariant_broken(&mut tx, &before).await? {
         return Ok(error(409, LAST_MANAGER));
     }
+    bump_epoch(&mut tx).await?;
     tx.commit().await?;
     audit(
         cx,
@@ -669,7 +665,6 @@ async fn user_delete(cx: &mut Ctx) -> R<Resp> {
         &format!("User {} deleted", user.username),
     )
     .await?;
-    rbac::bump_epoch(&cx.app.db).await?;
     end_sessions(cx, &user_id).await;
     Ok(Resp::json(200, &json!({"status": "success"})))
 }
@@ -773,6 +768,7 @@ async fn user_roles_set(cx: &mut Ctx) -> R<Resp> {
     if invariant_broken(&mut tx, &before).await? {
         return Ok(error(409, LAST_MANAGER));
     }
+    bump_epoch(&mut tx).await?;
     tx.commit().await?;
     let mut sorted = wanted.clone();
     sorted.sort();
@@ -788,7 +784,6 @@ async fn user_roles_set(cx: &mut Ctx) -> R<Resp> {
         &format!("{} -> {shown}", user.username),
     )
     .await?;
-    rbac::bump_epoch(&cx.app.db).await?;
     Ok(Resp::json(
         200,
         &json!({"status": "success", "roles": sorted}),
@@ -845,6 +840,7 @@ async fn user_authorization_override(cx: &mut Ctx) -> R<Resp> {
             .filter(|r| !r.is_empty())
             .or(user.role.clone())
     };
+    let mut tx = cx.app.db.begin().await?;
     sqlx::query(
         "UPDATE \"user\" SET is_override_active = $1, override_role = $2, role = $3 WHERE id = $4",
     )
@@ -852,8 +848,10 @@ async fn user_authorization_override(cx: &mut Ctx) -> R<Resp> {
     .bind((!key.is_empty()).then_some(&key))
     .bind(role)
     .bind(&user_id)
-    .execute(&cx.app.db)
+    .execute(&mut *tx)
     .await?;
+    bump_epoch(&mut tx).await?;
+    tx.commit().await?;
     let details = if active {
         format!("{}: override={key}", user.username)
     } else {
@@ -867,7 +865,6 @@ async fn user_authorization_override(cx: &mut Ctx) -> R<Resp> {
         )
     };
     audit(cx, "authorization_override_update", None, &details).await?;
-    rbac::bump_epoch(&cx.app.db).await?;
     let u = reload(cx, &user_id).await?;
     Ok(Resp::json(
         200,
@@ -884,7 +881,10 @@ async fn user_reset_entra(cx: &mut Ctx) -> R<Resp> {
     auth_required!(cx);
     let user_id = cx.view_arg("user_id").to_string();
     let user = reload(cx, &user_id).await?;
-    sqlx::query("UPDATE \"user\" SET entra_tid = NULL, entra_oid = NULL, entra_role = NULL, entra_role_synced_at = NULL WHERE id = $1").bind(&user_id).execute(&cx.app.db).await?;
+    let mut tx = cx.app.db.begin().await?;
+    sqlx::query("UPDATE \"user\" SET entra_tid = NULL, entra_oid = NULL, entra_role = NULL, entra_role_synced_at = NULL WHERE id = $1").bind(&user_id).execute(&mut *tx).await?;
+    bump_epoch(&mut tx).await?;
+    tx.commit().await?;
     audit(
         cx,
         "entra_binding_reset",
@@ -892,7 +892,6 @@ async fn user_reset_entra(cx: &mut Ctx) -> R<Resp> {
         &format!("Entra binding reset for {}", user.username),
     )
     .await?;
-    rbac::bump_epoch(&cx.app.db).await?;
     Ok(Resp::json(200, &json!({"status": "success"})))
 }
 
@@ -949,14 +948,73 @@ async fn roles_list(cx: &mut Ctx) -> R<Resp> {
     Ok(Resp::json(200, &json!({"roles": roles, "schema_ok": true})))
 }
 
-/// `f"unknown permissions: {sorted(unbekannt)}"`.
-fn unknown_permissions(perms: &BTreeSet<String>) -> Option<String> {
-    let unknown: Vec<String> = perms
-        .iter()
-        .filter(|p| !rbac::ALL_PERMISSIONS.contains(&p.as_str()))
-        .map(|p| crate::pyrepr::repr_str(p))
-        .collect();
-    (!unknown.is_empty()).then(|| format!("unknown permissions: [{}]", unknown.join(", ")))
+/// `set(daten.get("permissions") or [])` checked against ALL_PERMISSIONS: Ok(Ok(permissions)), or
+/// Ok(Err(f"unknown permissions: {sorted(unbekannt)}")) for the 400, or the 500 where Python raised
+/// TypeError (not iterable, unhashable, or `sorted` over mixed types).
+fn permission_set(d: &Map<String, Json>) -> R<std::result::Result<BTreeSet<String>, String>> {
+    let items: Vec<Json> = match d.get("permissions").filter(|v| truthy(v)) {
+        None => Vec::new(),
+        Some(Json::Array(a)) => a.clone(),
+        Some(Json::String(s)) => s.chars().map(|c| Json::String(c.into())).collect(),
+        Some(Json::Object(m)) => m.keys().map(|k| Json::String(k.clone())).collect(),
+        Some(_) => return Err(crash("permissions is not iterable")),
+    };
+    let (mut known, mut strs) = (BTreeSet::new(), BTreeSet::new());
+    // shortcut: numbers compare as f64 (Python compares int/float exactly); fine below 2**53.
+    let mut nums: Vec<(f64, String)> = Vec::new();
+    let mut none = false;
+    for item in items {
+        let num = match item {
+            Json::String(s) if rbac::ALL_PERMISSIONS.contains(&s.as_str()) => {
+                known.insert(s);
+                continue;
+            }
+            Json::String(s) => {
+                strs.insert(s);
+                continue;
+            }
+            Json::Null => {
+                none = true;
+                continue;
+            }
+            Json::Bool(b) => (f64::from(u8::from(b)), crate::pyjson::py_repr(&item)),
+            Json::Number(ref n) => (
+                crate::pyjson::number(n).parse().unwrap_or(f64::NAN),
+                crate::pyjson::py_repr(&item),
+            ),
+            _ => return Err(crash("unhashable type in permissions")),
+        };
+        // A set keeps the first of equal members (1 == 1.0 == True); NaN never equals itself.
+        if !nums.iter().any(|(x, _)| *x == num.0) {
+            nums.push(num);
+        }
+    }
+    let kinds = usize::from(!strs.is_empty()) + usize::from(!nums.is_empty()) + usize::from(none);
+    if kinds > 1 {
+        return Err(crash("'<' not supported between the unknown permissions"));
+    }
+    nums.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
+    let unknown: Vec<String> = if none {
+        vec!["None".into()]
+    } else if !nums.is_empty() {
+        nums.into_iter().map(|(_, r)| r).collect()
+    } else {
+        strs.iter().map(|p| crate::pyrepr::repr_str(p)).collect()
+    };
+    Ok(if unknown.is_empty() {
+        Ok(known)
+    } else {
+        Err(format!("unknown permissions: [{}]", unknown.join(", ")))
+    })
+}
+
+/// `bump_epoch()`, but inside the change's transaction: a failed audit insert after the commit
+/// cannot leave the new permissions behind a stale epoch.
+async fn bump_epoch(tx: &mut PgConnection) -> R<()> {
+    if rbac::schema_ready() {
+        rbac::bump_epoch_in_tx(tx).await?;
+    }
+    Ok(())
 }
 
 async fn role_create(cx: &mut Ctx) -> R<Resp> {
@@ -977,10 +1035,10 @@ async fn role_create(cx: &mut Ctx) -> R<Resp> {
     if exists.is_some() {
         return Ok(error(409, "role already exists"));
     }
-    let perms: BTreeSet<String> = str_list(&d, "permissions")?.into_iter().collect();
-    if let Some(msg) = unknown_permissions(&perms) {
-        return Ok(error(400, &msg));
-    }
+    let perms = match permission_set(&d)? {
+        Ok(p) => p,
+        Err(msg) => return Ok(error(400, &msg)),
+    };
     let name = text(&d, "name")?;
     let name = strip(if name.is_empty() { &key } else { &name }).to_string();
     let description = strip(&text(&d, "description")?).to_string();
@@ -1001,9 +1059,9 @@ async fn role_create(cx: &mut Ctx) -> R<Resp> {
             .execute(&mut *tx)
             .await?;
     }
+    bump_epoch(&mut tx).await?;
     tx.commit().await?;
     audit(cx, "role_create", None, &format!("Role {key} created")).await?;
-    rbac::bump_epoch(&cx.app.db).await?;
     let mut conn = cx.app.db.acquire().await?;
     let role = role_dict(&mut conn, &id).await?;
     Ok(Resp::json(201, &json!({"status": "success", "role": role})))
@@ -1044,10 +1102,10 @@ async fn role_update(cx: &mut Ctx) -> R<Resp> {
     }
     let mut before = None;
     if d.contains_key("permissions") {
-        let new: BTreeSet<String> = str_list(&d, "permissions")?.into_iter().collect();
-        if let Some(msg) = unknown_permissions(&new) {
-            return Ok(error(400, &msg));
-        }
+        let new = match permission_set(&d)? {
+            Ok(p) => p,
+            Err(msg) => return Ok(error(400, &msg)),
+        };
         if !new.contains("user:manage") {
             lock_invariant(&mut tx).await?;
             let affected: BTreeSet<String> =
@@ -1087,9 +1145,9 @@ async fn role_update(cx: &mut Ctx) -> R<Resp> {
             "This role change would remove the last user:manage assignment.",
         ));
     }
+    bump_epoch(&mut tx).await?;
     tx.commit().await?;
     audit(cx, "role_update", None, &format!("Role {key} updated")).await?;
-    rbac::bump_epoch(&cx.app.db).await?;
     let mut conn = cx.app.db.acquire().await?;
     let role = role_dict(&mut conn, &role_id).await?;
     Ok(Resp::json(200, &json!({"status": "success", "role": role})))
@@ -1125,9 +1183,9 @@ async fn role_delete(cx: &mut Ctx) -> R<Resp> {
         .bind(&role_id)
         .execute(&mut *tx)
         .await?;
+    bump_epoch(&mut tx).await?;
     tx.commit().await?;
     audit(cx, "role_delete", None, &format!("Role {key} deleted")).await?;
-    rbac::bump_epoch(&cx.app.db).await?;
     Ok(Resp::json(200, &json!({"status": "success"})))
 }
 
@@ -1460,14 +1518,36 @@ mod tests {
         assert_eq!(legacy_role(&["x".into()]), "user");
         assert_eq!(legacy_role(&["viewer".into(), "admin".into()]), "admin");
         assert_eq!(strip(" \x1fa b\t\n"), "a b");
-        let set: BTreeSet<String> = ["x:y", "a'b", "dashboard:read"]
-            .map(String::from)
-            .into_iter()
-            .collect();
+        let perms = |v: Json| {
+            let Json::Object(d) = json!({ "permissions": v }) else {
+                unreachable!()
+            };
+            match permission_set(&d) {
+                Ok(Ok(p)) => format!("ok {p:?}"),
+                Ok(Err(msg)) => msg,
+                Err(_) => "500".into(),
+            }
+        };
         assert_eq!(
-            unknown_permissions(&set).as_deref(),
-            Some("unknown permissions: [\"a'b\", 'x:y']")
+            perms(json!(["x:y", "a'b", "dashboard:read", "x:y"])),
+            "unknown permissions: [\"a'b\", 'x:y']"
         );
+        assert_eq!(perms(json!(["dashboard:read"])), "ok {\"dashboard:read\"}");
+        assert_eq!(perms(json!(null)), "ok {}");
+        assert_eq!(perms(json!(0)), "ok {}");
+        // Python: set(...) of non-strings, a string (its characters) and dict keys.
+        assert_eq!(
+            perms(json!([3, "dashboard:read", 1.0, true, 2.5])),
+            "unknown permissions: [1.0, 2.5, 3]"
+        );
+        assert_eq!(perms(json!([null])), "unknown permissions: [None]");
+        assert_eq!(perms(json!("ba")), "unknown permissions: ['a', 'b']");
+        assert_eq!(perms(json!({"q": 1})), "unknown permissions: ['q']");
+        // TypeError in Python: not iterable, unhashable, sorted() over mixed types.
+        assert_eq!(perms(json!(5)), "500");
+        assert_eq!(perms(json!([[1]])), "500");
+        assert_eq!(perms(json!(["x", 1])), "500");
+        assert_eq!(perms(json!([null, 1])), "500");
         assert_eq!(redis_text(Some("  ".into()), "UNSET_FOR_TEST_X", "D"), "D");
     }
 
