@@ -65,7 +65,9 @@ Table names are Flask-SQLAlchemy's: `user`, `webhook_config`, `webhook_log`, `au
 1. Write `pub async fn view_name(cx: &mut Ctx) -> Result<Resp>` in `src/views/<module>.rs` and answer it from the
    module's `dispatch` (`"main.view_name" =>`).
 2. Add the route to `src/route_table.rs` (Flask url_map order: endpoint, rule, methods). Every request goes through
-   `port::handle`, which matches it there.
+   `port::handle`, which matches it there and calls `routes::dispatch`. Give the endpoint its permission in
+   `rbac::route_permission` (`ENDPUNKT_RECHTE`) unless it is one of the public or self-service endpoints listed in
+   `rbac.rs`.
 3. Unit-test non-trivial pure logic in the module. `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`
    and `cargo test` stay clean in `rust/core` and `rust/app` (DB tests need `DATABASE_URL`, e.g. the harness Postgres).
 4. Behaviour the Python app had: add cases to `rust/harness/cases/<module>.py` (dashboard 100-199, endpoints 200-299,
@@ -91,7 +93,7 @@ docker compose -p hw-oracle -f rust/harness/compose.yml run --rm -T toolbox sh r
 ```
 
 `record.sh` seeds the fixture and records the Python app into `rust/app-cases/`; `replay-rust.sh` builds `rust/app`
-and replays every case against the binary. Done means every case passes with fallback 0 (591/591 at the removal) and
-the worker check passes (17/17). Record and replay in the same session: fixture times are relative to now and cookies
+and replays every case against the binary. Done means every case passes (591/591 at the removal; the report's
+"Fallback rate: not reported" is expected, the binary has no Python fallback) and the worker check passes (17/17). Record and replay in the same session: fixture times are relative to now and cookies
 expire after 31 days. `profiles.sh`, `migrate-check.sh` and `socketio-check.sh` cover env profiles, migrations and the
 live feed the same way. Copy re-recorded cases back to this branch only if the recording itself changed on purpose.

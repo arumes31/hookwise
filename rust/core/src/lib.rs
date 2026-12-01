@@ -1,4 +1,4 @@
-//! HookWise in Rust. `port::handle` answers the routes the front door hands over.
+//! HookWise in Rust. `port::handle` answers every HTTP request (server.rs routes them all there).
 
 pub mod app;
 pub mod auth;

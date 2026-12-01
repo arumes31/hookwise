@@ -923,7 +923,8 @@ fn connection_message(url: &str, e: &reqwest::Error) -> String {
     max_retries_message(url, &format!("{e}"))
 }
 
-/// urllib3's MaxRetryError text as requests reports it.
+/// urllib3's MaxRetryError text as requests reports it. Approximation (ADR-010): the cause in parentheses is
+/// reqwest's error text, not urllib3's.
 fn max_retries_message(url: &str, cause: &str) -> String {
     let parsed = reqwest::Url::parse(url).ok();
     let scheme = parsed.as_ref().map_or("http", |u| u.scheme());
