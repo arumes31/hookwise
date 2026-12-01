@@ -49,7 +49,27 @@ SCENARIOS = {
     "check-timeouts": {"task": "hookwise.check_webhook_timeouts", "args": [], "kwargs": {}, "retries": 0},
     "verify-health": {"task": "hookwise.verify_endpoint_health", "args": [], "kwargs": {}, "retries": 0},
     "llm-rca": {"task": "hookwise.run_llm_rca", "args": [A, {"a": 1}, None], "kwargs": {}, "retries": 0},
+    "fwd-dispatch-unresolvable": {"task": "hookwise.dispatch_customer_webhooks", "args": [], "kwargs": {}, "retries": 0},
+    "fwd-dispatch-rejected": {"task": "hookwise.dispatch_customer_webhooks", "args": [], "kwargs": {}, "retries": 0},
 }
+
+FWD = [f"00000000-0000-4000-8000-0000000006{i:02d}" for i in range(1, 5)]  # seed.py FWD_IDS
+
+
+def delivery(n: int) -> str:
+    return f"00000000-0000-4000-9000-{n:012d}"
+
+
+def stage_deliveries(cur, now: datetime, rows: list[tuple]) -> None:
+    """Replace the seeded deliveries (their example.com targets resolve publicly) with these rows:
+    (n, webhook, target_index, generation, payload, attempts)."""
+    cur.execute("DELETE FROM customer_webhook_delivery")
+    for n, webhook, index, generation, body, attempts in rows:
+        cur.execute(
+            "INSERT INTO customer_webhook_delivery (id, webhook_id, event_key, payload, status, attempts, next_attempt_at, created_at, destination_generation, target_index) "
+            "VALUES (%s, %s, %s, %s, 'pending', %s, %s, %s, %s, %s)",
+            (delivery(n), webhook, f"wc-{n}", body, attempts, now - timedelta(minutes=n), now - timedelta(minutes=n, seconds=1), generation, index),
+        )
 
 
 def setup(name: str) -> None:
@@ -82,6 +102,25 @@ def setup(name: str) -> None:
             "UPDATE webhook_config SET is_enabled = true, timeout_alerts_enabled = true, timeout_hours = 1, timeout_ticket_id = 7002, last_seen_at = %s, last_stale_alert_at = %s WHERE id = %s",
             (now - timedelta(hours=5), now - timedelta(hours=2), B),
         )
+    alert = json.dumps({"event": "hookwise.customer_alert", "company_id": "ACME", "alert": {"Severity": "High"}})
+    if name == "fwd-dispatch-unresolvable":
+        # The target never resolves (.invalid): a retryable gaierror, or failed on the last attempt.
+        # The other rows end before any network I/O: bad target index, attempts used up,
+        # a stale destination generation, a stored payload that is not JSON.
+        cur.execute("UPDATE customer_webhook SET target_url = 'https://hookwise-unresolvable.invalid/hook?k=1', additional_urls = NULL WHERE id = %s", (FWD[0],))
+        stage_deliveries(cur, now, [
+            (1, FWD[0], 0, 1, alert, 0), (2, FWD[0], 0, 1, alert, 4), (3, FWD[0], 5, 1, alert, 0),
+            (4, FWD[0], 0, 1, alert, 5), (5, FWD[0], 0, 0, alert, 0), (6, FWD[0], 0, 1, "not json", 0),
+        ])
+    if name == "fwd-dispatch-rejected":
+        # Non-retryable ValueErrors: a private literal address, a name that resolves to loopback,
+        # a PagerDuty connector without a routing key; plus a disabled connector and a paused endpoint.
+        cur.execute("UPDATE customer_webhook SET target_url = 'https://10.0.0.5/hook', additional_urls = %s WHERE id = %s", (json.dumps(["https://localhost/hook"]), FWD[0]))
+        cur.execute("UPDATE customer_webhook SET pagerduty_routing_key = NULL WHERE id = %s", (FWD[2],))
+        stage_deliveries(cur, now, [
+            (1, FWD[0], 0, 1, alert, 0), (2, FWD[0], 1, 1, alert, 2), (3, FWD[2], 0, 3, alert, 0),
+            (4, FWD[1], 0, 1, alert, 0), (5, FWD[3], 0, 1, alert, 0),
+        ])
     if name == "verify-health":
         cur.execute("UPDATE webhook_config SET priority = 'Priority 9', timeout_alerts_enabled = true, customer_id_default = 'your_company_id' WHERE id = %s", (A,))
     conn.commit()

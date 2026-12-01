@@ -77,3 +77,4 @@ rust/harness/seed.sql
 rust/harness/redis-seed.json
 rust/harness/inputs.jsonl
 rust/harness/__pycache__/
+rust/harness/profile-out/
