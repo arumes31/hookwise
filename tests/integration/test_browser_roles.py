@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 
-from .stack import APP_PRELUDE, BASE_URL, requires_stack, run_python
+from .stack import BASE_URL, requires_stack, seed_local_users
 
 sync_api = pytest.importorskip("playwright.sync_api")
 
@@ -24,26 +24,7 @@ NAV_LINKS = 'nav[aria-label="Primary navigation"] a.nav-link[href^="/"]'
 @pytest.fixture(scope="module")
 def accounts() -> dict[str, str]:
     """Create local viewer, operator and admin accounts with a known password."""
-    run_python(
-        "hookwise-worker",
-        APP_PRELUDE
-        + f"""
-from werkzeug.security import generate_password_hash
-from hookwise.models import User
-with app.app_context():
-    for role in {list(ROLES)!r}:
-        user = User.query.filter_by(username=f"it-{{role}}").first() or User(username=f"it-{{role}}")
-        user.password_hash = generate_password_hash({PASSWORD!r})
-        user.role = role
-        user.auth_source = "local"
-        user.is_active = True
-        user.is_2fa_enabled = False
-        db.session.add(user)
-    db.session.commit()
-print("RESULT {{}}")
-""",
-    )
-    return {role: f"it-{role}" for role in ROLES}
+    return seed_local_users(PASSWORD, ROLES)
 
 
 @pytest.fixture(scope="module")
