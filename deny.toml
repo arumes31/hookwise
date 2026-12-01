@@ -23,6 +23,7 @@ allow = [
     "Unicode-3.0",
     "MPL-2.0",
     "CDLA-Permissive-2.0",
+    "BSL-1.0", # xxhash-rust, a dependency of redis 1.x
 ]
 confidence-threshold = 0.9
 
