@@ -24,9 +24,18 @@ export CW_CONNECT_TIMEOUT=2 CW_READ_TIMEOUT=5
 (cd rust/core && cargo build --example run_task 2>&1 | grep -E "^(error|warning)" -A8 | head -60)
 RUN_TASK=/src/rust/core/target/debug/examples/run_task
 
+# Every scenario resets the shared Postgres/Redis: a second check (another toolbox container in
+# the same compose project) would corrupt this one's state, so hold an advisory lock (it
+# survives the schema resets) and refuse to start while another check holds it.
+if [ "$(psql -tAc 'select pg_try_advisory_lock(7710)')" != t ]; then
+  echo "worker check: another worker check is using this database (compose project); use another -p" >&2
+  exit 2
+fi
+psql -qc 'select pg_advisory_lock(7710); select pg_sleep(86400)' >/dev/null 2>&1 &
+LOCK=$!
 python3 -I "$H/worker_stub.py" "$STUB_PORT" "$OUT/requests.log" &
 STUB=$!
-trap 'kill $STUB 2>/dev/null' EXIT
+trap 'kill $STUB $LOCK 2>/dev/null' EXIT
 sleep 1
 
 scenarios=${*:-$(python3 "$H/worker_scenarios.py" list)}
