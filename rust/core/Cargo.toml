@@ -11,7 +11,7 @@ path = "src/lib.rs"
 [dependencies]
 anyhow = "1"
 axum = { version = "0.8", features = ["macros"] }
-base64 = "0.22"
+base64 = "0.23"
 caseless = "0.2"
 unicode-normalization = "0.1"
 chrono = { version = "0.4", features = ["serde"] }
