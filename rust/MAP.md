@@ -75,8 +75,10 @@ Wave 6: ship
 - Server-issued cookies are wildcarded, so flows that need a cookie the server just set are unchecked (login, 2FA
   pending step, flashes after redirect, tenant-map undo, forwarding-test tokens, entra_flow). Read side: pre-sign
   mid-flow cookies in seed.py. Write side: decode Set-Cookie with Flask's serializer and compare the dict. Blocks wave 1.
-- Only one env profile is recorded: also GUI_BASIC_AUTH, GUI_TRUSTED_IPS, USE_PROXY, RBAC_ENFORCE=log|off, Entra on,
-  SESSION_COOKIE_SECURE default, FORCE_HTTPS. Check whether the tool supports several recordings per repo.
+- Env profiles: `rust/harness/profiles.sh` records and replays USE_PROXY, GUI_BASIC_AUTH, GUI_TRUSTED_IPS (with and
+  without proxy), RBAC_ENFORCE=log|off, FORCE_HTTPS (HTTPS_ORIGIN unset/matching/foreign) and rate limits with limiter
+  counters compared (cases in `rust/harness/profiles/`; recordings are not committed). Still open: Entra on,
+  SESSION_COOKIE_SECURE default.
 - Framework behaviour to pin: 405 + Allow, HEAD, OPTIONS, trailing-slash redirects, converter 404s, 413, malformed
   JSON, static conditional/Range requests. `--no-traps` is on.
 - db_state.py masks every timestamp as <ts>: classify instead (near now or not, aware or naive).
