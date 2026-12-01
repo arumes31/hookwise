@@ -11,6 +11,7 @@
 # dependencies are restated without it.
 services:
   hookwise-proxy:
+    image: ${HOOKWISE_IMAGE:-hookwise:local}
     container_name: !reset null
     ports: !override
       - "${HOOKWISE_IT_PORT:-5000}:5000"
@@ -27,6 +28,7 @@ services:
         condition: service_healthy
 
   hookwise-worker:
+    image: ${HOOKWISE_IMAGE:-hookwise:local}
     container_name: !reset null
     environment:
       - "CW_URL=http://cw-mock:8080/v4_6_release/apis/3.0"
@@ -41,6 +43,7 @@ services:
         condition: service_healthy
 
   hookwise-beat:
+    image: ${HOOKWISE_IMAGE:-hookwise:local}
     container_name: !reset null
     environment:
       - "CW_URL=http://cw-mock:8080/v4_6_release/apis/3.0"
@@ -55,6 +58,7 @@ services:
         condition: service_healthy
 
   hookwise-migrate:
+    image: ${HOOKWISE_IMAGE:-hookwise:local}
     environment:
       - "CW_URL=http://cw-mock:8080/v4_6_release/apis/3.0"
 
