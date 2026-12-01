@@ -116,26 +116,52 @@ fn field_value(item: &Json, fields: &[&str]) -> Option<String> {
         .find(|s| !s.is_empty())
 }
 
+/// `re.search(r"/incident2?/([^/?#]+)", url, re.IGNORECASE).group(1)`: leftmost match; under
+/// IGNORECASE `i` also matches `İ` and `ı` (no other letter of the pattern has a non-ASCII fold).
+fn incident_url_id(url: &str) -> Option<String> {
+    let cs: Vec<char> = url.chars().collect();
+    let ci = |c: char, lit: char| {
+        c.eq_ignore_ascii_case(&lit) || (lit == 'i' && matches!(c, '\u{130}' | '\u{131}'))
+    };
+    for start in 0..cs.len() {
+        if cs[start] != '/' {
+            continue;
+        }
+        let word = "incident";
+        let hit = word
+            .chars()
+            .enumerate()
+            .all(|(k, l)| cs.get(start + 1 + k).is_some_and(|&c| ci(c, l)));
+        if !hit {
+            continue;
+        }
+        let mut j = start + 1 + word.len();
+        if cs.get(j) == Some(&'2') && cs.get(j + 1) == Some(&'/') {
+            j += 1;
+        }
+        if cs.get(j) != Some(&'/') {
+            continue;
+        }
+        let id: String = cs[j + 1..]
+            .iter()
+            .take_while(|c| !matches!(c, '/' | '?' | '#'))
+            .collect();
+        if !id.is_empty() {
+            return Some(id);
+        }
+    }
+    None
+}
+
 fn incident_key(item: &Json) -> String {
     if let Some(id) = field_value(item, &INCIDENT_ID_FIELDS) {
         return format!("id:{id}").chars().take(255).collect();
     }
     for f in ["IncidentUrl", "incidentUrl", "Incident URL"] {
-        if let Some(url) = get(item, f).filter(|u| truthy(u)) {
-            let s = py_str(url);
-            let lower = s.to_lowercase();
-            for marker in ["/incident2/", "/incident/"] {
-                if let Some(pos) = lower.find(marker) {
-                    let rest = &s[pos + marker.len()..];
-                    let id: String = rest
-                        .chars()
-                        .take_while(|c| !matches!(c, '/' | '?' | '#'))
-                        .collect();
-                    if !id.is_empty() {
-                        return format!("url:{id}").chars().take(255).collect();
-                    }
-                }
-            }
+        if let Some(url) = get(item, f).filter(|u| truthy(u))
+            && let Some(id) = incident_url_id(&py_str(url))
+        {
+            return format!("url:{id}").chars().take(255).collect();
         }
     }
     let name = ["IncidentName", "Title"]
@@ -445,6 +471,21 @@ pub fn summary(tenant_key: &str, inc: &Incident) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn incident_url_like_python_re() {
+        let id = |s: &str| incident_url_id(s);
+        assert_eq!(id("https://x/Incident2/abc?x"), Some("abc".into()));
+        assert_eq!(id("https://x/INCIDENT/42#t"), Some("42".into()));
+        // Leftmost match wins, whichever spelling.
+        assert_eq!(id("/incident/a/incident2/b"), Some("a".into()));
+        // Empty id at one place: the search goes on.
+        assert_eq!(id("/incident//incident2/z"), Some("z".into()));
+        assert_eq!(id("/incident2x/q"), None);
+        // Lowercasing changes the length here (U+0130 -> 2 chars); used to slice off a boundary.
+        assert_eq!(id("\u{130}\u{130}/\u{130}ncident/7"), Some("7".into()));
+        assert_eq!(id("/\u{131}NCIDENT/8"), Some("8".into()));
+    }
 
     #[test]
     fn keys_and_hashes() {

@@ -1678,8 +1678,13 @@ pub async fn stage_customer_deliveries(
                 if exists.is_some() {
                     continue;
                 }
-                // A concurrent ingestion may already have persisted this alarm for this target.
-                insert_delivery(
+                // `with db.session.begin_nested(): ... except IntegrityError: continue`: a
+                // concurrent ingestion may already have persisted this alarm for this target, or
+                // the subscription may be gone; any integrity error only undoes this insert.
+                sqlx::query("SAVEPOINT stage_delivery")
+                    .execute(&mut *tx)
+                    .await?;
+                let inserted = insert_delivery(
                     tx,
                     hook.id_str(),
                     Some(log_id),
@@ -1688,11 +1693,30 @@ pub async fn stage_customer_deliveries(
                     hook.destination_generation.unwrap_or(1),
                     &payload,
                 )
-                .await?;
+                .await;
+                let end = match inserted {
+                    Ok(_) => "RELEASE SAVEPOINT stage_delivery",
+                    Err(e) if is_integrity_error(&e) => "ROLLBACK TO SAVEPOINT stage_delivery",
+                    Err(e) => return Err(e.into()),
+                };
+                sqlx::query(end).execute(&mut *tx).await?;
             }
         }
     }
     Ok(())
+}
+
+/// SQLAlchemy's IntegrityError: unique, foreign-key, not-null and check violations.
+fn is_integrity_error(e: &sqlx::Error) -> bool {
+    matches!(
+        e.as_database_error().map(|d| d.kind()),
+        Some(
+            sqlx::error::ErrorKind::UniqueViolation
+                | sqlx::error::ErrorKind::ForeignKeyViolation
+                | sqlx::error::ErrorKind::NotNullViolation
+                | sqlx::error::ErrorKind::CheckViolation
+        )
+    )
 }
 
 /// One `CustomerWebhookDelivery(...)` INSERT; false when the unique key already exists.
@@ -2032,9 +2056,15 @@ fn tls_config() -> Arc<tokio_rustls::rustls::ClientConfig> {
         std::sync::OnceLock::new();
     CONFIG
         .get_or_init(|| {
-            let roots = tokio_rustls::rustls::RootCertStore {
+            let mut roots = tokio_rustls::rustls::RootCertStore {
                 roots: webpki_roots::TLS_SERVER_ROOTS.to_vec(),
             };
+            // SSL_CERT_FILE / REQUESTS_CA_BUNDLE, as OpenSSL honoured them for urllib3.
+            let (added, ignored) =
+                roots.add_parsable_certificates(crate::netutil::extra_ca_certs().iter().cloned());
+            if ignored > 0 {
+                tracing::warn!("{ignored} extra CA certificate(s) ignored ({added} added)");
+            }
             let provider = Arc::new(tokio_rustls::rustls::crypto::ring::default_provider());
             let cfg = tokio_rustls::rustls::ClientConfig::builder_with_provider(provider)
                 .with_safe_default_protocol_versions()
@@ -2073,79 +2103,98 @@ pub async fn post_webhook(
         return Err(VALUE_ERROR);
     }
     let address = addresses[0];
-    let tcp = match tokio::time::timeout(
-        Duration::from_secs(5),
-        tokio::net::TcpStream::connect(address),
-    )
-    .await
-    {
-        Err(_) => return Err(send_err("ConnectTimeoutError")),
-        Ok(Err(_)) => return Err(send_err("NewConnectionError")),
-        Ok(Ok(s)) => s,
-    };
-    let server_name = tokio_rustls::rustls::pki_types::ServerName::try_from(lookup_host.clone())
-        .map_err(|_| send_err("SSLError"))?;
-    let connector = tokio_rustls::TlsConnector::from(tls_config());
-    let mut tls =
-        match tokio::time::timeout(Duration::from_secs(5), connector.connect(server_name, tcp))
-            .await
+    // urllib3 Timeout(connect=5, read=10) is per socket operation: 5 s for the TCP connect, the
+    // TLS handshake and the request write (the socket still has the connect timeout), 10 s per
+    // read. The whole exchange is also bounded by their sum, so a server dripping its response
+    // cannot hold a worker slot forever; that can only end during the read: ReadTimeoutError.
+    let exchange = async move {
+        let tcp = match tokio::time::timeout(
+            Duration::from_secs(5),
+            tokio::net::TcpStream::connect(address),
+        )
+        .await
         {
             Err(_) => return Err(send_err("ConnectTimeoutError")),
-            Ok(Err(_)) => return Err(send_err("SSLError")),
+            Ok(Err(_)) => return Err(send_err("NewConnectionError")),
             Ok(Ok(s)) => s,
         };
-    let mut all = headers.to_vec();
-    all.push(("Host".into(), host.clone()));
-    let target = if parts.split.path.is_empty() {
-        "/".to_string()
-    } else {
-        parts.split.path.clone()
-    };
-    let target = if parts.split.query.is_empty() {
-        target
-    } else {
-        format!("{target}?{}", parts.split.query)
-    };
-    tls.write_all(&request_bytes(&target, &all, body))
-        .await
-        .map_err(|_| send_err("ProtocolError"))?;
-    tls.flush().await.map_err(|_| send_err("ProtocolError"))?;
-    let mut head: Vec<u8> = Vec::new();
-    let mut buf = [0u8; 8192];
-    loop {
-        if let Some(end) = head.windows(4).position(|w| w == b"\r\n\r\n") {
-            let first = String::from_utf8_lossy(&head[..end])
-                .lines()
-                .next()
-                .unwrap_or("")
-                .to_string();
-            let mut it = first.splitn(3, ' ');
-            let (version, code) = (it.next().unwrap_or(""), it.next().unwrap_or(""));
-            let status: u16 = match (
-                version.starts_with("HTTP/"),
-                code.len() == 3,
-                code.parse::<u16>(),
-            ) {
-                (true, true, Ok(c)) if c >= 100 => c,
-                _ => return Err(send_err("ProtocolError")),
+        let server_name =
+            tokio_rustls::rustls::pki_types::ServerName::try_from(lookup_host.clone())
+                .map_err(|_| send_err("SSLError"))?;
+        let connector = tokio_rustls::TlsConnector::from(tls_config());
+        let mut tls =
+            match tokio::time::timeout(Duration::from_secs(5), connector.connect(server_name, tcp))
+                .await
+            {
+                Err(_) => return Err(send_err("ConnectTimeoutError")),
+                Ok(Err(_)) => return Err(send_err("SSLError")),
+                Ok(Ok(s)) => s,
             };
-            if status == 100 {
-                head.drain(..end + 4);
-                continue;
-            }
-            let _ = tls.shutdown().await;
-            return Ok(status);
-        }
-        if head.len() > 1 << 20 {
+        let mut all = headers.to_vec();
+        all.push(("Host".into(), host.clone()));
+        let target = if parts.split.path.is_empty() {
+            "/".to_string()
+        } else {
+            parts.split.path.clone()
+        };
+        let target = if parts.split.query.is_empty() {
+            target
+        } else {
+            format!("{target}?{}", parts.split.query)
+        };
+        let request = request_bytes(&target, &all, body);
+        let written = tokio::time::timeout(Duration::from_secs(5), async {
+            tls.write_all(&request).await?;
+            tls.flush().await
+        })
+        .await;
+        // A send timeout is an OSError there, which urllib3 reports as ProtocolError.
+        if !matches!(written, Ok(Ok(()))) {
             return Err(send_err("ProtocolError"));
         }
-        match tokio::time::timeout(Duration::from_secs(10), tls.read(&mut buf)).await {
-            Err(_) => return Err(send_err("ReadTimeoutError")),
-            Ok(Err(_)) | Ok(Ok(0)) => return Err(send_err("ProtocolError")),
-            Ok(Ok(n)) => head.extend_from_slice(&buf[..n]),
+        let mut head: Vec<u8> = Vec::new();
+        let mut buf = [0u8; 8192];
+        loop {
+            if let Some(end) = head.windows(4).position(|w| w == b"\r\n\r\n") {
+                let first = String::from_utf8_lossy(&head[..end])
+                    .lines()
+                    .next()
+                    .unwrap_or("")
+                    .to_string();
+                let mut it = first.splitn(3, ' ');
+                let (version, code) = (it.next().unwrap_or(""), it.next().unwrap_or(""));
+                let status: u16 = match (
+                    version.starts_with("HTTP/"),
+                    code.len() == 3,
+                    code.parse::<u16>(),
+                ) {
+                    (true, true, Ok(c)) if c >= 100 => c,
+                    _ => return Err(send_err("ProtocolError")),
+                };
+                if status == 100 {
+                    head.drain(..end + 4);
+                    continue;
+                }
+                let _ = tls.shutdown().await;
+                return Ok(status);
+            }
+            if head.len() > 1 << 20 {
+                return Err(send_err("ProtocolError"));
+            }
+            match tokio::time::timeout(Duration::from_secs(10), tls.read(&mut buf)).await {
+                Err(_) => return Err(send_err("ReadTimeoutError")),
+                Ok(Err(_)) | Ok(Ok(0)) => return Err(send_err("ProtocolError")),
+                Ok(Ok(n)) => head.extend_from_slice(&buf[..n]),
+            }
         }
-    }
+    };
+    tokio::time::timeout(EXCHANGE_LIMIT, exchange)
+        .await
+        .unwrap_or_else(|_| Err(send_err("ReadTimeoutError")))
 }
+
+/// connect 5 + TLS handshake 5 + write 5 + read 10 seconds.
+const EXCHANGE_LIMIT: Duration = Duration::from_secs(25);
 
 /// `DeliveryAttempt`: one claimed delivery and the destination snapshot it is sent to.
 #[derive(Debug, Clone)]
@@ -2421,24 +2470,25 @@ pub async fn dispatch_customer_deliveries(
     let mut outcomes = Vec::with_capacity(jobs.len());
     if jobs.len() > 1 {
         // Up to MAX_TARGETS requests in flight, results in job order (ThreadPoolExecutor.map).
+        // A JoinSet, so the sends are aborted when this future is dropped (soft or hard limit).
         let sem = Arc::new(tokio::sync::Semaphore::new(MAX_TARGETS));
-        let handles: Vec<_> = jobs
-            .iter()
-            .cloned()
-            .map(|job| {
-                let sem = sem.clone();
-                tokio::spawn(async move {
-                    let _permit = sem.acquire_owned().await;
-                    send_attempt(job).await
-                })
-            })
-            .collect();
+        let mut set = tokio::task::JoinSet::new();
+        for (i, job) in jobs.iter().cloned().enumerate() {
+            let sem = sem.clone();
+            set.spawn(async move {
+                let _permit = sem.acquire_owned().await;
+                (i, send_attempt(job).await)
+            });
+        }
         // In Python the soft limit lands in the dispatcher thread waiting on pool.map: the task
         // raises and no outcome is recorded (the claims stay "sending" until recovered).
         let waited = crate::worker::soft_limited(async {
-            for h in handles {
-                outcomes.push(h.await?);
+            let mut done: Vec<Option<Outcome>> = vec![None; jobs.len()];
+            while let Some(r) = set.join_next().await {
+                let (i, o) = r?;
+                done[i] = Some(o);
             }
+            outcomes.extend(done.into_iter().flatten());
             anyhow::Ok(())
         })
         .await;

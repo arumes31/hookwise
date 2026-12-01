@@ -241,7 +241,7 @@ async fn save(cx: &mut Ctx, rec: Option<Rec>) -> Result<Resp> {
                 } else {
                     let decimal = !slot.is_empty() && slot.chars().all(char::is_numeric);
                     match decimal.then(|| crate::pyint::parse_int(slot)).flatten() {
-                        Some(i) if (i as usize) < previous.len() && i >= 0 => Some(i as usize),
+                        Some(i) if i >= 0 && i < previous.len() as i128 => Some(i as usize),
                         _ => return Err(FwError::Value("Ungültige Zielauswahl.".into())),
                     }
                 };

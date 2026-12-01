@@ -176,10 +176,16 @@ impl App {
                 1,
             ))
             .context("database URL")?;
-        let redis =
-            redis::aio::ConnectionManager::new(redis::Client::open(config.redis_url.as_str())?)
-                .await
-                .context("connecting to Redis")?;
+        // Bounded waits, so a stalled Redis fails a call instead of hanging it (nothing blocking
+        // runs on this connection; the worker's BLMOVE has its own).
+        let redis = redis::aio::ConnectionManager::new_with_config(
+            redis::Client::open(config.redis_url.as_str())?,
+            redis::aio::ConnectionManagerConfig::new()
+                .set_connection_timeout(std::time::Duration::from_secs(5))
+                .set_response_timeout(std::time::Duration::from_secs(5)),
+        )
+        .await
+        .context("connecting to Redis")?;
         let mut globals: BTreeMap<&'static str, Value> = BTreeMap::new();
         let assets = static_assets.clone();
         globals.insert(

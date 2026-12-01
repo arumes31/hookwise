@@ -41,52 +41,59 @@ fn elapsed(start: std::time::Instant) -> Cell {
 pub fn sanitize_error(message: &str) -> String {
     let labels = ["authorization", "token", "password", "secret", "api"];
     let cs: Vec<char> = message.chars().collect();
-    let lower: Vec<char> = message.to_lowercase().chars().collect();
+    // re.IGNORECASE per char (no lowercased copy whose length could differ): ASCII folding plus
+    // the non-ASCII letters Python's re folds onto these ASCII ones.
+    let ci = |c: char, l: char| {
+        c.eq_ignore_ascii_case(&l)
+            || matches!(
+                (l, c),
+                ('i', '\u{130}' | '\u{131}') | ('s', '\u{17f}') | ('k', '\u{212a}')
+            )
+    };
+    let at = |i: usize, word: &str| {
+        word.chars()
+            .enumerate()
+            .all(|(k, l)| cs.get(i + k).is_some_and(|&c| ci(c, l)))
+    };
     let mut out = String::new();
     let mut i = 0;
     'outer: while i < cs.len() {
-        if lower.len() == cs.len() {
-            for l in labels {
-                let lc: Vec<char> = l.chars().collect();
-                if lower[i..].starts_with(&lc) {
-                    let mut j = i + lc.len();
-                    if l == "api" {
-                        // api[-_ ]?key
-                        if j < cs.len()
-                            && matches!(cs[j], '-' | '_' | ' ')
-                            && lower[j + 1..].starts_with(&['k', 'e', 'y'])
-                        {
-                            j += 1;
-                        }
-                        if !lower[j..].starts_with(&['k', 'e', 'y']) {
-                            continue;
-                        }
-                        j += 3;
-                    }
-                    let label_end = j;
-                    while j < cs.len() && crate::pystr::isspace(cs[j]) {
+        for l in labels {
+            if at(i, l) {
+                let mut j = i + l.len();
+                if l == "api" {
+                    // api[-_ ]?key
+                    if j < cs.len() && matches!(cs[j], '-' | '_' | ' ') && at(j + 1, "key") {
                         j += 1;
                     }
-                    if j < cs.len() && matches!(cs[j], ':' | '=') {
-                        let sep = cs[j];
-                        let mut k = j + 1;
-                        while k < cs.len() && crate::pystr::isspace(cs[k]) {
-                            k += 1;
-                        }
-                        let vstart = k;
-                        while k < cs.len()
-                            && !crate::pystr::isspace(cs[k])
-                            && !matches!(cs[k], ',' | ';')
-                        {
-                            k += 1;
-                        }
-                        if k > vstart {
-                            out.extend(&cs[i..label_end]);
-                            out.push(sep);
-                            out.push_str("***");
-                            i = k;
-                            continue 'outer;
-                        }
+                    if !at(j, "key") {
+                        continue;
+                    }
+                    j += 3;
+                }
+                let label_end = j;
+                while j < cs.len() && crate::pystr::isspace(cs[j]) {
+                    j += 1;
+                }
+                if j < cs.len() && matches!(cs[j], ':' | '=') {
+                    let sep = cs[j];
+                    let mut k = j + 1;
+                    while k < cs.len() && crate::pystr::isspace(cs[k]) {
+                        k += 1;
+                    }
+                    let vstart = k;
+                    while k < cs.len()
+                        && !crate::pystr::isspace(cs[k])
+                        && !matches!(cs[k], ',' | ';')
+                    {
+                        k += 1;
+                    }
+                    if k > vstart {
+                        out.extend(&cs[i..label_end]);
+                        out.push(sep);
+                        out.push_str("***");
+                        i = k;
+                        continue 'outer;
                     }
                 }
             }
@@ -1649,7 +1656,7 @@ async fn handle_body(
                 crate::pyjson::dumps(data, crate::pyjson::DUMPS)
             );
             if let Some(rca) = processing::call_llm(&prompt, None)
-                .await
+                .await?
                 .filter(|r| !r.is_empty())
             {
                 add_ticket_note_once(
@@ -2018,7 +2025,7 @@ async fn process_defender(
                 crate::pyjson::dumps(&inc.data, crate::pyjson::DUMPS)
             );
             if let Some(rca) = processing::call_llm(&prompt, None)
-                .await
+                .await?
                 .filter(|r| !r.is_empty())
             {
                 add_ticket_note_once(
@@ -2067,25 +2074,27 @@ pub async fn run_llm_rca(payload: &Json, template: Option<&str>) -> Json {
     let system = template
         .filter(|t| !t.is_empty())
         .unwrap_or(DEFAULT_SYSTEM_PROMPT);
-    match processing::call_llm(&prompt, Some(system))
-        .await
-        .filter(|r| !r.is_empty())
-    {
-        Some(r) => json!({"status": "ok", "rca": r}),
-        None => {
+    match processing::call_llm(&prompt, Some(system)).await {
+        Ok(Some(r)) if !r.is_empty() => json!({"status": "ok", "rca": r}),
+        Ok(_) => {
             json!({"status": "error", "rca": "LLM returned no response — check OLLAMA_HOST and model."})
+        }
+        Err(e) => {
+            tracing::error!("run_llm_rca task error: {}", e.message);
+            json!({"status": "error", "rca": format!("LLM error: {}", e.type_name)})
         }
     }
 }
 
 /// `run_llm_test(prompt)`.
 pub async fn run_llm_test(prompt: &str) -> Json {
-    match processing::call_llm(prompt, None)
-        .await
-        .filter(|r| !r.is_empty())
-    {
-        Some(r) => json!({"status": "success", "result": r}),
-        None => json!({"status": "error", "message": "LLM call failed or returned empty result"}),
+    match processing::call_llm(prompt, None).await {
+        Ok(Some(r)) if !r.is_empty() => json!({"status": "success", "result": r}),
+        Ok(_) => json!({"status": "error", "message": "LLM call failed or returned empty result"}),
+        Err(e) => {
+            tracing::error!("run_llm_test task error: {}", e.message);
+            json!({"status": "error", "message": format!("LLM error: {}", e.type_name)})
+        }
     }
 }
 
@@ -2098,6 +2107,11 @@ mod tests {
         assert_eq!(
             sanitize_error("401 Authorization: Basic abc, token=xyz; api-key = k1 x"),
             "401 Authorization:*** abc, token=***; api-key=*** x"
+        );
+        // Lowercasing U+0130 yields two chars; masking used to be skipped for the whole text.
+        assert_eq!(
+            sanitize_error("\u{130} TOKEN=abc PASSWORD: p \u{17f}ecret=s"),
+            "\u{130} TOKEN=*** PASSWORD:*** \u{17f}ecret=***"
         );
         assert_eq!(cw_company_tag("web #CW-ACME_1 down"), Some("ACME_1".into()));
         assert_eq!(cw_company_tag("#CW- x #CWB"), Some("B".into()));

@@ -413,6 +413,10 @@ pub async fn check_webhook_timeouts(app: &App) -> Json {
                 "status".into(),
                 json!(if failed > 0 { "partial_failed" } else { "ok" }),
             );
+            match completion_message(&summary) {
+                (true, m) => tracing::error!("{m}"),
+                (false, m) => tracing::info!("{m}"),
+            }
         }
         Err(e) => {
             summary.insert("status".into(), json!("failed"));
@@ -436,6 +440,39 @@ pub async fn check_webhook_timeouts(app: &App) -> Json {
     v
 }
 
+/// tasks.py's closing log line of a timeout check: (logged as error, message).
+fn completion_message(summary: &Map<String, Json>) -> (bool, String) {
+    let n = |k: &str| summary.get(k).and_then(Json::as_i64).unwrap_or(0);
+    if n("failed") > 0 {
+        let names: Vec<String> = summary
+            .get("failures")
+            .and_then(Json::as_array)
+            .into_iter()
+            .flatten()
+            .map(|f| format!("'{}'", f["name"].as_str().unwrap_or_default()))
+            .collect();
+        let msg = format!(
+            "Timeout check completed with {} failed endpoint(s): {}.",
+            n("failed"),
+            names.join(", ")
+        );
+        return (true, msg);
+    }
+    let updates = n("created") + n("repeated");
+    if updates > 0 {
+        (
+            false,
+            format!("Timeout check completed. Updated {updates} configuration(s)/ticket(s)."),
+        )
+    } else {
+        (
+            false,
+            "Timeout check completed. No alerts written; endpoints may be stale or pending repeat."
+                .into(),
+        )
+    }
+}
+
 fn bump(summary: &mut Map<String, Json>, k: &str) {
     let n = summary[k].as_i64().unwrap_or(0) + 1;
     summary.insert(k.into(), json!(n));
@@ -454,18 +491,22 @@ async fn timeouts_loop(
     )
     .fetch_all(&app.db)
     .await?;
-    let mut configs = Vec::new();
-    for id in &ids {
-        if let Some(h) = s.get_by_id("webhook_config", id).await? {
-            configs.push(h);
-        }
-    }
     tracing::info!(
         "Starting timeout check for {} endpoints with alerts enabled (run {run_id}).",
-        configs.len()
+        ids.len()
     );
-    for c in configs {
+    for id in &ids {
         bump(summary, "checked");
+        // A fresh session per endpoint: SQLAlchemy reloads each expired config lazily when the
+        // loop reaches it, so this reads the same values without reloading every config at each
+        // commit (that was quadratic in the number of endpoints).
+        *s = Session::new(&app.db);
+        let Some(c) = s.get_by_id("webhook_config", id).await? else {
+            return Err(TaskErr::new(
+                "ObjectDeletedError",
+                "Instance '<WebhookConfig>' has been deleted, or its row is otherwise not present.",
+            ));
+        };
         let name = s.str(c, "name").unwrap_or_default();
         let cid = s.id(c);
         let mut result = "not_due".to_string();
@@ -778,4 +819,38 @@ async fn check_one(
         s.commit().await?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn completion_lines_match_tasks_py() {
+        let summary = |v: Json| v.as_object().cloned().unwrap();
+        assert_eq!(
+            completion_message(&summary(
+                json!({"failed": 2, "failures": [{"name": "a"}, {"name": "b"}]})
+            )),
+            (
+                true,
+                "Timeout check completed with 2 failed endpoint(s): 'a', 'b'.".into()
+            )
+        );
+        assert_eq!(
+            completion_message(&summary(json!({"failed": 0, "created": 1, "repeated": 2}))),
+            (
+                false,
+                "Timeout check completed. Updated 3 configuration(s)/ticket(s).".into()
+            )
+        );
+        assert_eq!(
+            completion_message(&summary(json!({"failed": 0, "created": 0, "repeated": 0}))),
+            (
+                false,
+                "Timeout check completed. No alerts written; endpoints may be stale or pending repeat."
+                    .into()
+            )
+        );
+    }
 }

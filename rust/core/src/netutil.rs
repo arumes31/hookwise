@@ -2,6 +2,41 @@
 
 use std::net::IpAddr;
 
+use tokio_rustls::rustls::pki_types::CertificateDer;
+use tokio_rustls::rustls::pki_types::pem::PemObject;
+
+/// Extra TLS trust anchors on top of the bundled webpki roots: the PEM certificates in the files
+/// named by REQUESTS_CA_BUNDLE (requests) and SSL_CERT_FILE (Python's ssl module), when set.
+/// Read once; an unreadable file is logged and skipped.
+pub fn extra_ca_certs() -> &'static [CertificateDer<'static>] {
+    static CERTS: std::sync::LazyLock<Vec<CertificateDer<'static>>> =
+        std::sync::LazyLock::new(|| {
+            let mut out = Vec::new();
+            for var in ["REQUESTS_CA_BUNDLE", "SSL_CERT_FILE"] {
+                let Some(path) = std::env::var(var).ok().filter(|p| !p.is_empty()) else {
+                    continue;
+                };
+                match std::fs::read(&path) {
+                    Ok(pem) => {
+                        let certs = pem_certs(&pem);
+                        tracing::info!("{var}: {} CA certificate(s) from {path}", certs.len());
+                        out.extend(certs);
+                    }
+                    Err(e) => tracing::warn!("{var}: CA bundle {path} not read: {e}"),
+                }
+            }
+            out
+        });
+    &CERTS
+}
+
+/// The CERTIFICATE blocks of a PEM bundle (other blocks and broken ones are skipped).
+pub fn pem_certs(pem: &[u8]) -> Vec<CertificateDer<'static>> {
+    CertificateDer::pem_slice_iter(pem)
+        .filter_map(Result::ok)
+        .collect()
+}
+
 /// None when `range` is not a valid strict network (Python raises ValueError).
 pub fn parse_network(range: &str) -> Option<(IpAddr, u8)> {
     let (addr, prefix) = match range.split_once('/') {
@@ -68,6 +103,32 @@ pub fn ip_in_network(addr: IpAddr, range: &str) -> Option<bool> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const TEST_CA: &str = "-----BEGIN CERTIFICATE-----
+MIIBjDCCATOgAwIBAgIUBVo8+CDuHnuLBdw9Zvyv8LIKGFYwCgYIKoZIzj0EAwIw
+GzEZMBcGA1UEAwwQaG9va3dpc2UtdGVzdC1jYTAgFw0yNjEyMDExNDUzMThaGA8y
+MTI2MTEwNzE0NTMxOFowGzEZMBcGA1UEAwwQaG9va3dpc2UtdGVzdC1jYTBZMBMG
+ByqGSM49AgEGCCqGSM49AwEHA0IABMqYK8f9QsiF0IJ0+DXz2Mi5CO3n7AWirAq/
+zWnS87m2sFpUPmoDkvcazvQxdIUacPHUUP63n5Z4tWs4WHntOX6jUzBRMB0GA1Ud
+DgQWBBQp72sKVE8ibja6wQoPPb/c/C+9KDAfBgNVHSMEGDAWgBQp72sKVE8ibja6
+wQoPPb/c/C+9KDAPBgNVHRMBAf8EBTADAQH/MAoGCCqGSM49BAMCA0cAMEQCIF3C
+IAtjT/Rr7nnYyGX42EYp68t2qKgTDMaTQ8/1Q8OqAiAm2elIxFQJetBw+eUdHQid
+rhssueQEVz2EFJZeaXKSzA==
+-----END CERTIFICATE-----
+";
+
+    #[test]
+    fn ca_bundle_certificates_are_trust_anchors() {
+        let bundle = format!(
+            "# comment\n{TEST_CA}-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----\n{TEST_CA}"
+        );
+        let certs = pem_certs(bundle.as_bytes());
+        assert_eq!(certs.len(), 2);
+        let mut roots = tokio_rustls::rustls::RootCertStore::empty();
+        assert_eq!(roots.add_parsable_certificates(certs), (2, 0));
+        assert!(reqwest::Certificate::from_der(pem_certs(TEST_CA.as_bytes())[0].as_ref()).is_ok());
+        assert!(pem_certs(b"not a pem").is_empty());
+    }
 
     #[test]
     fn strict_networks() {
