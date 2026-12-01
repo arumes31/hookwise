@@ -50,10 +50,10 @@ fn gunicorn_scheme(allow: &str, peer: &str, headers: &[(&str, &str)]) -> Option<
     })
 }
 
-pub fn apply(cx: &mut Ctx) {
+/// `raw`: the request's header lines before joining; gunicorn checks scheme headers per line.
+pub fn apply(cx: &mut Ctx, raw: &axum::http::HeaderMap) {
     let allow = std::env::var("FORWARDED_ALLOW_IPS").unwrap_or_else(|_| "127.0.0.1,::1".into());
-    let headers: Vec<(&str, &str)> = cx
-        .headers
+    let headers: Vec<(&str, &str)> = raw
         .iter()
         .filter_map(|(k, v)| Some((k.as_str(), v.to_str().ok()?)))
         .collect();
@@ -116,6 +116,12 @@ mod tests {
             Some("http")
         );
         assert_eq!(gunicorn_scheme(d, "10.0.0.2", &xfp), None);
+        // Repeated lines are checked one by one (apply passes the unjoined headers).
+        let twice = [
+            ("x-forwarded-proto", "https"),
+            ("x-forwarded-proto", "https"),
+        ];
+        assert_eq!(gunicorn_scheme(d, "127.0.0.1", &twice), Some("https"));
         let ssl = [("x-forwarded-protocol", "ssl")];
         assert_eq!(
             gunicorn_scheme("10.0.0.0/8", "10.0.0.2", &ssl),

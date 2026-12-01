@@ -182,8 +182,8 @@ impl App {
             redis::aio::ConnectionManager::new(redis::Client::open(config.redis_url.as_str())?)
                 .await
                 .context("connecting to Redis")?;
-        // shortcut: only Redis URIs (redis://, rediss://, unix://) work as LIMITER_STORAGE_URI;
-        // flask-limiter's memory:// or redis+sentinel:// stop the start here. Upgrade if needed.
+        // shortcut: only redis:// and unix:// work as LIMITER_STORAGE_URI (no TLS feature);
+        // flask-limiter's memory://, rediss:// or redis+sentinel:// stop the start here.
         let limiter_redis = if config.limiter_storage == config.redis_url {
             redis.clone()
         } else {

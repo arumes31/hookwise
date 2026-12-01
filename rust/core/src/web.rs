@@ -145,7 +145,7 @@ impl Ctx {
             form_cache: Some(Vec::new()),
             deductions: Vec::new(),
         };
-        crate::proxyfix::apply(&mut cx);
+        crate::proxyfix::apply(&mut cx, &parts.headers);
         cx
     }
 
@@ -559,7 +559,7 @@ pub async fn handle(app: Arc<App>, req: axum::extract::Request) -> Response {
         form_cache: None,
         deductions: Vec::new(),
     };
-    crate::proxyfix::apply(&mut cx);
+    crate::proxyfix::apply(&mut cx, &parts.headers);
     let is_head = cx.method == Method::HEAD;
     let mut resp = cycle(&mut cx, body_fail).await;
     crate::views::ingest::deduct(&cx, resp.status).await;
@@ -569,7 +569,9 @@ pub async fn handle(app: Arc<App>, req: axum::extract::Request) -> Response {
 }
 
 /// The request body up to `limit` bytes: Err(413) beyond it (werkzeug's max_content_length
-/// stream), Err(400) when the client stops sending (werkzeug `ClientDisconnected`).
+/// stream), Err(400) when reading fails. Deviation (deliberate): under gunicorn an aborted
+/// chunked body raised `ClientDisconnected` (400), but an aborted Content-Length body ran the
+/// view on the truncated bytes; here both answer 400 so a partial body is never processed.
 async fn read_body(body: Body, limit: usize) -> std::result::Result<bytes::Bytes, u16> {
     let mut stream = body.into_data_stream();
     let mut buf = bytes::BytesMut::new();
@@ -1028,6 +1030,17 @@ mod tests {
         assert_eq!(url_unquote_plus("%+5%2"), "% 5%2");
         assert_eq!(url_unquote_path("/%C3%A4/%éx/%"), "/ä/%éx/%");
         assert_eq!(url_unquote_path("/%ff"), "/\u{fffd}");
+    }
+
+    #[tokio::test]
+    async fn body_read_failures() {
+        let ok = read_body(Body::from("abcd"), 4).await;
+        assert_eq!(ok.as_deref(), Ok(&b"abcd"[..]));
+        assert_eq!(read_body(Body::from("abcde"), 4).await, Err(413));
+        let chunks: Vec<std::result::Result<&'static str, std::io::Error>> =
+            vec![Ok("ab"), Err(std::io::Error::other("client went away"))];
+        let broken = Body::from_stream(futures_util::stream::iter(chunks));
+        assert_eq!(read_body(broken, 100).await, Err(400));
     }
 
     #[test]

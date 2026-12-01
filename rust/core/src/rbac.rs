@@ -711,6 +711,18 @@ pub async fn deny(cx: &mut Ctx, permission: &str) -> Result<Resp> {
 }
 
 /// `enforce_route_permission` as the before_request guard.
+/// Endpoints whose Python view carries `@requires(...)`.
+const REQUIRES_DECORATED: &[&str] = &[
+    "main.customer_webhooks",
+    "main.new_customer_webhook",
+    "main.edit_customer_webhook",
+    "main.reveal_customer_webhook_target",
+    "main.toggle_customer_webhook",
+    "main.customer_webhook_deliveries",
+    "main.clear_customer_webhook_history",
+    "main.test_customer_webhook",
+];
+
 pub async fn guard(cx: &mut Ctx) -> Result<Option<Resp>> {
     if cx.app.rbac_mode() == "off" {
         return Ok(None);
@@ -722,6 +734,11 @@ pub async fn guard(cx: &mut Ctx) -> Result<Option<Resp>> {
         return Ok(None);
     }
     if !cx.session.contains("user_id") {
+        return Ok(None);
+    }
+    // Views with `@requires` (`_hw_permission`) are skipped by the guard and checked by the
+    // decorator, which an automatic OPTIONS answer never calls.
+    if cx.method == axum::http::Method::OPTIONS && REQUIRES_DECORATED.contains(&endpoint) {
         return Ok(None);
     }
     let Some(perm) = route_permission(endpoint) else {

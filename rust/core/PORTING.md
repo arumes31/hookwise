@@ -35,10 +35,10 @@ harness-final:rust/research/<file>`, e.g. `contract-inventory.md`).
 | Rows | `db::all(&cx.app.db, sqlx::query("SELECT ...").bind(x)).await?` -> `Vec<db::Rec>`; `db::one(..)`. `Rec` keeps Python types: `rec.s("name")`, `rec.i(..)`, `rec.f(..)`, `rec.b(..)`, `rec.ts(..)`, `rec.get(..)` (a `Cell`). For templates `rec.value()` or `rec.value_with(vec![("tags", v)])` (attribute access, datetimes with `.isoformat()`) |
 | Template values from JSON | `minijinja::Value::from_serialize(&json)` |
 | Fernet columns | `crypto::{encrypt_string, decrypt_string, ensure_encrypted}` (the model validators call `ensure_encrypted` on assignment) |
-| Passwords | `crypto::{generate_password_hash, check_password_hash}` |
+| Passwords | in async code `crypto::{hash_password, verify_password}(..).await?` (scrypt on the blocking pool); the sync `crypto::{generate_password_hash, check_password_hash}` underneath |
 | Redis | `let mut r = cx.app.redis.clone();` with `redis::AsyncCommands`, the same key names and TTLs as Python |
 | A background job (Celery `task.delay(...)` in Python) | `jobs::enqueue(&cx.app.redis, "hookwise.task_name", args, kwargs).await` (task names as in tasks.py); `AsyncResult(id)`: `jobs::result` |
-| Rate limits | `limiter::{hit, test}` with `limiter::Limit::per(n, "minute")`, same key parts as flask-limiter |
+| Rate limits | `limiter::{try_hit, try_test}` with `limiter::Limit::per(n, "minute")`, same key parts as flask-limiter; a storage error propagates as flask-limiter re-raised it. `limiter::{hit, test}` fail open, only where Python wrapped the call in `try/except` (Basic auth) |
 | IP networks | `netutil::ip_in_network(addr, range)` (strict, like `ipaddress.ip_network`) |
 | URL parsing | `pyurl::urlsplit` |
 
