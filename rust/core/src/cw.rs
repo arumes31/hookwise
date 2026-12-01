@@ -980,7 +980,8 @@ fn positive_id(value: &Json, field: &str) -> Result<i64, CwError> {
 }
 
 /// urllib3 `Retry.parse_retry_after`: whole seconds, or an HTTP-date as seconds from `now`;
-/// never negative. None where urllib3 raises InvalidHeader (the backoff applies instead).
+/// never negative. None where urllib3 raises InvalidHeader; deviation: the backoff applies
+/// instead of failing the request.
 fn retry_after_secs(value: &str, now: f64) -> Option<f64> {
     let v = value.trim();
     if !v.is_empty() && v.bytes().all(|b| b.is_ascii_digit()) {

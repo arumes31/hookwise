@@ -97,8 +97,8 @@ pub fn routing_regex_matches(pattern: &str, value: &str) -> bool {
 /// PCRE2's match and depth limits (ADR-005), standing in for the `regex` module's 50 ms
 /// timeout. The crate has no builder option for them, so they go in as pattern start items,
 /// after the pattern's own ones (the last setting wins, so a stored `(*LIMIT_MATCH=...)` cannot
-/// raise them). Calibrated so `(a+)+$` on 100 000 characters gives up after ~35 ms, in line
-/// with the 50 ms timeout (test `catastrophic_pattern_gives_up`; 1M steps took 11 ms).
+/// raise them). Calibrated so `(a+)+$` on 100 000 characters gives up after ~15 ms (measured:
+/// 14 ms, 18 ms with a stored limit), well inside the 50 ms timeout (`catastrophic_pattern_gives_up`).
 const MATCH_LIMIT: u32 = 3_000_000;
 const DEPTH_LIMIT: u32 = 10_000;
 const CACHE_SIZE: usize = 64;
@@ -382,7 +382,8 @@ mod tests {
             assert!(!routing_regex_matches(pattern, &value), "{pattern}");
             let took = start.elapsed();
             eprintln!("{pattern}: {took:?}");
-            assert!(took < Duration::from_millis(500), "{pattern}: {took:?}");
+            // The old limit ordering let a stored (*LIMIT_MATCH=...) raise it to the library default (~360 ms).
+            assert!(took < Duration::from_millis(150), "{pattern}: {took:?}");
         }
         assert_eq!(
             with_limits("(*UCP)(*LIMIT_MATCH=9)(*SKIP)a"),

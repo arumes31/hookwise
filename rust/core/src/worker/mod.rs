@@ -503,6 +503,14 @@ pub async fn run_worker() -> anyhow::Result<()> {
     if let Err(e) = recover_orphans(&app.redis, &me, true).await {
         tracing::warn!("unfinished jobs not recovered: {e}");
     }
+    // Alive before the first pop, so no other worker's recovery takes this worker's jobs.
+    let mut r = app.redis.clone();
+    if let Err(e) = r
+        .set_ex::<_, _, ()>(format!("{ALIVE_PREFIX}{me}"), "1", HEARTBEAT_TTL)
+        .await
+    {
+        tracing::warn!("worker liveness not written: {e}");
+    }
     let hb = tokio::spawn(heartbeat(app.redis.clone(), me.clone()));
     let client = redis::Client::open(app.config.redis_url.as_str())?;
     let mut blocking: Option<redis::aio::MultiplexedConnection> = None;
@@ -589,7 +597,6 @@ pub async fn run_worker() -> anyhow::Result<()> {
         tracing::warn!("worker: jobs still running after {bound}s; they are re-queued");
     }
     hb.abort();
-    let mut r = app.redis.clone();
     if let Err(e) = requeue_list(&mut r, &processing).await {
         tracing::warn!("unfinished jobs left in {processing}: {e}");
     }
@@ -756,32 +763,35 @@ mod tests {
         let client = redis::Client::open(url).unwrap();
         let mut r = redis::aio::ConnectionManager::new(client).await.unwrap();
         let tag = uuid::Uuid::new_v4().to_string();
+        let job = |n: &str| format!("{n}-{tag}");
         let dead = format!("{PROCESSING_PREFIX}dead-{tag}");
         let alive = format!("{PROCESSING_PREFIX}alive-{tag}");
         let mine = format!("{PROCESSING_PREFIX}me-{tag}");
-        let _: () = r.del(jobs::QUEUE).await.unwrap();
         // Processing lists hold the newest job on the left (BLMOVE ... RIGHT LEFT).
-        let _: () = r.lpush(&dead, &["d1", "d2"]).await.unwrap();
-        let _: () = r.lpush(&alive, "a1").await.unwrap();
-        let _: () = r.lpush(&mine, "m1").await.unwrap();
+        let _: () = r.lpush(&dead, &[job("d1"), job("d2")]).await.unwrap();
+        let _: () = r.lpush(&alive, job("a1")).await.unwrap();
+        let _: () = r.lpush(&mine, job("m1")).await.unwrap();
         let _: () = r
             .set_ex(format!("{ALIVE_PREFIX}alive-{tag}"), "1", 30)
             .await
             .unwrap();
         let me = format!("me-{tag}");
-        assert_eq!(recover_orphans(&r, &me, false).await.unwrap(), 2);
-        assert_eq!(recover_orphans(&r, &me, true).await.unwrap(), 1);
+        // Other orphans in this Redis may be re-queued too; only this test's jobs are checked.
+        recover_orphans(&r, &me, false).await.unwrap();
+        let mine_left: usize = r.llen(&mine).await.unwrap();
+        assert_eq!(mine_left, 1, "own list untouched while running");
+        recover_orphans(&r, &me, true).await.unwrap();
         // Re-queued at the pop (right) end, the oldest orphan of a list popped first.
         let queue: Vec<String> = r.lrange(jobs::QUEUE, 0, -1).await.unwrap();
-        assert_eq!(queue, vec!["d2", "d1", "m1"]);
+        let ours: Vec<String> = queue.into_iter().filter(|j| j.ends_with(&tag)).collect();
+        assert_eq!(ours, vec![job("d2"), job("d1"), job("m1")]);
         let left: usize = r.llen(&alive).await.unwrap();
         assert_eq!(left, 1);
+        for j in ["d1", "d2", "m1"] {
+            let _: () = r.lrem(jobs::QUEUE, 1, job(j)).await.unwrap();
+        }
         let _: () = r
-            .del(&[
-                jobs::QUEUE.to_string(),
-                alive,
-                format!("{ALIVE_PREFIX}alive-{tag}"),
-            ])
+            .del(&[alive, format!("{ALIVE_PREFIX}alive-{tag}")])
             .await
             .unwrap();
     }
