@@ -1,5 +1,6 @@
 # Rust port map
-n**Status 2026-12-01: complete.** Every unit below is done; the Python app is removed (tag `python-oracle` keeps it). See HANDOFF.md and ADR-010.
+
+**Status 2026-12-01: complete.** Every unit below is done; the Python app is removed (tag `python-oracle` keeps it). See HANDOFF.md and ADR-010.
 
 Goal: replace the Python app (Flask web, Celery worker and beat, CLI) with one Rust binary, in place, with no data
 loss and no behaviour change (ADR-001..009 in [DECISIONS.md](DECISIONS.md)). Workflow:
