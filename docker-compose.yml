@@ -27,6 +27,7 @@ services:
       - "REDIS_PORT=6379"
       - "REDIS_PASSWORD=${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}"
       - "CELERY_BROKER_URL=redis://:${REDIS_PASSWORD}@redis:6379/0"
+      - "CELERY_CONCURRENCY=${CELERY_CONCURRENCY:-20}"
       - "DATABASE_URL=postgresql://${POSTGRES_USER:-hookwise}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-hookwise}"
       - "POSTGRES_USER=hookwise"
       - "POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}"
@@ -111,8 +112,8 @@ services:
     command: hookwise beat
     environment: *env
     healthcheck:
-      # Beat syncs its schedule file every 3 minutes while it keeps ticking; a
-      # file untouched for 7 minutes means no task is being dispatched anymore.
+      # Beat refreshes a Redis heartbeat key while it keeps ticking; a stale
+      # key means no task is being dispatched anymore.
       test: ["CMD", "hookwise", "healthcheck", "beat"]
       interval: 30s
       timeout: 5s
@@ -149,6 +150,9 @@ services:
     command: sh -c "hookwise migrate && hookwise bootstrap-admin"
     environment: *env
     depends_on:
+      # migrate refuses to run while the Python release's Celery queue in Redis holds jobs.
+      redis:
+        condition: service_healthy
       postgres:
         condition: service_healthy
 

@@ -15,7 +15,7 @@ Consequences: No mixed Python/Rust production deployment. The cutover is one rel
 
 ## ADR-002: Alembic owns the schema until cutover
 Status: accepted (2026-11-30)
-Context: The Postgres schema is managed by 38 Alembic migrations (`migrations/versions`).
+Context: The Postgres schema is managed by 37 Alembic migrations (`migrations/versions`).
 Decision: Rust reads and writes the existing schema unchanged. Alembic stays the migration tool until the
 Python code is removed; then migrations move to sqlx with the current Alembic head as the baseline.
 The Rust app refuses to start unless `alembic_version` equals the expected head.
@@ -51,10 +51,17 @@ Consequences: Fuzzy `(?e)` patterns and other regex-only syntax block cutover un
 ## ADR-006: Alembic migrations converted to sqlx SQL
 Status: accepted (2026-11-30). Refines ADR-002.
 Context: Installs below the latest Alembic head must still upgrade after Python is removed.
-Decision: Translate all Alembic revisions into plain-SQL migrations that the Rust binary applies, keeping the
-`alembic_version` table updated revision by revision, so any old install upgrades in place. CI proves that a fresh
-Rust-migrated schema equals the Alembic-migrated schema (`pg_dump --schema-only` diff) and that upgrading from each
-recorded revision works. The runtime DDL in rbac/schema_bridge.py is ported as-is.
+Decision: Translate all Alembic revisions into plain-SQL migrations that the Rust binary applies, keeping Alembic's
+`alembic_version` bookkeeping, so any old install upgrades in place. Like Alembic's env.py, one upgrade applies all
+pending revisions in a single transaction under the same advisory lock, so a failure leaves the database at the
+revision it started from. The two data migrations that need Fernet (a6c1d9e2f4b7, c8e3f1a2b5d6) are Rust steps.
+The runtime DDL in rbac/schema_bridge.py is ported as-is.
+Proof: before the Python code was removed, the harness `migrate-check` (tag `python-oracle`) showed the
+Rust-migrated schema and data equal Alembic's, fresh and from 13 intermediate revisions. CI now proves, against
+PostgreSQL (`rust/core/src/migrate.rs` tests): a fresh database migrates to head and is accepted, older and unknown
+revisions are refused, and a database at revision 21 with plaintext endpoint secrets, duplicate request ids and a
+legacy OTP seed upgrades to head with the values the Python migrations produce, while a refused seed rolls the whole
+upgrade back. CI no longer diffs the schema against Alembic.
 Consequences: Rust owns migrations after cutover; Alembic stays the reference until then.
 
 ## ADR-007: Same deployment surface, new internals
@@ -87,7 +94,7 @@ Consequences: Users stay logged in at cutover. The Celery-queue drain from ADR-0
 Context: rust-anything's per-function gate does not apply to a Flask app, but `app lift` accepts a hand-written unit crate
 (fmt, clippy, tests, no `todo!`). The Python app is the specification and is deleted last (ADR-001).
 Decision: done means: every endpoint answered by `rust/core` (fallback 0), `app lift` passed (591/591 recorded cases
-against the pure Rust binary with the original hidden), the worker check (20 task scenarios, Python vs Rust DB/Redis/outbound
+against the pure Rust binary with the original hidden), the worker check (21 task scenarios, Python vs Rust DB/Redis/outbound
 diff), migrate-check (fresh and 13 intermediate revisions, schema and data identical to Alembic), the Socket.IO check, the
 end-to-end stack smoke test, a cutover rehearsal on Python-written data, extra environment profiles, and the browser suite
 against both stacks. The last Python version is kept as git tag `python-oracle` (image built from it) for re-recording.

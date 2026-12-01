@@ -28,6 +28,32 @@ pub async fn prepare_database(app: &App) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// Refuses while the Python release's Celery queue (Redis db 0) still holds jobs: the Rust worker
+/// never reads them, so switching before rust/cutover.sh drained it would lose them.
+pub async fn ensure_celery_drained(app: &App) -> anyhow::Result<()> {
+    if std::env::var("HOOKWISE_IGNORE_CELERY_QUEUE")
+        .unwrap_or_default()
+        .to_lowercase()
+        == "true"
+    {
+        return Ok(());
+    }
+    let (queued, unacked): (u64, u64) = redis::pipe()
+        .llen("celery")
+        .hlen("unacked")
+        .query_async(&mut app.redis.clone())
+        .await
+        .map_err(|e| anyhow::anyhow!("cannot read the Celery queue from Redis: {e}"))?;
+    if queued > 0 || unacked > 0 {
+        anyhow::bail!(
+            "the Celery queue of the Python release still holds jobs (celery={queued}, unacked={unacked}); \
+             the Rust worker cannot run them. Switch with rust/cutover.sh, which drains the queue first, \
+             or set HOOKWISE_IGNORE_CELERY_QUEUE=true to start anyway (those jobs will never run)"
+        );
+    }
+    Ok(())
+}
+
 pub async fn migrate(app: &App) -> anyhow::Result<()> {
     crate::migrate::upgrade(&app.db).await
 }

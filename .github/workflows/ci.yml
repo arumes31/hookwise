@@ -55,10 +55,10 @@ jobs:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         persist-credentials: false
-    - name: Install the Rust toolchain
+    - name: Install the Rust toolchain (the Dockerfile builder's version)
       run: |
-        rustup toolchain install stable --profile minimal --component rustfmt,clippy
-        rustup default stable
+        rustup toolchain install 1.100 --profile minimal --component rustfmt,clippy
+        rustup default 1.100
 
     - name: Cache cargo registry and build output
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -86,13 +86,15 @@ jobs:
         DATABASE_URL: postgresql://hookwise:hookwise_pass@localhost:5432/hookwise_test
         REDIS_HOST: localhost
         TESTING: "true"
-      run: cargo test --manifest-path rust/core/Cargo.toml --locked
+      run: |
+        # A throwaway Fernet key for the data-migration test (migrate::tests).
+        ENCRYPTION_KEY=$(openssl rand -base64 32 | tr "+/" "-_") cargo test --manifest-path rust/core/Cargo.toml --locked
 
     - name: Build the binary
       run: cargo build --manifest-path rust/app/Cargo.toml --locked
 
     - name: Audit dependencies for known vulnerabilities
       run: |
-        cargo install cargo-audit --locked
+        cargo install cargo-audit --locked --version 0.23.0
         cargo audit --file rust/core/Cargo.lock
         cargo audit --file rust/app/Cargo.lock

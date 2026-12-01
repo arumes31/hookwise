@@ -5,7 +5,7 @@ State: the port is finished. HookWise is the Rust `hookwise` binary; the Python 
 harness and its 591 recordings, both removed from the branch to keep it small.
 
 Proof (all at `python-oracle` unless noted): 591/591 recorded cases against the lifted binary (fallback 0), ten
-environment profiles (`rust/harness/profiles.sh`), worker check 17/17, migrate-check (fresh + 13 revisions),
+environment profiles (`rust/harness/profiles.sh`), worker check 21/21, migrate-check (fresh + 13 revisions),
 socketio-check, two cutover rehearsals on Python-written data (13/13 checks; the regex gate refuses Python-only
 patterns), integration suite 7/7 on both stacks. After the removal: image builds, `stack_smoke.py` passes and the
 integration suite passes 7/7 against the final image.

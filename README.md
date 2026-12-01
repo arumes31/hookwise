@@ -831,7 +831,12 @@ the real Compose stack.
 
 Version 3 replaces the Python/Flask implementation with Rust under the same image, service
 names, port, environment variables and volumes. Data, signed-in sessions and stored secrets
-are kept. Run `HOOKWISE_IMAGE=<new image> sh rust/cutover.sh` from the deployment directory:
+are kept. First replace the compose file in the deployment directory with the new one
+(`docker-compose.yml` or `docker-compose.ghcr.yml` from this release; keep your `.env`), but
+do not just `docker compose up` with the new image: jobs still in the Celery queue would be
+lost. `hookwise migrate` and `hookwise worker` refuse to start while that queue holds jobs
+(override: `HOOKWISE_IGNORE_CELERY_QUEUE=true`; those jobs then never run). Only PostgreSQL is
+supported. Then run `HOOKWISE_IMAGE=<new image> sh rust/cutover.sh` from the deployment directory:
 it first checks, while Python keeps running, that every stored routing regex compiles
 under PCRE2 and matches the recent payloads exactly as the Python release did; then it stops
 intake, drains the Celery queue, backs up PostgreSQL, migrates and starts the new services,

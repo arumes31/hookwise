@@ -1,11 +1,11 @@
 //! The Alembic revisions in `migrations/versions` as plain SQL (ADR-006), applied with Alembic's own
 //! `alembic_version` bookkeeping, so a database at any revision made by the Python app upgrades in place
-//! and a fresh one ends up with the schema `flask db upgrade` builds (proved by `rust/harness/migrate-check.sh` at tag `python-oracle`).
+//! and a fresh one ends up with the schema `flask db upgrade` builds (proved by the harness migrate-check at tag `python-oracle`, ADR-006).
 
 use std::collections::HashSet;
 
 use anyhow::{Context, Result, anyhow, bail};
-use sqlx::{Connection, PgConnection, PgPool, Row};
+use sqlx::{PgConnection, PgPool, Row};
 
 /// The revision this code expects; `ensure_head` refuses any other (ADR-002).
 pub const HEAD: &str = "c7e9f1a3b5d7";
@@ -110,25 +110,29 @@ pub async fn ensure_head(db: &PgPool) -> Result<()> {
     }
 }
 
-/// Applies every revision after the current one, each in its own transaction, under env.py's advisory lock.
+/// Applies every revision after the current one in a single transaction under env.py's advisory
+/// lock, as Alembic did: a failing revision leaves the database at the revision it started from.
 pub async fn upgrade(db: &PgPool) -> Result<()> {
-    // A connection of its own: the session lock goes away with it, even when a revision fails.
-    let mut conn = PgConnection::connect_with(&db.connect_options()).await?;
-    sqlx::query("SELECT pg_advisory_lock($1)")
+    upgrade_to(db, HEAD).await
+}
+
+/// `upgrade` that stops after revision `target` (tests seed data at older revisions).
+async fn upgrade_to(db: &PgPool, target: &str) -> Result<()> {
+    let mut tx = db.begin().await?;
+    sqlx::query("SELECT pg_advisory_xact_lock($1)")
         .bind(LOCK_KEY)
-        .execute(&mut conn)
+        .execute(&mut *tx)
         .await?;
-    let current = heads(&mut conn).await?;
+    let current = heads(&mut tx).await?;
     let done = applied(&current)?;
     let mut table: bool = sqlx::query_scalar("SELECT to_regclass('alembic_version') IS NOT NULL")
-        .fetch_one(&mut conn)
+        .fetch_one(&mut *tx)
         .await?;
     for (rev, parents, sql) in REVISIONS {
         if done.contains(rev) {
             continue;
         }
         tracing::info!("Running upgrade {} -> {rev}", parents.join(", "));
-        let mut tx = conn.begin().await?;
         if !table {
             sqlx::raw_sql("CREATE TABLE alembic_version (version_num VARCHAR(32) NOT NULL, CONSTRAINT alembic_version_pkc PRIMARY KEY (version_num))")
                 .execute(&mut *tx)
@@ -153,13 +157,11 @@ pub async fn upgrade(db: &PgPool) -> Result<()> {
             .bind(*rev)
             .execute(&mut *tx)
             .await?;
-        tx.commit().await?;
+        if *rev == target {
+            break;
+        }
     }
-    sqlx::query("SELECT pg_advisory_unlock($1)")
-        .bind(LOCK_KEY)
-        .execute(&mut conn)
-        .await?;
-    conn.close().await?;
+    tx.commit().await?;
     Ok(())
 }
 
@@ -359,6 +361,117 @@ mod tests {
             upgrade(&db).await.is_err(),
             "unknown revision must not be upgraded"
         );
+
+        db.close().await;
+        sqlx::raw_sql(&format!("DROP DATABASE {name}"))
+            .execute(&admin)
+            .await
+            .unwrap();
+    }
+
+    /// Revision-21 data upgraded to head with the values the Python migrations give
+    /// (a6c1d9e2f4b7 `_encrypt_existing_secrets` and `_deduplicate_request_ids`, c8e3f1a2b5d6), in one
+    /// transaction. Needs Postgres (`DATABASE_URL`) and `ENCRYPTION_KEY`, as set in CI; skipped without them.
+    #[tokio::test]
+    async fn data_migrations_from_revision_21() {
+        let (Ok(url), Ok(key)) = (
+            std::env::var("DATABASE_URL"),
+            std::env::var("ENCRYPTION_KEY"),
+        ) else {
+            return;
+        };
+        let fernet = fernet::Fernet::new(&key).unwrap();
+        let admin = PgPool::connect(&url).await.unwrap();
+        let name = format!("hw_migrate_data_test_{}", std::process::id());
+        sqlx::raw_sql(&format!("DROP DATABASE IF EXISTS {name}"))
+            .execute(&admin)
+            .await
+            .unwrap();
+        sqlx::raw_sql(&format!("CREATE DATABASE {name}"))
+            .execute(&admin)
+            .await
+            .unwrap();
+        let opts: sqlx::postgres::PgConnectOptions = url.parse().unwrap();
+        let db = PgPool::connect_with(opts.database(&name)).await.unwrap();
+
+        upgrade_to(&db, "4bd1a6b2c3d4").await.unwrap();
+        assert_eq!(current(&db).await.unwrap().as_deref(), Some("4bd1a6b2c3d4"));
+        let long = "r".repeat(90);
+        sqlx::raw_sql(&format!(
+            r#"INSERT INTO webhook_config (id, name, bearer_token, hmac_secret) VALUES
+                 ('cfg-1', 'one', 'plain-token', 'plain-hmac'), ('cfg-2', 'two', 'token-2', NULL);
+               INSERT INTO webhook_log (id, config_id, request_id, payload, status, created_at) VALUES
+                 ('aaaaaaaa-1', 'cfg-1', '{long}', '{{}}', 'ok', '2026-01-01'),
+                 ('cccccccc-3', 'cfg-1', '{long}', '{{}}', 'ok', NULL),
+                 ('bbbbbbbb-2', 'cfg-1', '{long}', '{{}}', 'ok', '2026-01-02'),
+                 ('dddddddd-4', 'cfg-2', '{long}', '{{}}', 'ok', '2026-01-03'),
+                 ('ffffffff-6', 'cfg-1', 'short', '{{}}', 'ok', '2026-01-01'),
+                 ('eeeeeeee-5', 'cfg-1', 'short', '{{}}', 'ok', '2026-01-01');
+               INSERT INTO "user" (id, username, password_hash, otp_secret) VALUES
+                 ('u1', 'alice', 'x', 'JBSWY3DPEHPK3PXP'), ('u2', 'bob', 'x', 'not base32!');"#
+        ))
+        .execute(&db)
+        .await
+        .unwrap();
+
+        // c8e3f1a2b5d6 refuses the junk seed, so everything after revision 21 is rolled back.
+        let err = format!("{:#}", upgrade(&db).await.unwrap_err());
+        assert!(err.contains("not a valid legacy Base32 seed"), "{err}");
+        assert_eq!(current(&db).await.unwrap().as_deref(), Some("4bd1a6b2c3d4"));
+        let outbox: bool = sqlx::query_scalar("SELECT to_regclass('delivery_outbox') IS NOT NULL")
+            .fetch_one(&db)
+            .await
+            .unwrap();
+        assert!(!outbox, "revision a6c1d9e2f4b7 must be rolled back");
+        let token: String =
+            sqlx::query_scalar("SELECT bearer_token FROM webhook_config WHERE id = 'cfg-1'")
+                .fetch_one(&db)
+                .await
+                .unwrap();
+        assert_eq!(token, "plain-token");
+
+        sqlx::query(r#"UPDATE "user" SET otp_secret = NULL WHERE id = 'u2'"#)
+            .execute(&db)
+            .await
+            .unwrap();
+        upgrade(&db).await.unwrap();
+        ensure_head(&db).await.unwrap();
+
+        let decrypt = |v: &str| String::from_utf8(fernet.decrypt(v).unwrap()).unwrap();
+        let configs: Vec<(String, String, Option<String>)> =
+            sqlx::query_as("SELECT id, bearer_token, hmac_secret FROM webhook_config ORDER BY id")
+                .fetch_all(&db)
+                .await
+                .unwrap();
+        assert_eq!(decrypt(&configs[0].1), "plain-token");
+        assert_eq!(decrypt(configs[0].2.as_deref().unwrap()), "plain-hmac");
+        assert_eq!(decrypt(&configs[1].1), "token-2");
+        assert_eq!(configs[1].2, None);
+        let otp: String = sqlx::query_scalar(r#"SELECT otp_secret FROM "user" WHERE id = 'u1'"#)
+            .fetch_one(&db)
+            .await
+            .unwrap();
+        assert_eq!(decrypt(&otp), "JBSWY3DPEHPK3PXP");
+
+        // Python: f"{request_id[:75]}_dedup_{id[:8]}_{n}"[:100], n by created_at (NULL last), then id.
+        let r75 = "r".repeat(75);
+        let logs: Vec<(String, String)> =
+            sqlx::query_as("SELECT id, request_id FROM webhook_log ORDER BY id")
+                .fetch_all(&db)
+                .await
+                .unwrap();
+        let expected: Vec<(String, String)> = [
+            ("aaaaaaaa-1", long.clone()),
+            ("bbbbbbbb-2", format!("{r75}_dedup_bbbbbbbb_2")),
+            ("cccccccc-3", format!("{r75}_dedup_cccccccc_3")),
+            ("dddddddd-4", long.clone()),
+            ("eeeeeeee-5", "short".into()),
+            ("ffffffff-6", "short_dedup_ffffffff_2".into()),
+        ]
+        .into_iter()
+        .map(|(id, r)| (id.into(), r))
+        .collect();
+        assert_eq!(logs, expected);
 
         db.close().await;
         sqlx::raw_sql(&format!("DROP DATABASE {name}"))
