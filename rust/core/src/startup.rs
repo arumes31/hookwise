@@ -61,6 +61,7 @@ pub async fn migrate(app: &App) -> anyhow::Result<()> {
 /// Worker and beat start like the web app did (create_app): upgrade or require head first.
 pub async fn run_worker() -> anyhow::Result<()> {
     let app = crate::port::app().await;
+    ensure_celery_drained(&app).await?;
     prepare_database(&app).await?;
     crate::worker::run_worker().await
 }
