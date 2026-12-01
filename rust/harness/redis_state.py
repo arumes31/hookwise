@@ -63,15 +63,17 @@ def mask_session_ids(line: str, ids: set[str]) -> str:
     return line
 
 
-def app_keys(r: redis.Redis) -> list[bytes]:
-    keys = [k for k in r.scan_iter() if not k.decode().startswith(SKIP_PREFIXES)]
+def app_keys(r: redis.Redis, keep_limits: bool = False) -> list[bytes]:
+    skip = tuple(p for p in SKIP_PREFIXES if not (keep_limits and p == "LIMITS:"))
+    keys = [k for k in r.scan_iter() if not k.decode().startswith(skip)]
     return sorted(k for k in keys if k.decode() not in (CELERY_QUEUE, RUST_QUEUE))
 
 
 def dump(as_json: bool) -> None:
     r = client()
     state = {}
-    for key in app_keys(r):
+    # HARNESS_KEEP_LIMITS=1 (rate-limit profile): compare limiter counters too; never in the seed.
+    for key in app_keys(r, keep_limits=not as_json and os.environ.get("HARNESS_KEEP_LIMITS") == "1"):
         ttl = r.ttl(key)
         # A TenantMap undo snapshot (random name) lives 15 s: whether a later case still sees it
         # depends on timing, so only persistent (fixture) snapshots are compared.

@@ -80,3 +80,4 @@ rust/harness/__pycache__/
 
 # Database dumps written by rust/cutover.sh
 cutover-backup/
+rust/harness/profile-out/

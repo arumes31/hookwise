@@ -6,11 +6,14 @@
 # Python set (hash-seeded per process), so method lists are masked too.
 set -e
 cd /src
-python3 rust/harness/seed.py
+# profiles.sh seeds under the plain env itself (HARNESS_NO_SEED) and drops the ready request
+# where /health cannot answer 2xx (HARNESS_READY= under FORCE_HTTPS).
+[ -n "$HARNESS_NO_SEED" ] || python3 rust/harness/seed.py
 python3 rust/harness/gen_inputs.py
+READY=${HARNESS_READY-GET /health}
 rust-anything app record . --http --no-traps \
   --inputs rust/harness/inputs.jsonl \
-  --ready "GET /health" \
+  ${READY:+--ready "$READY"} \
   --db-reset "sh /src/rust/harness/reset.sh" --db-dump "sh /src/rust/harness/dump.sh" \
   --effects http --effect-env CW_URL=http-url --effect-env OLLAMA_HOST=http-url \
   --effect-response 'GET /service/boards=200 @rust/harness/fixtures/cw-boards.json' \

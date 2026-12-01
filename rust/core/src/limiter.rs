@@ -75,8 +75,36 @@ fn decorated(endpoint: &str) -> Option<(Limit, &'static [&'static str])> {
     }
 }
 
-/// The before_request check. The request filter (`header_whitelist`) reads the session first.
+/// Endpoints with `@limiter.limit`: flask-limiter checks them when the view is called, after
+/// every before_request handler (CSRF, FORCE_HTTPS, maintenance, RBAC), not in its own
+/// before_request; a request those handlers answer is not counted.
+fn decorated_view(endpoint: &str) -> bool {
+    endpoint == "main.dynamic_webhook" || decorated(endpoint).is_some()
+}
+
+/// The before_request check (undecorated endpoints only). For decorated ones flask-limiter
+/// still runs the request filter, whose session read adds `Vary: Cookie`.
 pub async fn check_request(cx: &mut Ctx) -> Result<Option<Resp>> {
+    match cx.endpoint {
+        Some(e) if !decorated_view(e) => check(cx).await,
+        Some(_) => {
+            cx.session.contains("user_id");
+            Ok(None)
+        }
+        None => Ok(None),
+    }
+}
+
+/// The view-call check of decorated endpoints, run after the before_request chain.
+pub async fn check_view(cx: &mut Ctx) -> Result<Option<Resp>> {
+    match cx.endpoint {
+        Some(e) if decorated_view(e) => check(cx).await,
+        _ => Ok(None),
+    }
+}
+
+/// The request filter (`header_whitelist`) reads the session first.
+async fn check(cx: &mut Ctx) -> Result<Option<Resp>> {
     let Some(endpoint) = cx.endpoint else {
         return Ok(None);
     };
@@ -103,11 +131,12 @@ pub async fn check_request(cx: &mut Ctx) -> Result<Option<Resp>> {
     }
     let ip = cx.remote_addr.clone();
     let mut ok = true;
-    if let Some((limit, methods)) = decorated(endpoint) {
-        if methods.is_empty() || methods.contains(&cx.method.as_str()) {
-            ok &= hit(cx, limit, &[&ip, endpoint]).await;
-        }
+    let decorated = decorated(endpoint)
+        .filter(|(_, methods)| methods.is_empty() || methods.contains(&cx.method.as_str()));
+    if let Some((limit, _)) = decorated {
+        ok &= hit(cx, limit, &[&ip, endpoint]).await;
     } else {
+        // Undecorated, or every decorated limit is method-exempt (GET /login): the defaults.
         for limit in DEFAULTS {
             ok &= hit(cx, limit, &[&ip, endpoint]).await;
         }

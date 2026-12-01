@@ -3,6 +3,9 @@
 # Rust worker (examples/run_task), from the same fixture, and diff the DB, Redis and outbound
 # requests they leave behind. Run in the harness toolbox:
 #   docker compose -p hw-worker -f rust/harness/compose.yml run --rm -T toolbox sh rust/harness/worker-check.sh [scenario...]
+# fwd-dispatch-*: hookwise.dispatch_customer_webhooks on staged deliveries. A delivery that
+# reaches a receiver is not covered: targets must be https on port 443 resolving only to public
+# addresses with a certificate from the public roots, which no local sink can satisfy.
 set -e
 cd /src
 H=/src/rust/harness
