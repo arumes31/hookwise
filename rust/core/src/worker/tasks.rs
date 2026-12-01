@@ -938,10 +938,8 @@ async fn process_webhook_inner(
         s.set(a, "retry_interval_seconds", Cell::Float(countdown));
     }
     s.commit().await?;
-    // Celery's Task.retry raises the original exception once retries would exceed max_retries=5.
-    if retries + 1 > 5 {
-        return Ok(Outcome::Failed(exc));
-    }
+    // Deviation from Python (ADR-010): Celery's max_retries=5 stopped retrying silently and left the log
+    // in `retrying` when "Maximum attempts" was above 6; the endpoint's bounded policy (max 20) decides now.
     Ok(Outcome::Retry(countdown))
 }
 

@@ -706,14 +706,30 @@ async fn delete_logs(cx: &Ctx, ids: Option<&[String]>) -> Result<()> {
 
 pub async fn delete_log(cx: &mut Ctx) -> Result<Resp> {
     crate::auth_required!(cx);
+    // Deviation from Python (ADR-010): deletes need history:delete even with RBAC_ENFORCE=log|off, and are audited.
+    if let Some(r) = missing_permission(cx).await? {
+        return Ok(r);
+    }
     let log = get_log(cx, cx.view_arg("log_id")).await?;
-    delete_logs(cx, Some(&[log.id()])).await?;
+    let (id, config_id) = (log.id(), log.s("config_id").map(str::to_string));
+    delete_logs(cx, Some(std::slice::from_ref(&id))).await?;
+    crate::auth::audit(
+        cx,
+        "delete_log",
+        config_id.as_deref(),
+        &format!("Deleted log {id}"),
+    )
+    .await?;
     Ok(Resp::json(200, &json!({"status": "success"})))
 }
 
 pub async fn delete_all_logs(cx: &mut Ctx) -> Result<Resp> {
     crate::auth_required!(cx);
+    if let Some(r) = missing_permission(cx).await? {
+        return Ok(r);
+    }
     delete_logs(cx, None).await?;
+    crate::auth::audit(cx, "delete_all_logs", None, "Deleted all logs").await?;
     Ok(Resp::json(
         200,
         &json!({"status": "success", "message": "All logs deleted"}),
@@ -740,6 +756,9 @@ fn request_json(cx: &Ctx) -> Result<std::result::Result<Json, Resp>> {
 
 pub async fn bulk_delete_logs(cx: &mut Ctx) -> Result<Resp> {
     crate::auth_required!(cx);
+    if let Some(r) = missing_permission(cx).await? {
+        return Ok(r);
+    }
     let body = match request_json(cx)? {
         Ok(b) => b,
         Err(r) => return Ok(r),
@@ -773,6 +792,8 @@ pub async fn bulk_delete_logs(cx: &mut Ctx) -> Result<Resp> {
         }
     }
     delete_logs(cx, Some(&ids)).await?;
+    let details = format!("Deleted {} logs", ids.len());
+    crate::auth::audit(cx, "bulk_delete_logs", None, &details).await?;
     Ok(Resp::json(200, &json!({"status": "success"})))
 }
 

@@ -285,19 +285,23 @@ fn decrypt_with(f: &fernet::Fernet, raw: &[u8]) -> Option<Vec<u8>> {
 }
 
 /// `parse_backup`.
+/// A plaintext (unauthenticated JSON) backup rather than a Fernet token.
+pub fn is_plaintext(raw: &[u8]) -> bool {
+    // bytes.lstrip(): space, \t, \n, \r, \x0b, \x0c.
+    let start = raw
+        .iter()
+        .position(|b| !matches!(b, b' ' | b'\t' | b'\n' | b'\r' | 0x0b | 0x0c))
+        .unwrap_or(raw.len());
+    matches!(raw.get(start), Some(b'[' | b'{'))
+}
+
 pub fn parse_backup_with(f: &fernet::Fernet, raw: &[u8]) -> R<Map<String, Json>> {
     if raw.is_empty() || raw.len() > MAX_BACKUP_BYTES {
         return invalid("Backup is empty or exceeds 5 MiB");
     }
     let auth_failed =
         || RestoreErr::Invalid("Backup authentication or JSON validation failed".into());
-    // bytes.lstrip(): space, \t, \n, \r, \x0b, \x0c.
-    let start = raw
-        .iter()
-        .position(|b| !matches!(b, b' ' | b'\t' | b'\n' | b'\r' | 0x0b | 0x0c))
-        .unwrap_or(raw.len());
-    let trimmed = &raw[start..];
-    let document = if trimmed.starts_with(b"[") || trimmed.starts_with(b"{") {
+    let document = if is_plaintext(raw) {
         let text = std::str::from_utf8(raw).map_err(|_| auth_failed())?;
         let decoded = pyjson::loads(text).map_err(|_| auth_failed())?;
         if decoded.is_array() {
@@ -1344,6 +1348,14 @@ mod tests {
 
     /// The record/replay harness's test-only key (tag python-oracle), also used to make the Python fixture.
     const KEY: &str = "Vd1u5n0dYc9c0b9zHq8m2tM1kq3iYp4x7l7s9oGm8aE=";
+
+    #[test]
+    fn plaintext_backups_are_recognised() {
+        assert!(is_plaintext(b" \n[{}]"));
+        assert!(is_plaintext(b"\x0c{\"version\": 2}"));
+        assert!(!is_plaintext(b"gAAAAABk"));
+        assert!(!is_plaintext(b"   "));
+    }
 
     /// Explicit nulls on new rows keep the column defaults, as SQLAlchemy's INSERT does
     /// (skipped without DATABASE_URL and ENCRYPTION_KEY; migrates the database to head).

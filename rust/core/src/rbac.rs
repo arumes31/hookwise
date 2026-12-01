@@ -149,7 +149,6 @@ const PUBLIC: &[&str] = &[
     "main.logout",
     "main.health",
     "main.readyz",
-    "main.metrics",
     "main.favicon_ico",
     "main.dynamic_webhook",
     "main.maintenance_mode_page",
@@ -178,7 +177,9 @@ pub fn route_permission(endpoint: &str) -> Option<&'static str> {
         | "main.get_stats"
         | "main.get_stats_history"
         | "main.activity_stream"
-        | "main.get_activity_history" => "dashboard:read",
+        | "main.get_activity_history"
+        // Deviation from Python (ADR-010): /metrics needed only a login.
+        | "main.metrics" => "dashboard:read",
         "main.webhooks"
         | "main.webhook_detail"
         | "main.webhook_detail_json"

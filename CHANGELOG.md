@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Security
+- Deleting history needs `history:delete` even with `RBAC_ENFORCE=log` or `off`, and is audited.
+- `/metrics` needs `dashboard:read` (every built-in role has it); before, any signed-in account could read it.
+- Restoring a plaintext (unencrypted JSON) backup also needs `endpoint:write` and `secret:rotate`.
+- Creating a user ignores a free-form `role` field (the legacy role follows the assigned roles), refuses unknown
+  role keys with 400 and passwords shorter than 8 characters.
+
+### Fixed
+- A delivery whose endpoint allows more than 6 attempts now retries up to that number and then goes to the
+  dead-letter queue; before it stopped after 6 and stayed in `retrying`.
+
 ### Changed
 - **Rewritten in Rust (in-place replacement).** The Flask web app, Celery worker and beat,
   Flask-SocketIO live feed and Flask CLI are replaced by one `hookwise` binary

@@ -452,6 +452,19 @@ pub async fn restore_config(cx: &mut Ctx) -> Result<Resp> {
         ));
     };
     let raw = &upload.data[..upload.data.len().min(MAX_BACKUP_BYTES + 1)];
+    // Deviation from Python (ADR-010): an unauthenticated plaintext backup can rewrite endpoint
+    // authentication, so it needs the permissions that do that directly, not settings:write alone.
+    if backups::is_plaintext(raw) {
+        let perms = crate::rbac::current_permissions(cx).await?;
+        for p in ["endpoint:write", "secret:rotate"] {
+            if !perms.contains(p) {
+                return Ok(Resp::json(
+                    403,
+                    &json!({"error": format!("Missing permission: {p}"), "required": p}),
+                ));
+            }
+        }
+    }
     let outcome: std::result::Result<(usize, bool), RestoreErr> = async {
         let document = backups::parse_backup(raw)?;
         let mut tx = cx.app.db.begin().await?;

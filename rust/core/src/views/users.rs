@@ -509,16 +509,28 @@ async fn user_create(cx: &mut Ctx) -> R<Resp> {
         return Ok(error(400, "upn is required for Entra users"));
     }
     let password = match d.get("password") {
+        // Deviation from Python (ADR-010): the same minimum length as setting a password later.
+        Some(Json::String(s)) if !s.is_empty() && s.chars().count() < 8 => {
+            return Ok(error(400, "Password needs at least 8 characters."));
+        }
         Some(Json::String(s)) if !s.is_empty() => s.clone(),
         Some(v) if truthy(v) => return Err(crash("password is not a string")),
         _ => user_sessions::token_urlsafe(32),
     };
     let roles = str_list(&d, "roles")?;
-    let role = match d.get("role") {
-        Some(Json::String(s)) if !s.is_empty() => s.clone(),
-        Some(v) if truthy(v) => return Err(crash("role is not a string")),
-        _ => legacy_role(&roles).to_string(),
-    };
+    // Deviation from Python (ADR-010): the legacy role column always follows the assignments (a free-form
+    // `role` could grant admin through the legacy fallback without any assignment), and unknown keys are refused.
+    if rbac::schema_ready() {
+        let unique: std::collections::HashSet<&String> = roles.iter().collect();
+        let known: i64 = sqlx::query_scalar("SELECT count(*) FROM rbac_role WHERE key = ANY($1)")
+            .bind(&roles)
+            .fetch_one(&cx.app.db)
+            .await?;
+        if known as usize != unique.len() {
+            return Ok(error(400, "unknown role"));
+        }
+    }
+    let role = legacy_role(&roles).to_string();
     let by = granted_by(cx);
     let id = new_id();
     let mut tx = cx.app.db.begin().await?;
