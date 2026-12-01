@@ -103,9 +103,7 @@ impl Serializer {
         let ts = ts_bytes
             .iter()
             .fold(0u64, |acc, b| (acc << 8) | u64::from(*b));
-        if let Some(max) = max_age
-            && now.saturating_sub(ts) > max
-        {
+        if !age_ok(ts, max_age, now) {
             return None;
         }
         let (compressed, payload) = match payload.strip_prefix('.') {
@@ -294,14 +292,12 @@ impl Codec {
         let (json, ts) = s
             .loads(token, None, now_secs())
             .ok_or("The CSRF token is invalid.")?;
-        if let Some(max) = max_age
-            && now_secs().saturating_sub(ts) > max
-        {
+        if !age_ok(ts, max_age, now_secs()) {
             return Err("The CSRF token has expired.");
         }
         let value: Value = serde_json::from_str(&json).map_err(|_| "The CSRF token is invalid.")?;
         let given = value.as_str().ok_or("The CSRF token is invalid.")?;
-        if hmac_eq(given.as_bytes(), raw.as_bytes()) {
+        if crate::crypto::constant_eq(given.as_bytes(), raw.as_bytes()) {
             Ok(())
         } else {
             Err("The CSRF tokens do not match.")
@@ -309,8 +305,10 @@ impl Codec {
     }
 }
 
-fn hmac_eq(a: &[u8], b: &[u8]) -> bool {
-    a.len() == b.len() && a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
+/// itsdangerous `TimestampSigner.unsign(max_age=...)`: SignatureExpired when the age is above
+/// `max_age` or below zero (a timestamp from the future).
+fn age_ok(ts: u64, max_age: Option<u64>, now: u64) -> bool {
+    max_age.is_none_or(|max| ts <= now && now - ts <= max)
 }
 
 #[cfg(test)]
@@ -346,5 +344,17 @@ mod tests {
         let python = Serializer::new("k", "cookie-session", Derivation::Hmac);
         let made = python.dumps(r#"{"a":1}"#, 1_700_000_000);
         assert_eq!(&made[..made.find('.').unwrap()], "eyJhIjoxfQ");
+    }
+
+    #[test]
+    fn future_timestamps_expire_like_itsdangerous() {
+        let s = Serializer::new("k", "cookie-session", Derivation::Hmac);
+        let now = 1_700_000_000;
+        let ok = s.dumps(r#"{"a":1}"#, now - 10);
+        assert!(s.loads(&ok, Some(60), now).is_some());
+        assert!(s.loads(&ok, Some(5), now).is_none());
+        let future = s.dumps(r#"{"a":1}"#, now + 1);
+        assert!(s.loads(&future, Some(60), now).is_none());
+        assert!(s.loads(&future, None, now).is_some()); // no max_age: no age check
     }
 }

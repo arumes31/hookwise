@@ -10,7 +10,7 @@ use std::time::Duration;
 use axum::body::Body;
 use axum::extract::Request;
 use axum::response::{IntoResponse, Response};
-use serde_json::{Value as Json, json};
+use serde_json::Value as Json;
 use socketioxide::SocketIo;
 use socketioxide::extract::SocketRef;
 use socketioxide::handler::ConnectHandler;
@@ -115,8 +115,16 @@ async fn authorize(
     if !crate::auth::client_ip_trusted(&cx.remote_addr) {
         return None;
     }
-    if !cx.session.contains("user_id") || !crate::user_sessions::ensure(&mut cx).await {
+    if !cx.session.contains("user_id") {
         return None;
+    }
+    match crate::user_sessions::ensure(&mut cx).await {
+        Ok(true) => {}
+        Ok(false) => return None,
+        Err(e) => {
+            tracing::error!("Live feed authorisation failed; refusing connection: {e:#}");
+            return None;
+        }
     }
     if !crate::rbac::has_permission(&mut cx, "dashboard:read")
         .await
@@ -158,7 +166,7 @@ async fn connection_room(app: &App, c: &Conn) -> anyhow::Result<Option<&'static 
     }
     let mut r = app.redis.clone();
     if let Some(sid) = &c.session_id
-        && crate::user_sessions::session_revoked(&mut r, sid).await
+        && crate::user_sessions::session_revoked(&mut r, sid).await?
     {
         return Ok(None);
     }
@@ -168,7 +176,7 @@ async fn connection_room(app: &App, c: &Conn) -> anyhow::Result<Option<&'static 
         c.session_id.as_deref(),
         c.started_at,
     )
-    .await
+    .await?
     {
         return Ok(None);
     }
@@ -250,13 +258,20 @@ async fn forward_events(app: Arc<App>, io: SocketIo) {
             pubsub.subscribe(crate::live::CHANNEL).await?;
             let mut stream = pubsub.on_message();
             while let Some(msg) = futures_util::StreamExt::next(&mut stream).await {
-                let raw: String = msg.get_payload()?;
-                let Ok(mut event) = serde_json::from_str::<Json>(&raw) else {
+                // A bad message is skipped; it must not end the subscription.
+                let raw: String = match msg.get_payload() {
+                    Ok(raw) => raw,
+                    Err(e) => {
+                        tracing::warn!("unreadable live event skipped: {e}");
+                        continue;
+                    }
+                };
+                let Some((full, redacted)) = live_event(&raw) else {
+                    tracing::warn!("live event that is not a JSON object skipped");
                     continue;
                 };
-                let _ = io.to(LIVE_PAYLOAD_ROOM).emit("new_log", &event).await;
-                event["payload"] = Json::Null;
-                let _ = io.to(LIVE_ROOM).emit("new_log", &event).await;
+                let _ = io.to(LIVE_PAYLOAD_ROOM).emit("new_log", &full).await;
+                let _ = io.to(LIVE_ROOM).emit("new_log", &redacted).await;
             }
             Ok(())
         }
@@ -266,6 +281,17 @@ async fn forward_events(app: Arc<App>, io: SocketIo) {
         }
         tokio::time::sleep(Duration::from_secs(1)).await;
     }
+}
+
+/// A `hookwise:live` message as (event for payload readers, event without the payload); None
+/// for anything that is not a JSON object.
+fn live_event(raw: &str) -> Option<(Json, Json)> {
+    let full = serde_json::from_str::<Json>(raw)
+        .ok()
+        .filter(Json::is_object)?;
+    let mut redacted = full.clone();
+    redacted["payload"] = Json::Null;
+    Some((full, redacted))
 }
 
 /// python-engineio's origin check: unset SOCKETIO_ALLOWED_ORIGINS means the page's own origin.
@@ -338,7 +364,17 @@ pub async fn handle(app: Arc<App>, req: Request) -> Response {
     }
 }
 
-#[allow(dead_code)]
-fn _event_shape() -> Json {
-    json!({"timestamp": "", "message": "", "level": "info", "config_name": "System", "payload": null, "ticket_id": null})
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    #[test]
+    fn live_events_skip_non_objects() {
+        for raw in ["[1]", "\"x\"", "null", "3", "not json"] {
+            assert!(super::live_event(raw).is_none(), "{raw}");
+        }
+        let (full, redacted) = super::live_event(r#"{"message":"m","payload":{"a":1}}"#).unwrap();
+        assert_eq!(full["payload"], json!({"a": 1}));
+        assert_eq!(redacted, json!({"message": "m", "payload": null}));
+    }
 }

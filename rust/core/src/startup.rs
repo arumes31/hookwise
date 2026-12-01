@@ -25,7 +25,15 @@ pub async fn prepare_database(app: &App) -> anyhow::Result<()> {
     {
         crate::cli::init_admin(app, false).await?;
     }
+    rbac_bootstrap(app).await;
     Ok(())
+}
+
+/// `_register_rbac`: after the upgrade, so a fresh database gets its RBAC tables first.
+pub async fn rbac_bootstrap(app: &App) {
+    if let Err(e) = crate::rbac::bootstrap(&app.db).await {
+        tracing::error!("RBAC-Bootstrap fehlgeschlagen; Legacy-Fallback aktiv: {e:#}");
+    }
 }
 
 pub async fn migrate(app: &App) -> anyhow::Result<()> {
@@ -34,13 +42,13 @@ pub async fn migrate(app: &App) -> anyhow::Result<()> {
 
 /// Worker and beat start like the web app did (create_app): upgrade or require head first.
 pub async fn run_worker() -> anyhow::Result<()> {
-    let app = crate::port::app().await;
+    let app = crate::port::app().await?;
     prepare_database(&app).await?;
     crate::worker::run_worker().await
 }
 
 pub async fn run_beat() -> anyhow::Result<()> {
-    let app = crate::port::app().await;
+    let app = crate::port::app().await?;
     prepare_database(&app).await?;
     crate::worker::run_beat().await
 }

@@ -276,7 +276,27 @@ pub fn schema_ready() -> bool {
 }
 
 /// Startup (`schema_bridge.bootstrap`): with Alembic at head the RBAC tables exist; seed roles.
+/// While the answer is "no", it is asked again every 10 s until it turns "yes", like
+/// `schema_bereit` (its 10 s cache), so tables created after start-up are picked up.
 pub async fn bootstrap(db: &sqlx::PgPool) -> anyhow::Result<()> {
+    let res = probe_schema(db).await;
+    if !schema_ready() {
+        static REPROBING: AtomicBool = AtomicBool::new(false);
+        if !REPROBING.swap(true, Ordering::Relaxed) {
+            let db = db.clone();
+            tokio::spawn(async move {
+                while !schema_ready() {
+                    tokio::time::sleep(std::time::Duration::from_secs(10)).await;
+                    let _ = probe_schema(&db).await;
+                }
+            });
+        }
+    }
+    res
+}
+
+/// One `rbac_schema_state` probe; once readable, the answer stays "yes".
+async fn probe_schema(db: &sqlx::PgPool) -> anyhow::Result<()> {
     let tables: Vec<String> = sqlx::query_scalar(
         "SELECT tablename::text FROM pg_tables WHERE schemaname = current_schema()",
     )
@@ -291,8 +311,11 @@ pub async fn bootstrap(db: &sqlx::PgPool) -> anyhow::Result<()> {
     ]
     .iter()
     .all(|t| tables.iter().any(|x| x == t));
-    SCHEMA_OK.store(readable, Ordering::Relaxed);
-    if readable && let Err(e) = seed_builtin_roles(db).await {
+    if !readable {
+        return Ok(());
+    }
+    SCHEMA_OK.store(true, Ordering::Relaxed);
+    if let Err(e) = seed_builtin_roles(db).await {
         tracing::error!("RBAC-Bridge: Rollen-Seed fehlgeschlagen: {e:#}");
     }
     Ok(())

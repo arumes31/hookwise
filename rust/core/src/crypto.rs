@@ -89,6 +89,18 @@ pub fn generate_password_hash(password: &str) -> String {
     format!("scrypt:32768:8:1${salt}${hash}")
 }
 
+/// `generate_password_hash` on the blocking pool: scrypt must not stall the async workers.
+pub async fn hash_password(password: &str) -> Result<String> {
+    let password = password.to_string();
+    Ok(tokio::task::spawn_blocking(move || generate_password_hash(&password)).await?)
+}
+
+/// `check_password_hash` on the blocking pool.
+pub async fn verify_password(stored: &str, password: &str) -> Result<bool> {
+    let (stored, password) = (stored.to_string(), password.to_string());
+    Ok(tokio::task::spawn_blocking(move || check_password_hash(&stored, &password)).await?)
+}
+
 fn scrypt_hex(password: &str, salt: &str, n: u64, r: u32, p: u32) -> Result<String> {
     let log_n = n.trailing_zeros() as u8;
     if 1u64 << log_n != n {
@@ -205,7 +217,8 @@ mod tests {
 
     #[test]
     fn werkzeug_hashes_verify() {
-        // werkzeug 3.1: generate_password_hash("pw", "pbkdf2:sha256:1000", salt_length=8) style.
+        // Our scrypt default round-trips; a werkzeug "pbkdf2:sha256:<iterations>$salt$hex" hash
+        // (built here with salt "salt", 1000 iterations) verifies too.
         let h = generate_password_hash("secret");
         assert!(check_password_hash(&h, "secret"));
         assert!(!check_password_hash(&h, "nope"));

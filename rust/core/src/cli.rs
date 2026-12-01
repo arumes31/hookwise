@@ -1,13 +1,13 @@
 //! The Flask CLI commands (commands.py), same output and exit codes as click:
 //! `bootstrap-admin [--reset-password]`, `clear-cw-cache`, `rotate-encryption-key`.
 
-use anyhow::{Result, anyhow, bail};
+use anyhow::{Result, anyhow};
 use base64::Engine;
 use redis::AsyncCommands;
 use sqlx::Row;
 
 use crate::app::App;
-use crate::crypto::{check_password_hash, generate_password_hash};
+use crate::crypto::{hash_password, verify_password};
 
 /// click's exit: (stdout lines, stderr lines, exit code).
 pub struct Outcome {
@@ -53,17 +53,20 @@ pub async fn init_admin(app: &App, reset_password: bool) -> Result<()> {
                  VALUES ($1, 'admin', $2, false, 'admin', $3, 'local', true, false)",
             )
             .bind(crate::models::new_id())
-            .bind(generate_password_hash(&password))
+            .bind(hash_password(&password).await?)
             .bind(crate::models::now_naive())
             .execute(&app.db)
             .await?;
         }
         Some(r) if reset_password => {
             let (id, hash): (String, String) = (r.get("id"), r.get("password_hash"));
-            if !check_password_hash(&hash, &password) {
-                revoke_all_sessions(app, &id).await?;
+            if !verify_password(&hash, &password).await? {
+                // Abort without changing the password if the registry cannot prove it.
+                crate::user_sessions::revoke_all(&mut app.redis.clone(), &id)
+                    .await
+                    .map_err(|e| anyhow!("{}", e.0))?;
                 sqlx::query("UPDATE \"user\" SET password_hash = $1 WHERE id = $2")
-                    .bind(generate_password_hash(&password))
+                    .bind(hash_password(&password).await?)
                     .bind(&id)
                     .execute(&app.db)
                     .await?;
@@ -71,38 +74,6 @@ pub async fn init_admin(app: &App, reset_password: bool) -> Result<()> {
             }
         }
         Some(_) => {}
-    }
-    Ok(())
-}
-
-/// `revoke_all_user_sessions` outside a request: the account-wide marker plus every registered session.
-async fn revoke_all_sessions(app: &App, user_id: &str) -> Result<()> {
-    let mut r = app.redis.clone();
-    let ttl = crate::user_sessions::RETENTION_SECONDS;
-    let now = crate::jobs::now_f64();
-    r.set_ex::<_, _, ()>(
-        format!("hookwise:user-sessions-revoked-at:{user_id}"),
-        crate::pyjson::float_repr(now),
-        ttl,
-    )
-    .await?;
-    r.set_ex::<_, _, ()>(
-        format!("hookwise:user-sessions-revoked-by:{user_id}"),
-        "-",
-        ttl,
-    )
-    .await?;
-    let set_key = format!("hookwise:user-sessions:{user_id}");
-    let members: Vec<String> = r.smembers(&set_key).await?;
-    for sid in members {
-        let exists: bool = r.exists(format!("hookwise:user-session:{sid}")).await?;
-        if exists {
-            r.set_ex::<_, _, ()>(format!("hookwise:revoked-session:{sid}"), "1", ttl)
-                .await?;
-            r.del::<_, ()>(format!("hookwise:user-session:{sid}"))
-                .await?;
-        }
-        r.srem::<_, _, ()>(&set_key, &sid).await?;
     }
     Ok(())
 }
@@ -245,13 +216,6 @@ pub async fn rotate_encryption_key(app: &App) -> Outcome {
         ),
         Err(e) => Outcome::error(format!("Error: {e}"), 1),
     }
-}
-
-pub fn ensure(cond: bool, msg: &str) -> Result<()> {
-    if !cond {
-        bail!("{msg}");
-    }
-    Ok(())
 }
 
 #[cfg(test)]

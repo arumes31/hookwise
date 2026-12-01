@@ -156,15 +156,16 @@ fn as_id(v: &Json) -> String {
     }
 }
 
-/// `ensure_user_session()`.
-pub async fn ensure(cx: &mut Ctx) -> bool {
+/// `ensure_user_session()`. A database error loading the account propagates (the 500 page),
+/// as `User.query.get` raised in Python; it is not a deleted account.
+pub async fn ensure(cx: &mut Ctx) -> sqlx::Result<bool> {
     let Some(user_id) = cx
         .session
         .get("user_id")
         .filter(|v| crate::pyjson::truthy(v))
         .cloned()
     else {
-        return false;
+        return Ok(false);
     };
     let user_id = as_id(&user_id);
     let session_id = cx
@@ -172,31 +173,31 @@ pub async fn ensure(cx: &mut Ctx) -> bool {
         .get("session_id")
         .filter(|v| crate::pyjson::truthy(v))
         .map(as_id);
-    let user = User::get(&cx.app.db, &user_id).await.ok().flatten();
+    let user = User::get(&cx.app.db, &user_id).await?;
     match &user {
         None => {
             if session_id.is_some()
                 || cx.session.get("perms_uid").and_then(Json::as_str) == Some(user_id.as_str())
             {
-                return false;
+                return Ok(false);
             }
         }
-        Some(u) if !u.aktiv() => return false,
+        Some(u) if !u.aktiv() => return Ok(false),
         _ => {}
     }
     let Some(session_id) = session_id else {
         match account_revoked_at(cx, &user_id).await {
-            Ok(Some(_)) => return false,
+            Ok(Some(_)) => return Ok(false),
             Ok(None) => {}
             Err(e) => {
                 tracing::error!("Unable to check account-wide session revocation: {e}");
-                return false;
+                return Ok(false);
             }
         }
         if let Some(u) = &user {
             start(cx, u).await;
         }
-        return true;
+        return Ok(true);
     };
     let res: anyhow::Result<bool> = async {
         let mut r = cx.app.redis.clone();
@@ -241,10 +242,10 @@ pub async fn ensure(cx: &mut Ctx) -> bool {
     }
     .await;
     match res {
-        Ok(v) => v,
+        Ok(v) => Ok(v),
         Err(e) => {
             tracing::error!("Unable to validate the user session registry: {e:#}");
-            true
+            Ok(true)
         }
     }
 }
@@ -368,8 +369,35 @@ pub async fn revoke_others(
     user_id: &str,
     current: &str,
 ) -> Result<usize, RevocationError> {
+    let mut r = cx.app.redis.clone();
+    let mut revoked_at = None;
+    let res = revoke_in_registry(&mut r, user_id, current, &mut revoked_at).await;
+    // Python moves the revoking session's start past the marker as soon as it is written.
+    if let Some(at) = revoked_at
+        && !current.is_empty()
+        && cx.session.get("session_id").map(as_id).as_deref() == Some(current)
+    {
+        cx.session.set(SESSION_STARTED_AT, float_json(at));
+    }
+    res
+}
+
+/// `revoke_all_user_sessions(user_id)` outside a request (CLI password reset).
+pub async fn revoke_all(
+    r: &mut redis::aio::ConnectionManager,
+    user_id: &str,
+) -> Result<usize, RevocationError> {
+    revoke_in_registry(r, user_id, "", &mut None).await
+}
+
+/// The Redis side of `revoke_other_sessions`; `revoked_at` is set once the marker is written.
+async fn revoke_in_registry(
+    r: &mut redis::aio::ConnectionManager,
+    user_id: &str,
+    current: &str,
+    revoked_at_out: &mut Option<f64>,
+) -> Result<usize, RevocationError> {
     let res: anyhow::Result<std::result::Result<usize, RevocationError>> = async {
-        let mut r = cx.app.redis.clone();
         let user_key = format!("{USER_SET_PREFIX}{user_id}");
         let members: Vec<String> = r.smembers(&user_key).await?;
         let (mut targets, mut stale) = (Vec::new(), Vec::new());
@@ -406,11 +434,7 @@ pub async fn revoke_others(
             RETENTION_SECONDS,
         )
         .await?;
-        if !current.is_empty()
-            && cx.session.get("session_id").map(as_id).as_deref() == Some(current)
-        {
-            cx.session.set(SESSION_STARTED_AT, float_json(revoked_at));
-        }
+        *revoked_at_out = Some(revoked_at);
         let marker: Option<String> = r.get(format!("{ACCOUNT_REVOKED_PREFIX}{user_id}")).await?;
         if marker.is_none_or(|m| m.is_empty()) {
             return Ok(Err(RevocationError(
@@ -430,7 +454,7 @@ pub async fn revoke_others(
             pipe.del(format!("{SESSION_PREFIX}{sid}")).ignore();
             pipe.srem(&user_key, sid).ignore();
         }
-        pipe.query_async::<()>(&mut r).await?;
+        pipe.query_async::<()>(&mut *r).await?;
         let remaining: Vec<String> = r.smembers(&user_key).await?;
         for sid in &targets {
             let still: Option<String> = r.get(format!("{SESSION_PREFIX}{sid}")).await?;
@@ -479,39 +503,35 @@ pub async fn revoke_current(cx: &mut Ctx) {
     }
 }
 
-/// `session_revoked(session_id)` for Socket.IO.
+/// `session_revoked(session_id)` for Socket.IO; a Redis error propagates (the sweep then
+/// disconnects the socket).
 pub async fn session_revoked(
     cx_redis: &mut redis::aio::ConnectionManager,
     session_id: &str,
-) -> bool {
+) -> redis::RedisResult<bool> {
     let v: Option<String> = cx_redis
         .get(format!("{REVOKED_PREFIX}{session_id}"))
-        .await
-        .unwrap_or(None);
-    v.is_some_and(|s| !s.is_empty())
+        .await?;
+    Ok(v.is_some_and(|s| !s.is_empty()))
 }
 
-/// `session_superseded(user_id, session_id, started_at)`.
+/// `session_superseded(user_id, session_id, started_at)`; a Redis error propagates.
 pub async fn session_superseded(
     r: &mut redis::aio::ConnectionManager,
     user_id: &str,
     session_id: Option<&str>,
     started_at: Option<f64>,
-) -> bool {
-    let raw: Option<String> = r
-        .get(format!("{ACCOUNT_REVOKED_PREFIX}{user_id}"))
-        .await
-        .unwrap_or(None);
-    let Some(raw) = raw else { return false };
+) -> redis::RedisResult<bool> {
+    let raw: Option<String> = r.get(format!("{ACCOUNT_REVOKED_PREFIX}{user_id}")).await?;
+    let Some(raw) = raw else { return Ok(false) };
     let at = raw.parse::<f64>().unwrap_or(f64::INFINITY);
     if let Some(sid) = session_id.filter(|s| !s.is_empty()) {
         let by: Option<String> = r
             .get(format!("{ACCOUNT_REVOKED_BY_PREFIX}{user_id}"))
-            .await
-            .unwrap_or(None);
+            .await?;
         if by.as_deref() == Some(sid) {
-            return false;
+            return Ok(false);
         }
     }
-    started_at.is_none_or(|s| s < at)
+    Ok(started_at.is_none_or(|s| s < at))
 }

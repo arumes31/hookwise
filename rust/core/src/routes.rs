@@ -72,7 +72,8 @@ fn match_parts(parts: &[Part], segments: &[&str]) -> Option<(Args, Vec<u8>)> {
                     return None;
                 }
                 let rest = segments.get(i..)?.join("/");
-                if rest.is_empty() {
+                // PathConverter regex `[^/].*?`
+                if rest.is_empty() || rest.starts_with('/') {
                     return None;
                 }
                 args.push((name.to_string(), rest));
@@ -90,7 +91,14 @@ pub enum Match {
         args: Vec<(String, String)>,
     },
     MethodNotAllowed(Vec<String>),
-    Options(Vec<String>),
+    /// Flask's automatic OPTIONS answer for the rule werkzeug matched (before_request handlers
+    /// see its endpoint).
+    Options {
+        endpoint: &'static str,
+        args: Vec<(String, String)>,
+        allowed: Vec<String>,
+    },
+    /// werkzeug merge_slashes: the merged path, quoted, to redirect to (308).
     Redirect(String),
     NotFound,
 }
@@ -99,7 +107,32 @@ fn allowed_methods(methods: &str) -> Vec<&str> {
     methods.split(',').collect()
 }
 
+/// werkzeug `StateMachineMatcher.match` (leading slashes dropped by `MapAdapter.match`): the
+/// path as it is, then with repeated slashes merged; a merged match for this method redirects,
+/// any rule that matched only by path makes it a 405.
 pub fn match_route(method: &Method, path: &str) -> Match {
+    let path = format!("/{}", path.trim_start_matches('/'));
+    let mut allowed: Vec<String> = Vec::new();
+    if let Some(m) = match_exact(method, &path, &mut allowed) {
+        return m;
+    }
+    let mut merged = path.clone();
+    while merged.contains("//") {
+        merged = merged.replace("//", "/");
+    }
+    if merged != path && match_exact(method, &merged, &mut allowed).is_some() {
+        return Match::Redirect(quote(&merged, "!$&'()*+,/:;=@"));
+    }
+    if allowed.is_empty() {
+        return Match::NotFound;
+    }
+    allowed.sort();
+    allowed.dedup();
+    Match::MethodNotAllowed(allowed)
+}
+
+/// One matching attempt: Found/Options, or None with the methods of path-only matches added.
+fn match_exact(method: &Method, path: &str, allowed: &mut Vec<String>) -> Option<Match> {
     let segments: Vec<&str> = path.trim_start_matches('/').split('/').collect();
     let mut hits: Vec<(&'static str, &'static str, Args, Vec<u8>)> = Vec::new();
     for (endpoint, rule, methods) in ROUTES {
@@ -107,44 +140,41 @@ pub fn match_route(method: &Method, path: &str) -> Match {
             hits.push((endpoint, methods, args, weight));
         }
     }
-    if hits.is_empty() {
-        if path.contains("//") {
-            let mut merged = path.to_string();
-            while merged.contains("//") {
-                merged = merged.replace("//", "/");
-            }
-            if !matches!(match_route(method, &merged), Match::NotFound) {
-                return Match::Redirect(merged);
-            }
-        }
-        return Match::NotFound;
-    }
     hits.sort_by(|a, b| a.3.cmp(&b.3));
     let m = method.as_str();
     let want = if m == "HEAD" { "GET" } else { m };
     if let Some(hit) = hits.iter().find(|h| allowed_methods(h.1).contains(&want)) {
-        return Match::Found {
+        return Some(Match::Found {
             endpoint: hit.0,
             args: hit.2.clone(),
-        };
+        });
     }
-    let mut allowed: Vec<String> = Vec::new();
+    let mut methods: Vec<String> = Vec::new();
     for h in &hits {
         for x in allowed_methods(h.1) {
-            allowed.push(x.to_string());
+            methods.push(x.to_string());
             if x == "GET" {
-                allowed.push("HEAD".into());
+                methods.push("HEAD".into());
             }
         }
     }
-    allowed.push("OPTIONS".into());
-    allowed.sort();
-    allowed.dedup();
-    if m == "OPTIONS" {
-        Match::Options(allowed)
-    } else {
-        Match::MethodNotAllowed(allowed)
+    if hits.is_empty() {
+        return None;
     }
+    methods.push("OPTIONS".into());
+    if m == "OPTIONS" {
+        // Every rule provides automatic OPTIONS, so werkzeug matches the best one.
+        methods.sort();
+        methods.dedup();
+        let hit = &hits[0];
+        return Some(Match::Options {
+            endpoint: hit.0,
+            args: hit.2.clone(),
+            allowed: methods,
+        });
+    }
+    allowed.extend(methods);
+    None
 }
 
 /// Flask `url_for(endpoint, **values)`: rule arguments fill the path, the rest is the query.
@@ -287,6 +317,75 @@ mod tests {
                 endpoint: "main.new_customer_webhook",
                 ..
             }
+        ));
+    }
+
+    #[test]
+    fn merged_slashes_like_werkzeug_3_1_9() {
+        let redirect = |m: Method, p: &str| match match_route(&m, p) {
+            Match::Redirect(to) => to,
+            _ => panic!("{m} {p}: no redirect"),
+        };
+        // Probed against Flask 3.1 / werkzeug 3.1.9 (test_client with PATH_INFO overrides).
+        assert_eq!(
+            redirect(Method::GET, "/static//css/a b.css"),
+            "/static/css/a%20b.css"
+        );
+        assert_eq!(redirect(Method::HEAD, "///static//x"), "/static/x");
+        assert_eq!(redirect(Method::OPTIONS, "/static//x"), "/static/x");
+        assert_eq!(
+            redirect(Method::POST, "/history//delete-all"),
+            "/history/delete-all"
+        );
+        assert!(matches!(
+            match_route(&Method::GET, "/history//delete-all"),
+            Match::MethodNotAllowed(_)
+        ));
+        assert!(matches!(
+            match_route(&Method::GET, "/health//"),
+            Match::NotFound
+        ));
+        // Leading slashes are dropped before matching: no redirect.
+        assert!(matches!(
+            match_route(&Method::GET, "//health"),
+            Match::Found {
+                endpoint: "main.health",
+                ..
+            }
+        ));
+        // The merged path matches only by path: 405, not a redirect.
+        assert!(matches!(
+            match_route(&Method::POST, "/static//x"),
+            Match::MethodNotAllowed(_)
+        ));
+        assert!(matches!(
+            match_route(&Method::GET, "/nope//x"),
+            Match::NotFound
+        ));
+        // <path:> never starts with "/".
+        assert!(matches!(
+            match_route(&Method::GET, "/static/a//b"),
+            Match::Found {
+                endpoint: "static",
+                ..
+            }
+        ));
+    }
+
+    #[test]
+    fn automatic_options_keeps_the_endpoint() {
+        match match_route(&Method::OPTIONS, "/logout") {
+            Match::Options {
+                endpoint, allowed, ..
+            } => {
+                assert_eq!(endpoint, "main.logout");
+                assert!(allowed.contains(&"OPTIONS".to_string()));
+            }
+            _ => panic!("OPTIONS /logout"),
+        }
+        assert!(matches!(
+            match_route(&Method::OPTIONS, "/nope"),
+            Match::NotFound
         ));
     }
 

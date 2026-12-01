@@ -3,7 +3,8 @@
 HookWise is the Rust `hookwise` binary. The Python app it replaced is kept at git tag `python-oracle` and stays the
 specification for existing behaviour: every response must be byte-identical (ADR-008): status, headers, body, and
 every DB row, Redis key and queued job it leaves behind. Read [../DECISIONS.md](../DECISIONS.md) (ADR-010 lists the
-known deviations) and [../research/](../research/) first.
+known deviations) and the research notes first (`rust/research/`, no longer on this branch: `git show
+harness-final:rust/research/<file>`, e.g. `contract-inventory.md`).
 
 ## Where things are
 
@@ -45,7 +46,7 @@ Before writing a Python-compatibility helper, look for it here first; copies dri
 `refactor(core)` commits of 2026-12-01).
 
 Table names are Flask-SQLAlchemy's: `user`, `webhook_config`, `webhook_log`, `audit_log`,
-`delivery_outbox`, ... (columns in `../research/schema_columns.txt`; `"user"` needs quotes).
+`delivery_outbox`, ... (columns in `git show harness-final:rust/research/schema_columns.txt`; `"user"` needs quotes).
 
 ## Rules that keep it identical
 

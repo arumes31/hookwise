@@ -184,7 +184,7 @@ pub fn cell_from(row: &PgRow, idx: usize) -> Cell {
         "INT4" => get!(i32).map_or(Cell::Null, |v| Cell::Int(v.into())),
         "INT8" => get!(i64).map_or(Cell::Null, Cell::Int),
         "FLOAT4" => get!(f32).map_or(Cell::Null, |v| Cell::Float(v.into())),
-        "FLOAT8" | "NUMERIC" => get!(f64).map_or(Cell::Null, Cell::Float),
+        "FLOAT8" => get!(f64).map_or(Cell::Null, Cell::Float),
         "TIMESTAMP" => get!(NaiveDateTime).map_or(Cell::Null, Cell::Ts),
         "TIMESTAMPTZ" => get!(DateTime<Utc>).map_or(Cell::Null, Cell::Tstz),
         "JSON" | "JSONB" => get!(Json).map_or(Cell::Null, |v| {

@@ -119,21 +119,21 @@ impl Ctx {
             .get::<axum::extract::ConnectInfo<std::net::SocketAddr>>()
             .map(|c| c.0.ip().to_string())
             .unwrap_or_else(|| "127.0.0.1".into());
+        let headers = wsgi_headers(&parts.headers);
         let mut cx = Ctx {
             app,
             method: parts.method.clone(),
             path: parts.uri.path().to_string(),
             raw_query: parts.uri.query().unwrap_or("").to_string(),
             query: parse_qs(parts.uri.query().unwrap_or("")),
-            headers: parts.headers.clone(),
-            body: bytes::Bytes::new(),
-            remote_addr,
-            host: parts
-                .headers
+            host: headers
                 .get("host")
                 .and_then(|v| v.to_str().ok())
                 .unwrap_or("localhost")
                 .to_string(),
+            headers,
+            body: bytes::Bytes::new(),
+            remote_addr,
             scheme: "http".into(),
             session,
             endpoint: None,
@@ -149,6 +149,7 @@ impl Ctx {
         cx
     }
 
+    /// `request.headers.get(name)`: repeated lines are already joined (`wsgi_headers`).
     pub fn header(&self, name: &str) -> Option<&str> {
         self.headers.get(name).and_then(|v| v.to_str().ok())
     }
@@ -247,18 +248,20 @@ pub fn parse_qs(s: &str) -> Vec<(String, String)> {
 }
 
 pub fn url_unquote_plus(s: &str) -> String {
-    let bytes = s.replace('+', " ").into_bytes();
+    unquote_bytes(s.replace('+', " ").as_bytes())
+}
+
+/// Percent-decode bytes (`%` plus two hex digits), invalid UTF-8 replaced.
+fn unquote_bytes(bytes: &[u8]) -> String {
+    let hex = |b: u8| (b as char).to_digit(16);
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;
     while i < bytes.len() {
         if bytes[i] == b'%'
-            && i + 2 < bytes.len()
-            && let Ok(b) = u8::from_str_radix(
-                std::str::from_utf8(&bytes[i + 1..i + 3]).unwrap_or("zz"),
-                16,
-            )
+            && let (Some(&h), Some(&l)) = (bytes.get(i + 1), bytes.get(i + 2))
+            && let (Some(h), Some(l)) = (hex(h), hex(l))
         {
-            out.push(b);
+            out.push((h * 16 + l) as u8);
             i += 3;
             continue;
         }
@@ -511,20 +514,19 @@ pub async fn handle(app: Arc<App>, req: axum::extract::Request) -> Response {
         .get("content-length")
         .and_then(|v| v.to_str().ok())
         .and_then(|v| v.parse::<usize>().ok());
-    let too_large = declared.is_some_and(|n| n > limit);
-    let body = if too_large {
-        bytes::Bytes::new()
+    let (body, body_fail) = if declared.is_some_and(|n| n > limit) {
+        (bytes::Bytes::new(), Some(413))
     } else {
-        axum::body::to_bytes(body, limit + 1)
-            .await
-            .unwrap_or_default()
+        match read_body(body, limit).await {
+            Ok(b) => (b, None),
+            Err(code) => (bytes::Bytes::new(), Some(code)),
+        }
     };
-    let too_large = too_large || body.len() > limit;
     let raw_path = parts.uri.path().to_string();
     let path = url_unquote_path(&raw_path);
     let raw_query = parts.uri.query().unwrap_or("").to_string();
-    let host = parts
-        .headers
+    let headers = wsgi_headers(&parts.headers);
+    let host = headers
         .get("host")
         .and_then(|v| v.to_str().ok())
         .unwrap_or("localhost")
@@ -534,7 +536,7 @@ pub async fn handle(app: Arc<App>, req: axum::extract::Request) -> Response {
         .get::<axum::extract::ConnectInfo<std::net::SocketAddr>>()
         .map(|c| c.0.ip().to_string())
         .unwrap_or_else(|| "127.0.0.1".into());
-    let cookie = cookie_value(&parts.headers, COOKIE_NAME);
+    let cookie = cookie_value(&headers, COOKIE_NAME);
     let session = app.codec.open(cookie.as_deref());
     let mut cx = Ctx {
         app: app.clone(),
@@ -542,7 +544,7 @@ pub async fn handle(app: Arc<App>, req: axum::extract::Request) -> Response {
         path,
         query: parse_qs(&raw_query),
         raw_query,
-        headers: parts.headers,
+        headers,
         body,
         remote_addr,
         host,
@@ -559,22 +561,40 @@ pub async fn handle(app: Arc<App>, req: axum::extract::Request) -> Response {
     };
     crate::proxyfix::apply(&mut cx);
     let is_head = cx.method == Method::HEAD;
-    let mut resp = cycle(&mut cx, too_large).await;
+    let mut resp = cycle(&mut cx, body_fail).await;
     crate::views::ingest::deduct(&cx, resp.status).await;
     after_request(&mut cx, &mut resp);
     save_session(&mut cx, &mut resp);
     into_axum(resp, is_head)
 }
 
-async fn cycle(cx: &mut Ctx, too_large: bool) -> Resp {
+/// The request body up to `limit` bytes: Err(413) beyond it (werkzeug's max_content_length
+/// stream), Err(400) when the client stops sending (werkzeug `ClientDisconnected`).
+async fn read_body(body: Body, limit: usize) -> std::result::Result<bytes::Bytes, u16> {
+    let mut stream = body.into_data_stream();
+    let mut buf = bytes::BytesMut::new();
+    while let Some(chunk) = futures_util::StreamExt::next(&mut stream).await {
+        let chunk = chunk.map_err(|_| 400u16)?;
+        if buf.len() + chunk.len() > limit {
+            return Err(413);
+        }
+        buf.extend_from_slice(&chunk);
+    }
+    Ok(buf.freeze())
+}
+
+/// `body_fail`: the 413/400 werkzeug raises when the body is read.
+async fn cycle(cx: &mut Ctx, body_fail: Option<u16>) -> Resp {
     let matched = routes::match_route(&cx.method, &cx.path);
-    if let routes::Match::Found { endpoint, args } = &matched {
+    if let routes::Match::Found { endpoint, args } | routes::Match::Options { endpoint, args, .. } =
+        &matched
+    {
         cx.endpoint = Some(endpoint);
         cx.view_args = args.clone();
     }
     // Flask stores a routing error and raises it in dispatch_request, so every before_request
     // handler (maintenance included) runs first; those that need an endpoint skip themselves.
-    match before_request(cx, too_large).await {
+    match before_request(cx, body_fail).await {
         Ok(Some(r)) => return r,
         Ok(None) => {}
         Err(Fail::Abort(code)) => return error_response(cx, code).await,
@@ -590,12 +610,15 @@ async fn cycle(cx: &mut Ctx, too_large: bool) -> Resp {
             r.add_header("Allow", &allowed.join(", "));
             return r;
         }
-        routes::Match::Options(allowed) => {
+        routes::Match::Options { allowed, .. } => {
             let mut r = Resp::html(200, String::new());
             r.add_header("Allow", &allowed.join(", "));
             return r;
         }
-        routes::Match::Redirect(to) => return Resp::redirect(&to, 308),
+        routes::Match::Redirect(path) => {
+            let url = redirect_url(&cx.scheme, &cx.host, &cx.raw_query, &path);
+            return Resp::redirect(&url, 308);
+        }
         routes::Match::NotFound => return error_response(cx, 404).await,
     };
     let view = match crate::limiter::check_view(cx).await {
@@ -613,24 +636,41 @@ async fn cycle(cx: &mut Ctx, too_large: bool) -> Resp {
     }
 }
 
+/// werkzeug `MapAdapter.make_redirect_url` for a RequestRedirect: absolute, the host lower-cased
+/// without the scheme's default port, the raw query string kept.
+fn redirect_url(scheme: &str, host: &str, query: &str, path: &str) -> String {
+    let host = host.to_ascii_lowercase();
+    let host = match scheme {
+        "http" => host.strip_suffix(":80").unwrap_or(&host),
+        "https" => host.strip_suffix(":443").unwrap_or(&host),
+        _ => &host,
+    };
+    let mut url = format!("{scheme}://{host}{path}");
+    if !query.is_empty() {
+        url.push('?');
+        url.push_str(query);
+    }
+    url
+}
+
 /// before_request handlers in Flask's registration order.
-async fn before_request(cx: &mut Ctx, too_large: bool) -> Result<Option<Resp>> {
+async fn before_request(cx: &mut Ctx, body_fail: Option<u16>) -> Result<Option<Resp>> {
     if let Some(r) = crate::limiter::check_request(cx).await? {
         return Ok(Some(r));
     }
-    if let Some(r) = csrf_protect(cx, too_large).await? {
+    if let Some(r) = csrf_protect(cx, body_fail).await? {
         return Ok(Some(r));
     }
-    // shortcut: werkzeug raises 413 lazily when a view reads the body; here any body-carrying
-    // request to a route answers 413 up front. Upgrade if a route must ignore an oversized body.
-    if too_large
+    // shortcut: werkzeug raises 413/400 lazily when a view reads the body; here any body-carrying
+    // request to a route answers it up front. Upgrade if a route must ignore a failed body.
+    if let Some(code) = body_fail
         && cx.endpoint.is_some()
         && matches!(
             cx.method,
             Method::POST | Method::PUT | Method::PATCH | Method::DELETE
         )
     {
-        return Err(Fail::Abort(413));
+        return Err(Fail::Abort(code));
     }
     if let Some(r) = crate::middleware::force_https(cx) {
         return Ok(Some(r));
@@ -642,8 +682,37 @@ async fn before_request(cx: &mut Ctx, too_large: bool) -> Result<Option<Resp>> {
     crate::rbac::guard(cx).await
 }
 
+/// Flask-WTF `_get_csrf_token`: the form field, else the first non-empty field whose name ends
+/// with it (prefixed forms), else the X-CSRFToken / X-CSRF-Token header; empty values skipped.
+fn csrf_token_sent<'h>(
+    form: &[(String, String)],
+    header: impl Fn(&str) -> Option<&'h str>,
+) -> Option<String> {
+    const FIELD: &str = "csrf_token";
+    let first = |name: &str| form.iter().find(|(k, _)| k == name).map(|(_, v)| v);
+    if let Some(v) = first(FIELD).filter(|v| !v.is_empty()) {
+        return Some(v.clone());
+    }
+    let mut seen: Vec<&str> = Vec::new();
+    for (key, _) in form {
+        if seen.contains(&key.as_str()) {
+            continue;
+        }
+        seen.push(key);
+        if key.ends_with(FIELD)
+            && let Some(v) = first(key).filter(|v| !v.is_empty())
+        {
+            return Some(v.clone());
+        }
+    }
+    ["x-csrftoken", "x-csrf-token"]
+        .into_iter()
+        .find_map(|h| header(h).filter(|v| !v.is_empty()))
+        .map(str::to_string)
+}
+
 /// Flask-WTF CSRFProtect.protect for unsafe methods on non-exempt views.
-async fn csrf_protect(cx: &mut Ctx, too_large: bool) -> Result<Option<Resp>> {
+async fn csrf_protect(cx: &mut Ctx, body_fail: Option<u16>) -> Result<Option<Resp>> {
     if !matches!(
         cx.method,
         Method::POST | Method::PUT | Method::PATCH | Method::DELETE
@@ -656,13 +725,12 @@ async fn csrf_protect(cx: &mut Ctx, too_large: bool) -> Result<Option<Resp>> {
     if routes::csrf_exempt(endpoint) {
         return Ok(None);
     }
-    if too_large {
-        return Err(Fail::Abort(413));
+    if let Some(code) = body_fail {
+        return Err(Fail::Abort(code));
     }
-    let token = cx
-        .form_get("csrf_token")
-        .or_else(|| cx.header("x-csrftoken").map(str::to_string))
-        .or_else(|| cx.header("x-csrf-token").map(str::to_string));
+    cx.form();
+    let form = cx.form_cache.as_deref().unwrap_or_default();
+    let token = csrf_token_sent(form, |h| cx.header(h));
     let max_age = std::env::var("WTF_CSRF_TIME_LIMIT")
         .ok()
         .and_then(|v| v.parse().ok());
@@ -791,37 +859,142 @@ fn into_axum(r: Resp, is_head: bool) -> Response {
     })
 }
 
-pub fn cookie_value(headers: &HeaderMap, name: &str) -> Option<String> {
-    for v in headers.get_all("cookie") {
-        for part in v.to_str().ok()?.split(';') {
-            if let Some((k, val)) = part.trim().split_once('=')
-                && k == name
-            {
-                return Some(val.trim_matches('"').to_string());
-            }
+/// gunicorn's WSGI environ: repeated header lines joined with "," (Content-Type and
+/// Content-Length: the last one wins), so every lookup sees the value werkzeug saw.
+fn wsgi_headers(headers: &HeaderMap) -> HeaderMap {
+    let mut out = HeaderMap::with_capacity(headers.keys_len());
+    for name in headers.keys() {
+        let values = headers.get_all(name);
+        let value = if name == axum::http::header::CONTENT_TYPE
+            || name == axum::http::header::CONTENT_LENGTH
+        {
+            values.iter().next_back().cloned()
+        } else {
+            let parts: Vec<&[u8]> = values.iter().map(|v| v.as_bytes()).collect();
+            axum::http::HeaderValue::from_bytes(&parts.join(&b","[..])).ok()
+        };
+        if let Some(v) = value {
+            out.insert(name.clone(), v);
         }
     }
-    None
+    out
+}
+
+/// `request.cookies.get(name)`: werkzeug `parse_cookie` of the joined Cookie header (a second
+/// Cookie line ends up inside the first line's last value, as under gunicorn).
+pub fn cookie_value(headers: &HeaderMap, name: &str) -> Option<String> {
+    let lines: Vec<&[u8]> = headers
+        .get_all("cookie")
+        .iter()
+        .map(|v| v.as_bytes())
+        .collect();
+    let joined = String::from_utf8_lossy(&lines.join(&b","[..])).into_owned();
+    parse_cookie(&joined)
+        .into_iter()
+        .find(|(k, _)| k == name)
+        .map(|(_, v)| v)
+}
+
+/// werkzeug `parse_cookie` (its `_cookie_re` loop): pairs in order, invalid parts skipped up
+/// to the next ";".
+fn parse_cookie(s: &str) -> Vec<(String, String)> {
+    let b = s.as_bytes();
+    let ws = |mut i: usize| {
+        while i < b.len() && matches!(b[i], b' ' | b'\t') {
+            i += 1;
+        }
+        i
+    };
+    // `[ \t]*(?:;|\Z)`: where the next pair starts.
+    let tail = |i: usize| {
+        let i = ws(i);
+        if i == b.len() {
+            Some(i)
+        } else {
+            (b[i] == b';').then_some(i + 1)
+        }
+    };
+    let pair = |pos: usize| -> Option<(String, String, usize)> {
+        let ks = ws(pos);
+        let mut i = ks;
+        while i < b.len() && !matches!(b[i], b' ' | b'\t' | b'=' | b'"' | b';') {
+            i += 1;
+        }
+        if i == ks {
+            return None;
+        }
+        let key = s[ks..i].to_string();
+        let eq = ws(i);
+        if eq < b.len() && b[eq] == b'=' {
+            let vs = ws(eq + 1);
+            if b.get(vs) == Some(&b'"') {
+                let mut k = vs + 1;
+                while k < b.len() {
+                    match b[k] {
+                        b'\\' if b.get(k + 1).is_some_and(|&c| c != b'\n') => k += 2,
+                        b'\\' => break,
+                        b'"' => {
+                            if let Some(end) = tail(k + 1) {
+                                return Some((key, cookie_unslash(&b[vs + 1..k]), end));
+                            }
+                            break;
+                        }
+                        _ => k += 1,
+                    }
+                }
+            }
+            let mut k = vs;
+            while k < b.len() && !matches!(b[k], b' ' | b'\t' | b'"' | b';') {
+                k += 1;
+            }
+            if let Some(end) = tail(k) {
+                return Some((key, s[vs..k].to_string(), end));
+            }
+        }
+        tail(i).map(|end| (key, String::new(), end))
+    };
+    let mut out = Vec::new();
+    let mut pos = 0;
+    loop {
+        if let Some((k, v, end)) = pair(pos) {
+            out.push((k, v));
+            pos = end;
+        } else if let Some(i) = b[pos..].iter().position(|&c| c == b';') {
+            pos += i + 1;
+        } else {
+            break;
+        }
+    }
+    out
+}
+
+/// `_cookie_unslash_re` on a quoted value: `\ooo` octal escapes and `\x` -> `x`.
+fn cookie_unslash(v: &[u8]) -> String {
+    let mut out = Vec::with_capacity(v.len());
+    let mut i = 0;
+    while i < v.len() {
+        if v[i] == b'\\' && i + 1 < v.len() && v[i + 1] != b'\n' {
+            let oct = v.get(i + 1..i + 4).filter(|o| {
+                (b'0'..=b'3').contains(&o[0]) && o[1..].iter().all(|c| (b'0'..=b'7').contains(c))
+            });
+            if let Some(o) = oct {
+                out.push((o[0] - b'0') * 64 + (o[1] - b'0') * 8 + (o[2] - b'0'));
+                i += 4;
+            } else {
+                out.push(v[i + 1]);
+                i += 2;
+            }
+            continue;
+        }
+        out.push(v[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
 }
 
 /// The WSGI PATH_INFO: percent-decoded, invalid UTF-8 replaced as werkzeug does.
 fn url_unquote_path(p: &str) -> String {
-    let bytes = p.as_bytes();
-    let mut out = Vec::with_capacity(bytes.len());
-    let mut i = 0;
-    while i < bytes.len() {
-        if bytes[i] == b'%'
-            && i + 2 < bytes.len()
-            && let Ok(b) = u8::from_str_radix(&p[i + 1..i + 3], 16)
-        {
-            out.push(b);
-            i += 3;
-            continue;
-        }
-        out.push(bytes[i]);
-        i += 1;
-    }
-    String::from_utf8_lossy(&out).into_owned()
+    unquote_bytes(p.as_bytes())
 }
 
 #[cfg(test)]
@@ -851,5 +1024,95 @@ mod tests {
             "search=a+b/c%26d"
         );
         assert_eq!(url_unquote_plus("a+b%2Fc"), "a b/c");
+        // Only "%" plus two hex digits decodes (urllib), and no slicing inside a UTF-8 char.
+        assert_eq!(url_unquote_plus("%+5%2"), "% 5%2");
+        assert_eq!(url_unquote_path("/%C3%A4/%éx/%"), "/ä/%éx/%");
+        assert_eq!(url_unquote_path("/%ff"), "/\u{fffd}");
+    }
+
+    #[test]
+    fn merged_slash_redirects_are_absolute() {
+        // Flask 3.1 test_client: Host "Example.COM:80", GET /a//b?q=a%20b&x=1.
+        assert_eq!(
+            redirect_url("http", "Example.COM:80", "q=a%20b&x=1", "/a/b"),
+            "http://example.com/a/b?q=a%20b&x=1"
+        );
+        assert_eq!(
+            redirect_url("https", "Ex.com:443", "", "/a/b"),
+            "https://ex.com/a/b"
+        );
+        assert_eq!(
+            redirect_url("http", "h.example:8080", "z=1", "/s/x"),
+            "http://h.example:8080/s/x?z=1"
+        );
+    }
+
+    fn headers(lines: &[(&'static str, &str)]) -> HeaderMap {
+        let mut h = HeaderMap::new();
+        for (k, v) in lines {
+            h.append(*k, v.parse().unwrap());
+        }
+        h
+    }
+
+    #[test]
+    fn repeated_headers_join_like_gunicorn() {
+        let h = wsgi_headers(&headers(&[
+            ("x-forwarded-for", "203.0.113.7"),
+            ("x-forwarded-for", "10.0.0.1, 10.0.0.2"),
+            ("content-type", "text/plain"),
+            ("content-type", "application/json"),
+        ]));
+        assert_eq!(
+            h.get("x-forwarded-for").unwrap(),
+            "203.0.113.7,10.0.0.1, 10.0.0.2"
+        );
+        assert_eq!(h.get("content-type").unwrap(), "application/json");
+        assert_eq!(h.get_all("x-forwarded-for").iter().count(), 1);
+    }
+
+    #[test]
+    fn cookies_parse_like_werkzeug() {
+        let two = headers(&[("cookie", "session=abc"), ("cookie", "x=1")]);
+        assert_eq!(cookie_value(&two, "session").as_deref(), Some("abc,x=1"));
+        assert_eq!(cookie_value(&two, "x"), None);
+        let h = headers(&[(
+            "cookie",
+            "a=\"x\\\"y\\101\"; b = 2 ;c; bad=\"open; session=s1",
+        )]);
+        assert_eq!(cookie_value(&h, "a").as_deref(), Some("x\"yA"));
+        assert_eq!(cookie_value(&h, "b").as_deref(), Some("2"));
+        assert_eq!(cookie_value(&h, "c").as_deref(), Some(""));
+        assert_eq!(cookie_value(&h, "bad"), None);
+        assert_eq!(cookie_value(&h, "session").as_deref(), Some("s1"));
+        let dup = headers(&[("cookie", "session=first; session=second")]);
+        assert_eq!(cookie_value(&dup, "session").as_deref(), Some("first"));
+    }
+
+    #[test]
+    fn csrf_token_lookup_like_flask_wtf() {
+        let f = |pairs: &[(&str, &str)]| -> Vec<(String, String)> {
+            pairs
+                .iter()
+                .map(|(k, v)| (k.to_string(), v.to_string()))
+                .collect()
+        };
+        let none = |_: &str| None;
+        assert_eq!(
+            csrf_token_sent(&f(&[("csrf_token", "a")]), none).as_deref(),
+            Some("a")
+        );
+        // An empty field falls through to prefixed fields, then headers.
+        assert_eq!(
+            csrf_token_sent(&f(&[("csrf_token", ""), ("form-csrf_token", "p")]), none).as_deref(),
+            Some("p")
+        );
+        // form[key] is the first value: a later non-empty duplicate does not count.
+        let hdr = |h: &str| (h == "x-csrf-token").then_some("h");
+        assert_eq!(
+            csrf_token_sent(&f(&[("csrf_token", ""), ("csrf_token", "late")]), hdr).as_deref(),
+            Some("h")
+        );
+        assert_eq!(csrf_token_sent(&f(&[]), none), None);
     }
 }

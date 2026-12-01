@@ -45,23 +45,34 @@ impl Limit {
 
 const INCR_EXPIRE: &str = "local current = redis.call('incrby', KEYS[1], ARGV[2])\nif tonumber(current) == tonumber(ARGV[2]) then\n    redis.call('expire', KEYS[1], ARGV[1])\nend\nreturn current\n";
 
-/// `limiter.hit`: count one and say whether it is still within the limit.
-pub async fn hit(cx: &Ctx, limit: Limit, parts: &[&str]) -> bool {
-    let mut r = cx.app.redis.clone();
-    let n: redis::RedisResult<u64> = redis::Script::new(INCR_EXPIRE)
+/// `limiter.hit`: count one and say whether it is still within the limit. A storage error
+/// is the caller's to handle (flask-limiter re-raises it).
+pub async fn try_hit(cx: &Ctx, limit: Limit, parts: &[&str]) -> redis::RedisResult<bool> {
+    let mut r = cx.app.limiter_redis.clone();
+    let n: u64 = redis::Script::new(INCR_EXPIRE)
         .key(limit.key(parts))
         .arg(limit.expiry())
         .arg(1)
         .invoke_async(&mut r)
-        .await;
-    n.map(|n| n <= limit.amount).unwrap_or(true)
+        .await?;
+    Ok(n <= limit.amount)
+}
+
+/// `try_hit` that fails open, for callers that wrapped it in `try/except` (Basic auth).
+pub async fn hit(cx: &Ctx, limit: Limit, parts: &[&str]) -> bool {
+    try_hit(cx, limit, parts).await.unwrap_or(true)
 }
 
 /// `limiter.test`: whether one more would still be allowed, without counting.
+pub async fn try_test(cx: &Ctx, limit: Limit, parts: &[&str]) -> redis::RedisResult<bool> {
+    let mut r = cx.app.limiter_redis.clone();
+    let n: Option<u64> = r.get(limit.key(parts)).await?;
+    Ok(n.unwrap_or(0) < limit.amount)
+}
+
+/// `try_test` that fails open, for callers that wrapped it in `try/except` (Basic auth).
 pub async fn test(cx: &Ctx, limit: Limit, parts: &[&str]) -> bool {
-    let mut r = cx.app.redis.clone();
-    let n: redis::RedisResult<Option<u64>> = r.get(limit.key(parts)).await;
-    n.map(|n| n.unwrap_or(0) < limit.amount).unwrap_or(true)
+    try_test(cx, limit, parts).await.unwrap_or(true)
 }
 
 const DEFAULTS: [Limit; 2] = [Limit::per(500, "hour"), Limit::per(2000, "day")];
@@ -134,11 +145,11 @@ async fn check(cx: &mut Ctx) -> Result<Option<Resp>> {
     let decorated = decorated(endpoint)
         .filter(|(_, methods)| methods.is_empty() || methods.contains(&cx.method.as_str()));
     if let Some((limit, _)) = decorated {
-        ok &= hit(cx, limit, &[&ip, endpoint]).await;
+        ok &= try_hit(cx, limit, &[&ip, endpoint]).await?;
     } else {
         // Undecorated, or every decorated limit is method-exempt (GET /login): the defaults.
         for limit in DEFAULTS {
-            ok &= hit(cx, limit, &[&ip, endpoint]).await;
+            ok &= try_hit(cx, limit, &[&ip, endpoint]).await?;
         }
     }
     if ok { Ok(None) } else { Err(Fail::Abort(429)) }

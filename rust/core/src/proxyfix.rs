@@ -91,7 +91,16 @@ pub fn apply(cx: &mut Ctx) {
 
 #[cfg(test)]
 mod tests {
-    use super::gunicorn_scheme;
+    use super::{gunicorn_scheme, real_value};
+
+    #[test]
+    fn trusted_hop_counts_across_repeated_header_lines() {
+        // Two X-Forwarded-For lines as web::Ctx sees them: joined with "," like gunicorn.
+        let joined = Some("203.0.113.7,10.0.0.1, 10.0.0.2");
+        assert_eq!(real_value(joined, 1).as_deref(), Some("10.0.0.2"));
+        assert_eq!(real_value(joined, 3).as_deref(), Some("203.0.113.7"));
+        assert_eq!(real_value(joined, 4), None);
+    }
 
     #[test]
     fn gunicorn_scheme_headers() {

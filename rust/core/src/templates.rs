@@ -68,14 +68,7 @@ fn as_float_only(v: &Value) -> Option<f64> {
 /// Python `repr()` for lists and dicts that reach a template's output.
 pub fn py_repr(v: &Value) -> String {
     match v.kind() {
-        ValueKind::String => {
-            let s = v.as_str().unwrap_or_default();
-            if s.contains('\'') && !s.contains('"') {
-                format!("\"{s}\"")
-            } else {
-                format!("'{}'", s.replace('\\', "\\\\").replace('\'', "\\'"))
-            }
-        }
+        ValueKind::String => crate::pyrepr::repr_str(v.as_str().unwrap_or_default()),
         ValueKind::Seq | ValueKind::Iterable => {
             let items: Vec<String> = v
                 .try_iter()
@@ -325,6 +318,13 @@ pub fn kwargs_pairs(kwargs: &Kwargs) -> Vec<(String, Value)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn list_str_uses_python_repr() {
+        let v = Value::from(vec!["a", "it's", "x\\'\"", "l1\nl2"]);
+        // str(['a', "it's", 'x\\\'"', 'l1\nl2']) in Python
+        assert_eq!(py_str(&v), r#"['a', "it's", 'x\\\'"', 'l1\nl2']"#);
+    }
 
     #[test]
     fn python_rounding_and_str() {

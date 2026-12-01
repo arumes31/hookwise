@@ -8,7 +8,8 @@ use serde_json::{Value as Json, json};
 use sha2::{Digest, Sha256};
 
 use crate::crypto::{
-    check_password_hash, decrypt_string, encrypt_string, generate_password_hash, totp_verify,
+    decrypt_string, encrypt_string, generate_password_hash, hash_password, totp_verify,
+    verify_password,
 };
 use crate::limiter::{self, Limit};
 use crate::models::{User, insert_audit, now_naive};
@@ -96,13 +97,38 @@ async fn check_auth(cx: &Ctx, username: &str, password: &str) -> Result<Option<U
     let user = User::by_username(&cx.app.db, username).await?;
     match user {
         Some(u) if u.quelle() == "local" && !u.password_hash.is_empty() => {
-            Ok(check_password_hash(&u.password_hash, password).then_some(u))
+            Ok(verify_password(&u.password_hash, password)
+                .await?
+                .then_some(u))
         }
         _ => {
-            check_password_hash(&DUMMY_PASSWORD_HASH, password);
+            burn_dummy_hash(password).await?;
             Ok(None)
         }
     }
+}
+
+/// werkzeug `check_password_hash(stored, None)`: False for a hash without two "$", otherwise
+/// `None.encode()` raised (the 500 page).
+fn login_without_password(stored: &str) -> Result<bool> {
+    if stored.splitn(3, '$').count() < 3 {
+        return Ok(false);
+    }
+    Err(Fail::Error(anyhow::anyhow!(
+        "check_password_hash: no password field in the sign-in form"
+    )))
+}
+
+/// Spend the time of a real password check, so the answer does not reveal whether an account
+/// exists.
+async fn burn_dummy_hash(password: &str) -> Result<()> {
+    let password = password.to_string();
+    // The lazy dummy hash is built on the blocking pool too.
+    tokio::task::spawn_blocking(move || {
+        crate::crypto::check_password_hash(&DUMMY_PASSWORD_HASH, &password)
+    })
+    .await?;
+    Ok(())
 }
 
 /// `auth_required`: Some(response) ends the request before the view.
@@ -114,7 +140,7 @@ pub async fn required(cx: &mut Ctx) -> Result<Option<Resp>> {
         )));
     }
     if cx.session.contains("user_id") {
-        if user_sessions::ensure(cx).await {
+        if user_sessions::ensure(cx).await? {
             return Ok(None);
         }
         cx.session.clear();
@@ -491,13 +517,17 @@ pub async fn login(cx: &mut Ctx) -> Result<Resp> {
             .as_ref()
             .filter(|u| u.quelle() == "local" && !u.password_hash.is_empty());
         if local.is_none() {
-            check_password_hash(&DUMMY_PASSWORD_HASH, password.as_deref().unwrap_or(""));
+            burn_dummy_hash(password.as_deref().unwrap_or("")).await?;
         }
         let shown = username.clone().unwrap_or_else(|| "None".into());
-        if let Some(u) = user.as_ref().filter(|u| u.quelle() == "local")
-            && check_password_hash(&u.password_hash, password.as_deref().unwrap_or(""))
-            && password.is_some()
-        {
+        let mut verified = false;
+        if let Some(u) = user.as_ref().filter(|u| u.quelle() == "local") {
+            verified = match &password {
+                Some(p) => verify_password(&u.password_hash, p).await?,
+                None => login_without_password(&u.password_hash)?,
+            };
+        }
+        if let Some(u) = user.as_ref().filter(|_| verified) {
             let mut u = u.clone();
             if !u.aktiv() {
                 audit(
@@ -654,7 +684,7 @@ pub async fn disable_2fa(cx: &mut Ctx) -> Result<Resp> {
         return Ok(Resp::redirect(&account, 302));
     }
     let confirmation = cx.form_get("current_password").unwrap_or_default();
-    if !check_password_hash(&user.password_hash, &confirmation) {
+    if !verify_password(&user.password_hash, &confirmation).await? {
         audit(
             cx,
             "2fa_disable_denied",
@@ -721,7 +751,7 @@ pub async fn change_own_password(cx: &mut Ctx) -> Result<Resp> {
         flash(cx, m, "danger");
         Ok(Resp::redirect(&account, 302))
     };
-    if !check_password_hash(&user.password_hash, &current) {
+    if !verify_password(&user.password_hash, &current).await? {
         return fail(cx, "Current password is incorrect.");
     }
     if new.chars().count() < 8 {
@@ -730,7 +760,7 @@ pub async fn change_own_password(cx: &mut Ctx) -> Result<Resp> {
     if new != confirm {
         return fail(cx, "New password and confirmation do not match.");
     }
-    if check_password_hash(&user.password_hash, &new) {
+    if verify_password(&user.password_hash, &new).await? {
         return fail(
             cx,
             "Choose a password different from your current password.",
@@ -751,8 +781,9 @@ pub async fn change_own_password(cx: &mut Ctx) -> Result<Resp> {
             );
         }
     };
+    let new_hash = hash_password(&new).await?;
     sqlx::query("UPDATE \"user\" SET password_hash = $1 WHERE id = $2")
-        .bind(generate_password_hash(&new))
+        .bind(new_hash)
         .bind(&user.id)
         .execute(&cx.app.db)
         .await?;
@@ -864,4 +895,17 @@ pub async fn revoke_other_own_sessions(cx: &mut Ctx) -> Result<Resp> {
         "success",
     );
     Ok(Resp::redirect(&account, 302))
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn missing_password_field_like_werkzeug() {
+        assert!(matches!(super::login_without_password(""), Ok(false)));
+        assert!(matches!(
+            super::login_without_password("plain$x"),
+            Ok(false)
+        ));
+        assert!(super::login_without_password("scrypt:32768:8:1$salt$abc").is_err());
+    }
 }

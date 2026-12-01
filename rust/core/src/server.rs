@@ -8,7 +8,7 @@ use axum::extract::Request;
 
 /// HTTP server on 0.0.0.0:$PORT (default 5000), answering exactly what Flask answered.
 pub async fn serve() -> anyhow::Result<()> {
-    let app = crate::port::app().await;
+    let app = crate::port::app().await?;
     crate::startup::prepare_database(&app).await?;
     let port: u16 = std::env::var("PORT")
         .ok()
@@ -171,11 +171,12 @@ pub async fn run(args: &[String]) -> i32 {
             "worker" => crate::startup::run_worker().await.map(|()| 0),
             "beat" => crate::startup::run_beat().await.map(|()| 0),
             "migrate" => {
-                let app = crate::port::app().await;
+                let app = crate::port::app().await?;
                 crate::startup::migrate(&app).await.map(|()| 0)
             }
             "bootstrap-admin" | "clear-cw-cache" | "rotate-encryption-key" => {
-                let app = crate::port::app().await;
+                let app = crate::port::app().await?;
+                crate::startup::rbac_bootstrap(&app).await;
                 let outcome = match command {
                     "bootstrap-admin" => {
                         crate::cli::bootstrap_admin(
@@ -199,7 +200,7 @@ pub async fn run(args: &[String]) -> i32 {
                 Ok(compare_regexes(std::io::stdin().lock()))
             }
             "check-regexes" => {
-                let app = crate::port::app().await;
+                let app = crate::port::app().await?;
                 check_regexes(&app).await
             }
             "healthcheck" => {

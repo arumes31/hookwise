@@ -151,6 +151,8 @@ pub struct App {
     pub root: PathBuf,
     pub db: sqlx::PgPool,
     pub redis: redis::aio::ConnectionManager,
+    /// flask-limiter's storage (`LIMITER_STORAGE_URI`); the same connection when it is unset.
+    pub limiter_redis: redis::aio::ConnectionManager,
     pub codec: Codec,
     pub templates: Templates,
     pub static_assets: Arc<StaticAssets>,
@@ -180,6 +182,17 @@ impl App {
             redis::aio::ConnectionManager::new(redis::Client::open(config.redis_url.as_str())?)
                 .await
                 .context("connecting to Redis")?;
+        // shortcut: only Redis URIs (redis://, rediss://, unix://) work as LIMITER_STORAGE_URI;
+        // flask-limiter's memory:// or redis+sentinel:// stop the start here. Upgrade if needed.
+        let limiter_redis = if config.limiter_storage == config.redis_url {
+            redis.clone()
+        } else {
+            let client = redis::Client::open(config.limiter_storage.as_str())
+                .context("LIMITER_STORAGE_URI")?;
+            redis::aio::ConnectionManager::new(client)
+                .await
+                .context("connecting to LIMITER_STORAGE_URI")?
+        };
         let mut globals: BTreeMap<&'static str, Value> = BTreeMap::new();
         let assets = static_assets.clone();
         globals.insert(
@@ -218,6 +231,7 @@ impl App {
             root,
             db,
             redis,
+            limiter_redis,
             templates,
             static_assets,
         }))

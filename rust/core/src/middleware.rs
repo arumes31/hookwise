@@ -90,17 +90,27 @@ pub async fn check_maintenance(cx: &mut Ctx) -> Result<Option<Resp>> {
 
 /// werkzeug `request.authorization` for the Basic scheme: (username, password).
 pub fn basic_credentials(cx: &Ctx) -> Option<(String, String)> {
-    let h = cx.header("authorization")?;
-    let (scheme, rest) = h.split_once(' ')?;
+    parse_basic(cx.header("authorization")?)
+}
+
+/// werkzeug `Authorization.from_header`: `partition(" ")`, strict base64, UTF-8 (else None),
+/// then `partition(":")` (no colon: the whole text is the username, the password is empty).
+fn parse_basic(h: &str) -> Option<(String, String)> {
+    if h.is_empty() {
+        return None;
+    }
+    let (scheme, rest) = h.split_once(' ').unwrap_or((h, ""));
     if !scheme.eq_ignore_ascii_case("basic") {
         return None;
     }
-    let raw = base64::engine::general_purpose::STANDARD
-        .decode(rest.trim())
-        .ok()?;
-    let text =
-        String::from_utf8(raw.clone()).unwrap_or_else(|_| raw.iter().map(|b| *b as char).collect());
-    let (u, p) = text.split_once(':')?;
+    // b64decode(validate=True): padding required, non-zero trailing bits accepted.
+    const B64: base64::engine::GeneralPurpose = base64::engine::GeneralPurpose::new(
+        &base64::alphabet::STANDARD,
+        base64::engine::GeneralPurposeConfig::new().with_decode_allow_trailing_bits(true),
+    );
+    let raw = B64.decode(rest.trim_matches([' ', '\t'])).ok()?;
+    let text = String::from_utf8(raw).ok()?;
+    let (u, p) = text.split_once(':').unwrap_or((&text, ""));
     Some((u.to_string(), p.to_string()))
 }
 
@@ -116,5 +126,24 @@ pub fn csrf_referrer_error(cx: &Ctx) -> Option<&'static str> {
         None
     } else {
         Some("The referrer does not match the host.")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_basic;
+
+    #[test]
+    fn basic_auth_like_werkzeug_3_1_9() {
+        let p = |h| parse_basic(h).map(|(u, p)| format!("{u}|{p}"));
+        // Probed with werkzeug 3.1.9 Authorization.from_header.
+        assert_eq!(p("Basic").as_deref(), Some("|"));
+        assert_eq!(p("Basic ").as_deref(), Some("|"));
+        assert_eq!(p("Basic dXNlcg==").as_deref(), Some("user|"));
+        assert_eq!(p("basic  dXNlcjpwdzpx").as_deref(), Some("user|pw:q"));
+        assert_eq!(p("Basic //79"), None); // not UTF-8
+        assert_eq!(p("Basic dXNlcjpwdw"), None); // padding missing
+        assert_eq!(p("Bearer dXNlcjpwdw=="), None);
+        assert_eq!(p(""), None);
     }
 }
