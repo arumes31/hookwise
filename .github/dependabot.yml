@@ -1,7 +1,16 @@
 version: 2
 updates:
+  - package-ecosystem: "cargo"
+    directories: ["/rust/core", "/rust/app"]
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 10
+    groups:
+      cargo-minor-patch:
+        update-types: ["minor", "patch"]
+
   - package-ecosystem: "pip"
-    directory: "/"
+    directory: "/tests/integration"
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 10

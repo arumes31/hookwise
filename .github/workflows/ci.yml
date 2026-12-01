@@ -24,7 +24,7 @@ concurrency:
 jobs:
   lint-and-test:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 30
     
     services:
       postgres:
@@ -55,74 +55,44 @@ jobs:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         persist-credentials: false
-
-    - name: Set up Python 3.14.8
-      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-      with:
-        python-version: '3.14.8'
-        cache: 'pip'
-
-    - name: Install dependencies
+    - name: Install the Rust toolchain
       run: |
-        python -m pip install --upgrade pip
-        python -m pip install --require-hashes -r requirements-dev.txt
-        python -m pip install --no-deps -e .
+        rustup toolchain install stable --profile minimal --component rustfmt,clippy
+        rustup default stable
 
-    - name: Restore lint and type-check caches
+    - name: Cache cargo registry and build output
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
-          .ruff_cache
-          .mypy_cache
-        key: quality-${{ runner.os }}-py3.14-${{ hashFiles('requirements-dev.txt', 'pyproject.toml', 'mypy.ini') }}
-        restore-keys: quality-${{ runner.os }}-py3.14-
+          ~/.cargo/registry
+          ~/.cargo/git
+          rust/core/target
+          rust/app/target
+        key: cargo-${{ runner.os }}-${{ hashFiles('rust/core/Cargo.lock', 'rust/app/Cargo.lock') }}
+        restore-keys: cargo-${{ runner.os }}-
 
-    - name: Lint with ruff
-      run: ruff check .
+    - name: Check formatting
+      run: |
+        cargo fmt --manifest-path rust/core/Cargo.toml --check
+        cargo fmt --manifest-path rust/app/Cargo.toml --check
 
-    - name: Check formatting with ruff
-      run: ruff format --check .
+    - name: Lint with clippy
+      run: |
+        cargo clippy --manifest-path rust/core/Cargo.toml --all-targets --locked -- -D warnings
+        cargo clippy --manifest-path rust/app/Cargo.toml --all-targets --locked -- -D warnings
 
-    - name: Type check with mypy
-      run: mypy .
-
-    - name: Run tests
+    - name: Run tests (unit, Python-generated fixtures, migrations against Postgres)
       env:
         DATABASE_URL: postgresql://hookwise:hookwise_pass@localhost:5432/hookwise_test
-        REDIS_URL: redis://localhost:6379/0
-        SECRET_KEY: test-secret-key
+        REDIS_HOST: localhost
         TESTING: "true"
-      run: pytest tests/ -v
+      run: cargo test --manifest-path rust/core/Cargo.toml --locked
+
+    - name: Build the binary
+      run: cargo build --manifest-path rust/app/Cargo.toml --locked
 
     - name: Audit dependencies for known vulnerabilities
-      run: python -m pip_audit -r requirements.txt
-
-    - name: Check for migration drift
-      env:
-        FLASK_APP: hookwise:create_app
-        DATABASE_URL: postgresql://hookwise:hookwise_pass@localhost:5432/hookwise_test
-        SECRET_KEY: test-secret-key
-        GUI_PASSWORD: test-password
-        ENCRYPTION_KEY: vmJ34RDpkZk7-sUqAwq0lMA2QN0P0SEAEuC874kov5E=
-        REDIS_HOST: localhost
-        TESTING: "true"
       run: |
-        flask db upgrade
-        flask db check
-
-    - name: Check migrations downgrade and upgrade cleanly
-      # The drift check only proves upgrades; a broken downgrade would first
-      # surface during a production rollback. The test database is empty here,
-      # so data-dependent downgrades are out of scope.
-      env:
-        FLASK_APP: hookwise:create_app
-        DATABASE_URL: postgresql://hookwise:hookwise_pass@localhost:5432/hookwise_test
-        SECRET_KEY: test-secret-key
-        GUI_PASSWORD: test-password
-        ENCRYPTION_KEY: vmJ34RDpkZk7-sUqAwq0lMA2QN0P0SEAEuC874kov5E=
-        REDIS_HOST: localhost
-        TESTING: "true"
-      run: |
-        flask db downgrade base
-        flask db upgrade
-        flask db check
+        cargo install cargo-audit --locked
+        cargo audit --file rust/core/Cargo.lock
+        cargo audit --file rust/app/Cargo.lock
