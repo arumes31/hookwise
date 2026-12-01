@@ -1,0 +1,48 @@
+//! `log_to_web`: live activity events. Every process publishes the event to the Redis channel
+//! `hookwise:live`; the web process forwards it to the Socket.IO rooms (`live` without the
+//! payload, `live:payloads` with it), as utils.log_to_web emitted through the message queue.
+
+use redis::AsyncCommands;
+use serde_json::{Value as Json, json};
+
+use crate::forwarding::mask_secrets;
+
+pub const CHANNEL: &str = "hookwise:live";
+
+/// `log_to_web(message, level, config_name, data, ticket_id)`; `data` is a dict or a JSON string.
+pub async fn log_to_web(
+    redis: &redis::aio::ConnectionManager,
+    message: &str,
+    level: &str,
+    config_name: &str,
+    data: Option<&Json>,
+    ticket_id: Option<i64>,
+) {
+    let payload = match data {
+        None => Json::Null,
+        Some(Json::String(s)) => match crate::pyjson::loads(s) {
+            Ok(v) => mask_secrets(&v),
+            Err(_) => json!({"raw": "[Redacted] Data could not be parsed safely."}),
+        },
+        Some(v) if crate::pyjson::truthy(v) => mask_secrets(v),
+        Some(_) => Json::Null,
+    };
+    let event = json!({
+        "timestamp": crate::user_sessions::now_iso(),
+        "message": message,
+        "level": level,
+        "config_name": config_name,
+        "payload": payload,
+        "ticket_id": ticket_id,
+    });
+    let mut r = redis.clone();
+    if let Err(e) = r
+        .publish::<_, _, ()>(
+            CHANNEL,
+            crate::pyjson::dumps(&event, crate::pyjson::COMPACT),
+        )
+        .await
+    {
+        tracing::debug!("live event not published: {e}");
+    }
+}

@@ -1,6 +1,7 @@
 services:
   hookwise-proxy:
     build: .
+    image: ${HOOKWISE_IMAGE:-hookwise:local}
     container_name: hookwise-proxy
     restart: unless-stopped
     # command is handled by Dockerfile ENTRYPOINT
@@ -26,6 +27,7 @@ services:
       - "REDIS_PORT=6379"
       - "REDIS_PASSWORD=${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}"
       - "CELERY_BROKER_URL=redis://:${REDIS_PASSWORD}@redis:6379/0"
+      - "CELERY_CONCURRENCY=${CELERY_CONCURRENCY:-20}"
       - "DATABASE_URL=postgresql://${POSTGRES_USER:-hookwise}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-hookwise}"
       - "POSTGRES_USER=hookwise"
       - "POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}"
@@ -64,7 +66,7 @@ services:
       - "LLM_THINK=${LLM_THINK:-false}"
       - "BOOTSTRAP_ADMIN=false"
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health', timeout=3)"]
+      test: ["CMD", "hookwise", "healthcheck", "web"]
       interval: 30s
       timeout: 5s
       retries: 5
@@ -81,12 +83,15 @@ services:
 
   hookwise-worker:
     build: .
+    image: ${HOOKWISE_IMAGE:-hookwise:local}
     container_name: hookwise-worker
     restart: unless-stopped
-    command: celery -A worker.celery worker --loglevel=info -P gevent -c ${CELERY_CONCURRENCY:-20}
+    command: hookwise worker
+    # Lets running jobs finish on stop (unfinished ones are re-queued at the next start).
+    stop_grace_period: 2m
     environment: *env
     healthcheck:
-      test: ["CMD-SHELL", "celery -A worker.celery inspect ping --timeout 5 | grep -q pong"]
+      test: ["CMD", "hookwise", "healthcheck", "worker"]
       interval: 30s
       timeout: 20s
       retries: 5
@@ -103,14 +108,15 @@ services:
 
   hookwise-beat:
     build: .
+    image: ${HOOKWISE_IMAGE:-hookwise:local}
     container_name: hookwise-beat
     restart: unless-stopped
-    command: celery -A worker.celery beat --loglevel=info
+    command: hookwise beat
     environment: *env
     healthcheck:
-      # Beat syncs its schedule file every 3 minutes while it keeps ticking; a
-      # file untouched for 7 minutes means no task is being dispatched anymore.
-      test: ["CMD", "python", "-c", "import glob, os, sys, time; m = max((os.path.getmtime(p) for p in glob.glob('celerybeat-schedule*')), default=0); sys.exit(0 if time.time() - m < 420 else 1)"]
+      # Beat refreshes a Redis heartbeat key while it keeps ticking; a stale
+      # key means no task is being dispatched anymore.
+      test: ["CMD", "hookwise", "healthcheck", "beat"]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -141,10 +147,14 @@ services:
 
   hookwise-migrate:
     build: .
+    image: ${HOOKWISE_IMAGE:-hookwise:local}
     restart: "no"
-    command: sh -c "flask db upgrade && flask bootstrap-admin"
+    command: sh -c "hookwise migrate && hookwise bootstrap-admin"
     environment: *env
     depends_on:
+      # migrate refuses to run while the Python release's Celery queue in Redis holds jobs.
+      redis:
+        condition: service_healthy
       postgres:
         condition: service_healthy
 

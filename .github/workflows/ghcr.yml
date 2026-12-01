@@ -95,16 +95,16 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
             RUNTIME_APT_REFRESH=${{ github.run_id }}-${{ github.run_attempt }}
-          cache-from: type=gha,scope=hookwise-${{ runner.arch }}-${{ hashFiles('Dockerfile', 'requirements.txt') }}
-          cache-to: type=gha,mode=max,scope=hookwise-${{ runner.arch }}-${{ hashFiles('Dockerfile', 'requirements.txt') }}
+          cache-from: type=gha,scope=hookwise-${{ runner.arch }}-${{ hashFiles('Dockerfile', 'rust/core/Cargo.lock', 'rust/app/Cargo.lock') }}
+          cache-to: type=gha,mode=max,scope=hookwise-${{ runner.arch }}-${{ hashFiles('Dockerfile', 'rust/core/Cargo.lock', 'rust/app/Cargo.lock') }}
 
-      - name: Verify runtime image excludes build-only packages
+      - name: Verify the runtime image runs the binary and ships no interpreter
         env:
           IMAGE: ${{ steps.image.outputs.publish == 'true' && format('{0}@{1}', steps.image.outputs.image, steps.build.outputs.digest) || steps.build.outputs.imageid }}
         run: |
-          packages=$(docker run --rm --entrypoint sh "$IMAGE" -c "find /usr/local -depth \( -name 'pip' -o -name 'pip-*.dist-info' -o -name 'pip3' -o -name 'pip3.*' -o -name 'msgpack*' -o -name 'setuptools*' -o -name '_distutils_hack' -o -name 'distutils-precedence.pth' \) -print")
-          if [ -n "$packages" ]; then
-            printf '%s\n' "$packages"
+          docker run --rm "$IMAGE" hookwise --help
+          if docker run --rm --entrypoint sh "$IMAGE" -c "command -v python3 || command -v python"; then
+            echo "the runtime image must not contain a Python interpreter"
             exit 1
           fi
 
@@ -173,8 +173,8 @@ jobs:
           export ENCRYPTION_KEY
           docker_env=(--env DATABASE_URL --env REDIS_HOST --env SECRET_KEY --env ENCRYPTION_KEY
             --env GUI_PASSWORD --env SESSION_COOKIE_SECURE)
-          docker run --rm --network host "${docker_env[@]}" --env RBAC_SCHEMA_BOOTSTRAP=false "$IMAGE@$DIGEST" \
-            sh -c 'flask db upgrade && flask bootstrap-admin'
+          docker run --rm --network host "${docker_env[@]}" "$IMAGE@$DIGEST" \
+            sh -c 'hookwise migrate && hookwise bootstrap-admin'
           docker run --detach --name hookwise-staging --network host \
             "${docker_env[@]}" "$IMAGE@$DIGEST"
 

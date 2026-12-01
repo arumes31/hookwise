@@ -33,3 +33,9 @@ report*.json
 
 .DS_Store
 Thumbs.db
+
+# Rust build output is not part of the image.
+rust/**/target
+
+# Database dumps written by rust/cutover.sh.
+cutover-backup/

@@ -26,4 +26,6 @@ regexes = [
     # Ehemals tests/test_utils.py und docker-compose.yml -- ausrangierter
     # Fernet-Schluessel fuer lokale Wegwerf-Datenbanken.
     '''OV0PcQMSRDhDsggpvMAukyXoc8Q2vZXo74KjSSLRnsk=''',
+    # Test-only Fernet key of the record/replay harness (tag python-oracle); rust/core/src/backups.rs tests.
+    '''Vd1u5n0dYc9c0b9zHq8m2tM1kq3iYp4x7l7s9oGm8aE=''',
 ]

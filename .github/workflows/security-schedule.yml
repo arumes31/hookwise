@@ -19,25 +19,17 @@ jobs:
   dependencies:
     name: Audit pinned dependencies
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Set up Python 3.14.8
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.14.8'
-          cache: 'pip'
-
-      - name: Install pinned tooling
+      - name: Audit Rust dependencies for known vulnerabilities
         run: |
-          python -m pip install --upgrade pip
-          python -m pip install --require-hashes -r requirements-dev.txt
-
-      - name: Audit runtime dependencies for known vulnerabilities
-        run: python -m pip_audit -r requirements.txt
+          cargo install cargo-audit --locked --version 0.23.0
+          cargo audit --file rust/core/Cargo.lock
+          cargo audit --file rust/app/Cargo.lock
 
   published-image:
     name: Scan published image

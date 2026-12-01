@@ -1,0 +1,64 @@
+[package]
+name = "hookwise-core"
+version = "3.0.0"
+edition = "2024"
+publish = false
+description = "HookWise in Rust: the web app, worker and CLI of the hookwise binary"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+anyhow = "1"
+axum = { version = "0.8", features = ["macros"] }
+base64 = "0.22"
+caseless = "0.2"
+unicode-normalization = "0.1"
+chrono = { version = "0.4", features = ["serde"] }
+chrono-tz = "0.10"
+flate2 = { version = "1", default-features = false, features = ["zlib"] }
+fernet = { version = "0.2", default-features = false, features = ["rustcrypto", "fernet_danger_timestamps"] }
+scrypt = { version = "0.11", default-features = false }
+pbkdf2 = { version = "0.12", features = ["hmac"] }
+bytes = "1"
+base32 = "0.5"
+qrcode = { version = "0.14", default-features = false }
+hex = "0.4"
+indexmap = "2"
+hmac = "0.12"
+minijinja = { version = "2", features = ["loader", "json", "urlencode", "preserve_order", "builtins"] }
+minijinja-contrib = { version = "2", features = ["pycompat"] }
+rand = "0.9"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
+redis = { version = "0.32", features = ["tokio-comp", "connection-manager"] }
+pcre2 = "0.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order", "arbitrary_precision", "unbounded_depth"] }
+sha1 = "0.10"
+sha2 = "0.10"
+sqlx = { version = "0.8", default-features = false, features = ["postgres", "runtime-tokio", "chrono", "uuid", "json", "derive"] }
+tokio = { version = "1", features = ["full"] }
+socketioxide = "0.18"
+engineioxide = "0.17"
+tower = { version = "0.5", features = ["util"] }
+futures-util = "0.3"
+tracing = "0.1"
+uuid = { version = "1", features = ["v4"] }
+# Forwarding: routing regexes (ADR-005), tenant matching, outbound HTTPS with pinned DNS.
+idna = "1"
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12", "logging"] }
+webpki-roots = "1"
+
+[workspace]
+
+# Password hashing (scrypt N=32768) takes seconds unoptimised; keep debug builds near production speed.
+[profile.dev.package.scrypt]
+opt-level = 3
+[profile.dev.package.salsa20]
+opt-level = 3
+[profile.dev.package.pbkdf2]
+opt-level = 3
+[profile.dev.package.sha2]
+opt-level = 3
+[profile.dev.package.hmac]
+opt-level = 3

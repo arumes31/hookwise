@@ -1,0 +1,242 @@
+//! Stored-secret formats shared with the Python app: Fernet columns (utils.get_fernet),
+//! werkzeug password hashes, pyotp TOTP.
+
+use std::sync::OnceLock;
+
+use anyhow::{Result, anyhow, bail};
+use hmac::{Hmac, Mac};
+use sha1::Sha1;
+use sha2::{Digest, Sha256};
+
+const PUBLISHED_KEY_DIGESTS: &[&str] =
+    &["023a65e6c03391603749bbe6d333c98ea7a93b0dc5d164e1e79c275eb5b99f49"];
+const TEST_KEY_DIGESTS: &[&str] =
+    &["a9242bb5b6ba398c000d70ad480fd1aafb6a2c70ac6b0fd4eea2129709e94a9a"];
+
+pub fn reject_published_encryption_key(key: &str) -> Result<()> {
+    let digest = hex::encode(Sha256::digest(key.trim().as_bytes()));
+    let testing = std::env::var("TESTING").unwrap_or_default().to_lowercase() == "true";
+    if PUBLISHED_KEY_DIGESTS.contains(&digest.as_str())
+        || (TEST_KEY_DIGESTS.contains(&digest.as_str()) && !testing)
+    {
+        tracing::error!(
+            "ENCRYPTION_KEY is a publicly known key; generate a new one and rotate stored secrets."
+        );
+        bail!(
+            "ENCRYPTION_KEY is publicly known. Generate a new key and run 'flask rotate-encryption-key' with the old key in OLD_ENCRYPTION_KEY."
+        );
+    }
+    Ok(())
+}
+
+static FERNET: OnceLock<std::result::Result<fernet::Fernet, String>> = OnceLock::new();
+
+pub fn fernet() -> Result<&'static fernet::Fernet> {
+    FERNET
+        .get_or_init(|| {
+            let key = std::env::var("ENCRYPTION_KEY")
+                .map_err(|_| "ENCRYPTION_KEY environment variable is not set.".to_string())?;
+            reject_published_encryption_key(&key).map_err(|e| e.to_string())?;
+            fernet::Fernet::new(&key).ok_or_else(|| {
+                "Invalid ENCRYPTION_KEY: Fernet key must be 32 url-safe base64-encoded bytes."
+                    .to_string()
+            })
+        })
+        .as_ref()
+        .map_err(|e| anyhow!("{e}"))
+}
+
+/// `encrypt_string`: empty stays empty.
+pub fn encrypt_string(plain: &str) -> Result<String> {
+    if plain.is_empty() {
+        return Ok(String::new());
+    }
+    Ok(fernet()?.encrypt(plain.as_bytes()))
+}
+
+/// `decrypt_string`: empty stays empty; an undecryptable token is an error.
+pub fn decrypt_string(token: &str) -> Result<String> {
+    if token.is_empty() {
+        return Ok(String::new());
+    }
+    let raw = fernet()?
+        .decrypt(token)
+        .map_err(|_| anyhow!("Encrypted secret could not be decrypted"))?;
+    String::from_utf8(raw).map_err(|_| anyhow!("Encrypted secret could not be decrypted"))
+}
+
+/// `ensure_encrypted`: a value that already decrypts is kept as it is.
+pub fn ensure_encrypted(value: &str) -> Result<String> {
+    if value.is_empty() {
+        return Ok(String::new());
+    }
+    if fernet()?.decrypt(value).is_ok() {
+        return Ok(value.to_string());
+    }
+    encrypt_string(value)
+}
+
+const SALT_CHARS: &[u8] = b"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+
+/// werkzeug `generate_password_hash` default: `scrypt:32768:8:1$<16 chars>$<hex>`.
+pub fn generate_password_hash(password: &str) -> String {
+    use rand::Rng;
+    let mut rng = rand::rng();
+    let salt: String = (0..16)
+        .map(|_| SALT_CHARS[rng.random_range(0..SALT_CHARS.len())] as char)
+        .collect();
+    let hash = scrypt_hex(password, &salt, 32768, 8, 1).expect("valid scrypt parameters");
+    format!("scrypt:32768:8:1${salt}${hash}")
+}
+
+/// `generate_password_hash` on the blocking pool: scrypt must not stall the async workers.
+pub async fn hash_password(password: &str) -> Result<String> {
+    let password = password.to_string();
+    Ok(tokio::task::spawn_blocking(move || generate_password_hash(&password)).await?)
+}
+
+/// `check_password_hash` on the blocking pool.
+pub async fn verify_password(stored: &str, password: &str) -> Result<bool> {
+    let (stored, password) = (stored.to_string(), password.to_string());
+    Ok(tokio::task::spawn_blocking(move || check_password_hash(&stored, &password)).await?)
+}
+
+fn scrypt_hex(password: &str, salt: &str, n: u64, r: u32, p: u32) -> Result<String> {
+    let log_n = n.trailing_zeros() as u8;
+    if 1u64 << log_n != n {
+        bail!("scrypt n must be a power of two");
+    }
+    let params = scrypt::Params::new(log_n, r, p, 64).map_err(|e| anyhow!("{e}"))?;
+    let mut out = [0u8; 64];
+    scrypt::scrypt(password.as_bytes(), salt.as_bytes(), &params, &mut out)
+        .map_err(|e| anyhow!("{e}"))?;
+    Ok(hex::encode(out))
+}
+
+/// werkzeug `check_password_hash` for the scrypt and pbkdf2 methods it has produced.
+pub fn check_password_hash(stored: &str, password: &str) -> bool {
+    let mut parts = stored.splitn(3, '$');
+    let (Some(method), Some(salt), Some(hash)) = (parts.next(), parts.next(), parts.next()) else {
+        return false;
+    };
+    let computed = match method.split(':').collect::<Vec<_>>().as_slice() {
+        ["scrypt", rest @ ..] => {
+            let n = rest.first().and_then(|v| v.parse().ok()).unwrap_or(32768);
+            let r = rest.get(1).and_then(|v| v.parse().ok()).unwrap_or(8);
+            let p = rest.get(2).and_then(|v| v.parse().ok()).unwrap_or(1);
+            scrypt_hex(password, salt, n, r, p).ok()
+        }
+        ["pbkdf2", rest @ ..] => {
+            let digest = rest.first().copied().unwrap_or("sha256");
+            let iterations: u32 = rest
+                .get(1)
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(1_000_000);
+            match digest {
+                "sha256" => {
+                    let mut out = [0u8; 32];
+                    pbkdf2::pbkdf2_hmac::<Sha256>(
+                        password.as_bytes(),
+                        salt.as_bytes(),
+                        iterations,
+                        &mut out,
+                    );
+                    Some(hex::encode(out))
+                }
+                "sha512" => {
+                    let mut out = [0u8; 64];
+                    pbkdf2::pbkdf2_hmac::<sha2::Sha512>(
+                        password.as_bytes(),
+                        salt.as_bytes(),
+                        iterations,
+                        &mut out,
+                    );
+                    Some(hex::encode(out))
+                }
+                _ => None,
+            }
+        }
+        _ => None,
+    };
+    computed.is_some_and(|c| constant_eq(c.as_bytes(), hash.as_bytes()))
+}
+
+pub fn constant_eq(a: &[u8], b: &[u8]) -> bool {
+    a.len() == b.len() && a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
+}
+
+/// pyotp `random_base32()`: 32 characters.
+pub fn random_base32() -> String {
+    use rand::Rng;
+    const ALPHABET: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+    let mut rng = rand::rng();
+    (0..32)
+        .map(|_| ALPHABET[rng.random_range(0..32)] as char)
+        .collect()
+}
+
+fn totp_at(secret: &str, counter: u64) -> Option<String> {
+    let mut padded = secret.to_uppercase();
+    while !padded.len().is_multiple_of(8) {
+        padded.push('=');
+    }
+    let key = base32::decode(base32::Alphabet::Rfc4648 { padding: true }, &padded)?;
+    let mut mac = Hmac::<Sha1>::new_from_slice(&key).ok()?;
+    mac.update(&counter.to_be_bytes());
+    let h = mac.finalize().into_bytes();
+    let off = (h[19] & 0xf) as usize;
+    let code = (u32::from(h[off] & 0x7f) << 24)
+        | (u32::from(h[off + 1]) << 16)
+        | (u32::from(h[off + 2]) << 8)
+        | u32::from(h[off + 3]);
+    Some(format!("{:06}", code % 1_000_000))
+}
+
+/// pyotp `TOTP(secret).verify(otp, valid_window=1)`.
+pub fn totp_verify(secret: &str, otp: &str, window: i64) -> bool {
+    let now = crate::flask_session::now_secs() as i64 / 30;
+    (-window..=window).any(|d| {
+        totp_at(secret, (now + d) as u64).is_some_and(|c| constant_eq(c.as_bytes(), otp.as_bytes()))
+    })
+}
+
+/// pyotp `provisioning_uri(name, issuer_name)`.
+pub fn totp_provisioning_uri(secret: &str, name: &str, issuer: &str) -> String {
+    let q = |s: &str| crate::web::quote(s, "");
+    format!(
+        "otpauth://totp/{}:{}?secret={secret}&issuer={}",
+        q(issuer),
+        q(name),
+        q(issuer)
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn werkzeug_hashes_verify() {
+        // Our scrypt default round-trips; a werkzeug "pbkdf2:sha256:<iterations>$salt$hex" hash
+        // (built here with salt "salt", 1000 iterations) verifies too.
+        let h = generate_password_hash("secret");
+        assert!(check_password_hash(&h, "secret"));
+        assert!(!check_password_hash(&h, "nope"));
+        let mut out = [0u8; 32];
+        pbkdf2::pbkdf2_hmac::<Sha256>(b"pw", b"salt", 1000, &mut out);
+        assert!(check_password_hash(
+            &format!("pbkdf2:sha256:1000$salt${}", hex::encode(out)),
+            "pw"
+        ));
+    }
+
+    #[test]
+    fn totp_rfc6238_vector() {
+        // RFC 6238 SHA-1 secret "12345678901234567890" at T=59s -> 94287082 (8 digits) -> 287082.
+        let secret = base32::encode(
+            base32::Alphabet::Rfc4648 { padding: false },
+            b"12345678901234567890",
+        );
+        assert_eq!(totp_at(&secret, 1).as_deref(), Some("287082"));
+    }
+}

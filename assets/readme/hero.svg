@@ -39,7 +39,7 @@
     <text x="600" y="234" text-anchor="middle" font-size="26" font-weight="700" fill="#ffffff">HookWise</text>
     <text x="600" y="266" text-anchor="middle" font-size="20" fill="#d6eef2">route · map company · dedupe</text>
     <text x="600" y="294" text-anchor="middle" font-size="20" fill="#d6eef2">durable retry · optional AI RCA</text>
-    <text x="600" y="320" text-anchor="middle" font-size="18" fill="#9fd6df">PostgreSQL outbox + Celery</text>
+    <text x="600" y="320" text-anchor="middle" font-size="18" fill="#9fd6df">PostgreSQL outbox + Redis job queue</text>
 
     <g font-size="20" fill="#ffffff">
       <rect x="858" y="192" width="270" height="56" rx="12" fill="#E74C3C" fill-opacity=".85"/>

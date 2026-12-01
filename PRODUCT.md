@@ -24,7 +24,7 @@ Users work in a dense operational console across endpoint overview, endpoint con
 
 ## Capabilities and Constraints
 
-- Flask and Jinja server-rendered application enhanced with HTMX and vanilla JavaScript.
+- Server-rendered application (Rust, Jinja templates rendered with minijinja) enhanced with HTMX and vanilla JavaScript.
 - Desktop is the primary usage environment; responsive layouts must remain functional on smaller screens.
 - Authentication supports local credentials, two-factor setup, role-based access, and optional Microsoft Entra ID.
 - Existing product behavior, terminology, security boundaries, and data density must remain intact during the visual redesign.
