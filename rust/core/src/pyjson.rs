@@ -255,7 +255,9 @@ pub fn loads(text: &str) -> Result<Value, serde_json::Error> {
     let Ok(mut v) = parse(&rewritten) else {
         return parse(text); // the error (and its position) of the original text
     };
-    restore_specials(&mut v, &nonce);
+    if !restore_specials(&mut v, &nonce) {
+        return parse(text); // a constant used as an object key: invalid for Python too
+    }
     Ok(v)
 }
 
@@ -311,16 +313,21 @@ fn parse(text: &str) -> Result<Value, serde_json::Error> {
     Ok(v)
 }
 
-fn restore_specials(v: &mut Value, nonce: &str) {
+/// Swap the sentinels back into numbers; false when one sits in key position.
+fn restore_specials(v: &mut Value, nonce: &str) -> bool {
     match v {
         Value::String(s) => {
             if let Some(tok) = s.strip_prefix(nonce).filter(|t| SPECIALS.contains(t)) {
                 *v = Value::Number(Number::from_string_unchecked(tok.to_string()));
             }
+            true
         }
-        Value::Array(items) => items.iter_mut().for_each(|i| restore_specials(i, nonce)),
-        Value::Object(m) => m.values_mut().for_each(|i| restore_specials(i, nonce)),
-        _ => {}
+        Value::Array(items) => items.iter_mut().all(|i| restore_specials(i, nonce)),
+        Value::Object(m) => {
+            !m.keys().any(|k| k.starts_with(nonce))
+                && m.values_mut().all(|i| restore_specials(i, nonce))
+        }
+        _ => true,
     }
 }
 
@@ -495,6 +502,9 @@ mod tests {
             "[Infinity",
             "- Infinity",
             "\u{feff}[1]",
+            "{NaN: 1}",
+            r#"{"a": 1, Infinity: 2}"#,
+            "[{-Infinity: 1}]",
         ] {
             assert!(loads(bad).is_err(), "{bad}");
         }

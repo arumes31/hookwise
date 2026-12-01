@@ -61,7 +61,7 @@ pub fn now_f64() -> f64 {
 pub async fn result(redis: &redis::aio::ConnectionManager, id: &str) -> (String, Json) {
     let mut r = redis.clone();
     let raw: Option<String> = r.get(format!("{RESULT_PREFIX}{id}")).await.unwrap_or(None);
-    match raw.and_then(|s| serde_json::from_str::<Json>(&s).ok()) {
+    match raw.and_then(|s| crate::pyjson::loads(&s).ok()) {
         Some(v) => (
             v["status"].as_str().unwrap_or("PENDING").to_string(),
             v.get("result").cloned().unwrap_or(Json::Null),

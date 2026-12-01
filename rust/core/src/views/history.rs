@@ -781,6 +781,15 @@ mod tests {
     use super::*;
 
     #[test]
+    fn masked_json_keeps_python_constants_and_masks() {
+        // Python: json.dumps(mask_secrets(json.loads(payload))); NaN no longer falls back to raw text.
+        assert_eq!(
+            masked_json(Some(r#"{"password": "x", "v": NaN, "n": [-Infinity]}"#)).as_deref(),
+            Some(r#"{"password": "***", "v": NaN, "n": [-Infinity]}"#)
+        );
+    }
+
+    #[test]
     fn fromisoformat_like_python() {
         let ok = |s: &str| fromisoformat(s).unwrap().naive_utc().to_string();
         assert_eq!(ok("2026-01-01"), "2026-01-01 00:00:00");
