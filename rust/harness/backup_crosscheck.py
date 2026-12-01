@@ -1,4 +1,4 @@
-"""Manual cross-check (harness toolbox, after record.sh): the Rust front door's /admin/backup decrypts to
+"""Manual cross-check (harness toolbox, after record.sh): the Rust app's /admin/backup decrypts to
 the same document as Python's export_backup of the same database (generated_at aside), and Python
 restores the Rust-made token. Usage: python3 rust/harness/backup_crosscheck.py <rust-base-url>"""
 

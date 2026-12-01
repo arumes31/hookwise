@@ -3,7 +3,7 @@ name = "hookwise-core"
 version = "0.1.0"
 edition = "2024"
 publish = false
-description = "HookWise in Rust: the web app, worker and CLI behind the front door"
+description = "HookWise in Rust: the web app, worker and CLI of the hookwise binary"
 
 [lib]
 path = "src/lib.rs"

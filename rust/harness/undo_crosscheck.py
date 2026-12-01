@@ -1,4 +1,4 @@
-"""Manual check (harness toolbox, after reset.sh, Rust front door running): delete a TenantMap group
+"""Manual check (harness toolbox, after reset.sh, Rust app running): delete a TenantMap group
 through Rust, read the snapshot it wrote with Python's loader, then undo with the cookie the delete set.
 Also restores a backup sent with a browser-style mixed-case multipart boundary.
 Usage: python3 rust/harness/undo_crosscheck.py <rust-base-url>"""

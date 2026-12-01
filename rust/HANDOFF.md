@@ -9,9 +9,9 @@ socketio-check, two cutover rehearsals on Python-written data (13/13 checks; the
 patterns), integration suite 7/7 on both stacks. After the removal: image builds, `stack_smoke.py` passes and the
 integration suite passes 7/7 against the final image.
 
-Re-recording or comparing with Python: `git worktree add ../hookwise-oracle python-oracle`, copy the current `rust/`
-over it if needed, then use `rust/harness/record.sh` there (the harness needs the Python app; `wire.sh` is obsolete
-since the lift).
+Re-recording or comparing with Python: see "Comparing with Python" in `rust/core/PORTING.md` (a `python-oracle`
+worktree with the current `rust/` copied over it; `record.sh` + `replay-rust.sh`, `worker-check.sh`). The harness needs
+the Python app, so it only runs there.
 
 Open items: see "Known deviations" in DECISIONS.md ADR-010 (metrics runtime series, Socket.IO framing, QR bytes, Entra
 token handling like msal, PCRE2, Celery soft time limit). Not exercised: cutover rollback paths, a worker stopped while a

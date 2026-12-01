@@ -522,6 +522,29 @@ mod tests {
     }
 
     #[test]
+    fn parent_matches_jsonpath_ng_1_16() {
+        // Values from jsonpath-ng 1.16.0 on the same document.
+        let d = json!({"a": {"b": [1, 2, {"c": 3}]}, "m": {"n": {"o": 1}}, "r": [{"s": 1, "t": {"u": 2}}, {"s": 2}]});
+        let b = json!([1, 2, {"c": 3}]);
+        let r = json!([{"s": 1, "t": {"u": 2}}, {"s": 2}]);
+        assert_eq!(vals("$.a.b.`parent`", &d), vec![d["a"].clone()]);
+        assert_eq!(vals("$.a.b[2].c.`parent`", &d), vec![json!({"c": 3})]);
+        assert_eq!(vals("$.m.n.o.`parent`.`parent`", &d), vec![d["m"].clone()]);
+        assert_eq!(
+            vals("$.r[*].s.`parent`", &d),
+            vec![r[0].clone(), r[1].clone()]
+        );
+        assert_eq!(vals("$.r[*].t.u.`parent`.`parent`", &d), vec![r[0].clone()]);
+        assert_eq!(vals("$..u.`parent`", &d), vec![json!({"u": 2})]);
+        assert_eq!(vals("$.a.`parent`", &d), vec![d.clone()]);
+        assert_eq!(vals("a.b[0].`parent`", &d), vec![b.clone()]);
+        assert_eq!(vals("$.r[*].`parent`", &d), vec![r.clone(), r.clone()]);
+        assert_eq!(vals("$.m.*.`parent`", &d), vec![d["m"].clone()]);
+        assert_eq!(vals("$.a.b[*].`parent`", &d), vec![b.clone(), b.clone(), b]);
+        assert!(find(&parse("$.`parent`").unwrap(), &d).is_err());
+    }
+
+    #[test]
     fn finds_like_jsonpath_ng() {
         let d = json!({"a": {"b": [1, 2, {"c": 3}]}, "heartbeat": {"status": 0}, "x-y": 5, "Results": [{"S": "high"}, {"S": "low"}]});
         assert_eq!(vals("heartbeat.status", &d), vec![json!(0)]);

@@ -1,4 +1,4 @@
-//! The unit's entry point for the front door: one Rust app answering every wired route.
+//! The entry point every HTTP request goes through (server.rs routes all of them here).
 
 use std::sync::Arc;
 

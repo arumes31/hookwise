@@ -1,2 +1,0 @@
-# Webhook ingestion (webhook.py).
-main.dynamic_webhook

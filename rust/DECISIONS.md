@@ -100,8 +100,9 @@ Deviations accepted (all are either random per request or have no Rust counterpa
 - Entra: like msal 1.39, the ID token from the token endpoint is decoded and its nonce checked, not signature-verified;
   msal's telemetry headers are not sent.
 - PCRE2 replaces the `regex` module (ADR-005); its match limit stands in for the 50 ms timeout.
-- jsonpath-ng's rarely used `parent` operator in processing paths and urllib3's exact network-error texts are
-  approximations (documented in `rust/core/src/jsonpath.rs` and `cw.rs`).
+- urllib3's exact network-error texts are approximations (documented in `rust/core/src/cw.rs`). JSONPath is no longer
+  one: `rust/core/src/jsonpath.rs` is a full port of jsonpath-ng 1.16 with parent pointers, so `` `parent` `` and
+  `match.context.value` behave as in Python (unit test `parent_matches_jsonpath_ng_1_16`).
 - Werkzeug's `Allow` header order came from a Python set (random per process); Rust sorts it.
 - Celery's soft task limit (`CELERY_TASK_SOFT_TIME_LIMIT`, default 120 s) raised an exception inside a task that the
   task's own error handling recorded; the Rust worker enforces only the hard limit (`CELERY_TASK_TIME_LIMIT`, 300 s), so a

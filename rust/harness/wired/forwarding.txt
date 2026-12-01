@@ -1,9 +1,0 @@
-# Forwarding / customer webhooks (customer_webhooks.py, forwarding_test.py).
-main.customer_webhooks
-main.new_customer_webhook
-main.edit_customer_webhook
-main.customer_webhook_deliveries
-main.clear_customer_webhook_history
-main.reveal_customer_webhook_target
-main.toggle_customer_webhook
-main.test_customer_webhook
