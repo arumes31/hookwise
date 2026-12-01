@@ -28,7 +28,8 @@ queue_empty() {
 }
 rollback() {
   say "$1 Nothing was switched; restarting the Python services."
-  $COMPOSE up -d --no-recreate hookwise-proxy hookwise-worker hookwise-beat >/dev/null 2>&1 || $COMPOSE start hookwise-proxy hookwise-worker hookwise-beat
+  # --no-deps: do not re-run the old migrate job (a refused schema would keep everything down).
+  $COMPOSE up -d --no-recreate --no-deps hookwise-proxy hookwise-worker hookwise-beat
   exit 1
 }
 
