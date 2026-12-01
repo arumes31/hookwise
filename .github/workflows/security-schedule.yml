@@ -25,11 +25,15 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Audit Rust dependencies for known vulnerabilities
+      - name: Install cargo-deny
+        uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
+        with:
+          tool: cargo-deny@0.22.2
+
+      - name: Audit Rust dependencies for known vulnerabilities (deny.toml)
         run: |
-          cargo install cargo-audit --locked --version 0.23.0
-          cargo audit --file rust/core/Cargo.lock
-          cargo audit --file rust/app/Cargo.lock
+          cargo deny --manifest-path rust/core/Cargo.toml --locked check advisories
+          cargo deny --manifest-path rust/app/Cargo.toml --locked check advisories
 
   published-image:
     name: Scan published image

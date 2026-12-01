@@ -1,9 +1,0 @@
-# cargo-audit settings for rust/core and rust/app (CI runs `cargo audit --file .../Cargo.lock` from the repo root).
-[advisories]
-# Both crates are listed in Cargo.lock only because sqlx records its optional MySQL (rsa) and SQLite
-# (libsqlite3-sys) drivers there; HookWise enables only the Postgres driver, and
-# `cargo tree -i <crate> --target all -e all` shows neither is compiled or linked.
-ignore = [
-    "RUSTSEC-2023-0071", # rsa: Marvin timing side channel (via sqlx-mysql, not built)
-    "RUSTSEC-2026-0459", # libsqlite3-sys (via sqlx-sqlite, not built)
-]
