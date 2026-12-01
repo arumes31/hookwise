@@ -1,4 +1,5 @@
 # Rust port map
+n**Status 2026-12-01: complete.** Every unit below is done; the Python app is removed (tag `python-oracle` keeps it). See HANDOFF.md and ADR-010.
 
 Goal: replace the Python app (Flask web, Celery worker and beat, CLI) with one Rust binary, in place, with no data
 loss and no behaviour change (ADR-001..009 in [DECISIONS.md](DECISIONS.md)). Workflow:
@@ -25,8 +26,8 @@ Record and replay must run in the same session: fixture times are relative to no
 Wave 0: foundation (no routes yet)
 | Unit | State | Notes |
 |---|---|---|
-| harness: cover every route, incl. error paths and each permission level | in progress | per-module case files in harness/cases/ |
-| harness: worker cases (each Celery task and beat job run once against the fixture, CW/Ollama via effect sink with canned responses) | open | |
+| harness: cover every route, incl. error paths and each permission level | done | per-module case files in harness/cases/ |
+| harness: worker cases (each Celery task and beat job run once against the fixture, CW/Ollama via effect sink with canned responses) | done | |
 | app skeleton: axum + tokio, config from env, sqlx pool, Redis | done | rust/core; alembic head check comes with migrate.rs |
 | pycompat: Python json.dumps / Flask jsonify bytes, str()/repr of JSON values, isoformat, casefold/NFKC, fnmatch | done | foundation for ADR-008 |
 | flask session cookie + Flask-WTF CSRF (ADR-009) | done | itsdangerous, TaggedJSON |
@@ -39,28 +40,28 @@ Wave 1: auth
 | session registry (user_sessions.py) | done | |
 | RBAC resolver, epoch, route guard, hard checks, role seed | done | |
 | Basic auth, trusted IPs | done | |
-| Entra (MSAL auth-code + PKCE) | claimed by users agent 2026-11-30 | |
+| Entra (MSAL auth-code + PKCE) | done | |
 
 Wave 2: ingest
 | /w/<id>: bearer, HMAC + nonce, IP allow-list, rate limits, outbox | done | |
-| routing: jsonpath-ng semantics, PCRE2 (ADR-005), templates, mask_secrets | open | |
+| routing: jsonpath-ng semantics, PCRE2 (ADR-005), templates, mask_secrets | done | |
 
 Wave 3: worker
-| job queue + worker + beat (same intervals) | open | |
-| process_webhook / handle_webhook_logic + ConnectWise client + LLM | open | biggest unit (tasks.py:1711-2351) |
-| cleanup_logs, verify_endpoint_health, check_webhook_timeouts, outbox dispatch | open | |
-| customer webhooks delivery (pinned DNS, signing) + PagerDuty | open | |
+| job queue + worker + beat (same intervals) | done | |
+| process_webhook / handle_webhook_logic + ConnectWise client + LLM | done | biggest unit (tasks.py:1711-2351) |
+| cleanup_logs, verify_endpoint_health, check_webhook_timeouts, outbox dispatch | done | |
+| customer webhooks delivery (pinned DNS, signing) + PagerDuty | done | |
 
 Wave 4: UI and API routes (by module: endpoints, history/history_ops, dashboard, activity, settings/admin, users/roles,
-tenantmap, customer_webhooks, backup/restore, delivery/dry-run, health/metrics, connectwise lookups) | open | |
+tenantmap, customer_webhooks, backup/restore, delivery/dry-run, health/metrics, connectwise lookups) | done | |
 
 Wave 5: Socket.IO live feed (socketioxide) | done (socketio-check.sh) | |
 
 Wave 6: ship
-| migrations as sqlx SQL with alembic_version bookkeeping (ADR-006) + schema-equality CI | open | |
-| CLI subcommands (ADR-007), Dockerfile, compose files, healthchecks, CHANGELOG/README | open | |
-| `rust/cutover.sh`: drain queue, pg_dump, head check, PCRE2 rule check (ADR-005), start Rust | open | |
-| acceptance on a Python-populated DB: old password logs in, old backup restores, rules match | open | |
+| migrations as sqlx SQL with alembic_version bookkeeping (ADR-006) + schema-equality CI | done | |
+| CLI subcommands (ADR-007), Dockerfile, compose files, healthchecks, CHANGELOG/README | done | |
+| `rust/cutover.sh`: drain queue, pg_dump, head check, PCRE2 rule check (ADR-005), start Rust | done | |
+| acceptance on a Python-populated DB: old password logs in, old backup restores, rules match | done | |
 
 ## Open questions
 
