@@ -20,6 +20,12 @@ DRAIN_TIMEOUT=${DRAIN_TIMEOUT:-900}
 
 say() { printf '%s cutover: %s\n' "$(date -u +%H:%M:%S)" "$*"; }
 redis_cli() { $COMPOSE exec -T redis sh -c 'redis-cli -a "$REDIS_PASSWORD" --no-auth-warning "$@"' -- "$@"; }
+# True when no Celery job is waiting or held by a worker; an unreadable count (Redis error) is not empty.
+queue_empty() {
+  queued=$(redis_cli LLEN celery | tr -d '\r')
+  unacked=$(redis_cli HLEN unacked | tr -d '\r')
+  [ "$queued" = "0" ] && [ "$unacked" = "0" ]
+}
 rollback() {
   say "$1 Nothing was switched; restarting the Python services."
   $COMPOSE up -d --no-recreate hookwise-proxy hookwise-worker hookwise-beat >/dev/null 2>&1 || $COMPOSE start hookwise-proxy hookwise-worker hookwise-beat
@@ -50,9 +56,7 @@ $COMPOSE stop hookwise-proxy hookwise-beat
 say "draining the Celery queue (timeout ${DRAIN_TIMEOUT}s)"
 waited=0
 while :; do
-  queued=$(redis_cli LLEN celery | tr -d '\r')
-  unacked=$(redis_cli HLEN unacked | tr -d '\r')
-  [ "${queued:-0}" = "0" ] && [ "${unacked:-0}" = "0" ] && break
+  queue_empty && break
   [ "$waited" -ge "$DRAIN_TIMEOUT" ] && rollback "queue not drained (queued=$queued unacked=$unacked)."
   sleep 5; waited=$((waited + 5))
 done
@@ -60,6 +64,9 @@ say "queue drained; stopping the Python worker (warm shutdown: running tasks fin
 # Celery acks on receipt, so a task can still be running; SIGTERM makes it finish before exiting
 # (task hard limit 300 s by default), and the timeout keeps compose from killing it early.
 $COMPOSE stop -t "${WORKER_STOP_TIMEOUT:-600}" hookwise-worker
+# A task that ran during the shutdown can queue new work (a retry with a countdown); the Rust
+# worker never reads Celery messages, so that job would be lost.
+queue_empty || rollback "the stopping worker left jobs in the queue (queued=$queued unacked=$unacked, e.g. a retry); run the script again once they are done."
 
 mkdir -p "$BACKUP_DIR"
 dump="$BACKUP_DIR/hookwise-$(date -u +%Y%m%dT%H%M%SZ).sql"
