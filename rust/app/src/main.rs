@@ -1,40 +1,13 @@
-mod units;
-
-use std::net::SocketAddr;
-
-use axum::serve::ListenerExt;
+//! `hookwise`: the web app, worker, scheduler and admin commands in one binary (ADR-007).
+//! `hookwise` with no command serves HTTP on $PORT (default 5000), as gunicorn did.
 
 #[tokio::main]
 async fn main() {
-    let port = std::env::var("PORT")
-        .ok()
-        .and_then(|p| p.parse().ok())
-        .unwrap_or(8080);
-    let listener = tokio::net::TcpListener::bind(SocketAddr::from(([0, 0, 0, 0], port)))
-        .await
-        .expect("binding the port");
-    let listener = listener.tap_io(|tcp| {
-        let _ = tcp.set_nodelay(true);
-    });
-    axum::serve(listener, units::router())
-        .with_graceful_shutdown(shutdown_signal())
-        .await
-        .expect("serving");
-}
-
-/// Ctrl-C or SIGTERM: stop taking requests and finish the open ones.
-pub async fn shutdown_signal() {
-    #[cfg(unix)]
-    {
-        let mut term = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
-            .expect("a SIGTERM handler");
-        tokio::select! {
-            _ = tokio::signal::ctrl_c() => {}
-            _ = term.recv() => {}
-        }
-    }
-    #[cfg(not(unix))]
-    {
-        let _ = tokio::signal::ctrl_c().await;
-    }
+    tracing_subscriber::fmt()
+        .with_env_filter(
+            tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()),
+        )
+        .init();
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    std::process::exit(hookwise_core::server::run(&args).await);
 }

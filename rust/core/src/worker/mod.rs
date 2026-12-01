@@ -300,6 +300,7 @@ async fn heartbeat(redis: redis::aio::ConnectionManager) {
 pub async fn run_worker() -> anyhow::Result<()> {
     let app = App::start().await?;
     let concurrency = std::env::var("WORKER_CONCURRENCY")
+        .or_else(|_| std::env::var("CELERY_CONCURRENCY"))
         .ok()
         .and_then(|v| v.parse::<usize>().ok())
         .filter(|n| *n > 0)

@@ -1,6 +1,6 @@
 # App replay
 
-Build: `/src/rust/app/target/debug/run-original`
+Build: `rust/app/target/debug/hookwise`
 
 Passed: 591/591
 

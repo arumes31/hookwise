@@ -3,7 +3,7 @@
 # client and a foreign Origin are refused. Run after record.sh (needs cookies.json).
 set -e
 cd /src
-PORT=5098 rust/app/target/debug/run-original >/tmp/fd.log 2>&1 &
+PORT=5098 rust/app/target/debug/hookwise >/tmp/fd.log 2>&1 &
 pid=$!
 trap 'kill $pid 2>/dev/null' EXIT
 for i in $(seq 60); do curl -sf http://127.0.0.1:5098/health >/dev/null && break; sleep 1; done
