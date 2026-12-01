@@ -75,3 +75,5 @@ rust/**/target/
 
 # Database dumps written by rust/cutover.sh
 cutover-backup/
+# Local leftovers of the record/replay harness (it lives at tag harness-final)
+rust/harness/
