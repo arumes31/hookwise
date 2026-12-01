@@ -416,7 +416,8 @@ The `LLM_MAX_TOKENS` environment variable controls how many tokens Ollama is all
 | `USE_PROXY` / `PROXY_FIX_COUNT` | Trust reverse-proxy forwarding headers and set the exact trusted proxy hop count. |
 | `SOCKETIO_ALLOWED_ORIGINS` | Origins allowed to open the live activity connection: comma-separated list or `*`. Default: the console's own origin, also behind a reverse proxy that sends `X-Forwarded-Proto`/`X-Forwarded-Host`. |
 | `ENABLE_HSTS` | Emit the one-year HSTS header (Default: `true`; meaningful only over HTTPS). |
-| `CELERY_TASK_TIME_LIMIT` | Worker task time limit in seconds (Default: `300`; LLM tasks use `LLM_TIMEOUT` + 30). The name is kept from the Python release. `CELERY_CONCURRENCY` (or `WORKER_CONCURRENCY`) sets how many jobs the worker runs at once. |
+| `CELERY_TASK_SOFT_TIME_LIMIT` | Soft worker task time limit in seconds (Default: `120`; LLM tasks use `LLM_TIMEOUT` + 15). When it passes, the task's pending ConnectWise or LLM call fails with `SoftTimeLimitExceeded`, and the delivery is recorded as failed and retried like any other error. It must be lower than `CELERY_TASK_TIME_LIMIT`; a higher value logs a warning at startup and is lowered to the hard limit minus one second. |
+| `CELERY_TASK_TIME_LIMIT` | Hard worker task time limit in seconds (Default: `300`; LLM tasks use `LLM_TIMEOUT` + 30): the task is stopped. The names are kept from the Python release. `CELERY_CONCURRENCY` (or `WORKER_CONCURRENCY`) sets how many jobs the worker runs at once. |
 | `OLLAMA_HOST` | Ollama API base URL (Compose default: local `hookwise-llm`). |
 | `LLM_MAX_TOKENS` | Max tokens for LLM RCA responses (Default: `512`). Increase if output is truncated. |
 | `LLM_CONTEXT_LENGTH` | Ollama context allocation per request (Default: `4096`). Increase only for unusually large payloads. |

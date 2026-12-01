@@ -40,8 +40,28 @@ impl CwError {
     }
     /// `isinstance(e, ConnectWiseError)`.
     pub fn is_connectwise(&self) -> bool {
-        self.type_name != "ValueError"
+        !matches!(
+            self.type_name,
+            "ValueError" | crate::worker::SOFT_TIME_LIMIT_EXCEEDED
+        )
     }
+}
+
+/// A ConnectWise call in a worker task: billiard's `SoftTimeLimitExceeded()` when the task's
+/// soft limit passes during it. client.py catches only RequestException, so it leaves the call
+/// as is, whatever the call would have returned or raised.
+pub async fn soft<T>(call: impl Future<Output = Result<T, CwError>>) -> Result<T, CwError> {
+    soft_ok(call).await?
+}
+
+/// [`soft`] for the calls that report a request failure as a value (`false`, `[]`).
+pub async fn soft_ok<T>(call: impl Future<Output = T>) -> Result<T, CwError> {
+    crate::worker::soft_limited(call).await.ok_or_else(|| {
+        CwError::new(
+            crate::worker::SOFT_TIME_LIMIT_EXCEEDED,
+            "SoftTimeLimitExceeded()",
+        )
+    })
 }
 
 impl std::fmt::Display for CwError {

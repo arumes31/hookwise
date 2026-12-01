@@ -6,6 +6,8 @@
 # fwd-dispatch-*: hookwise.dispatch_customer_webhooks on staged deliveries. A delivery that
 # reaches a receiver is not covered: targets must be https on port 443 resolving only to public
 # addresses with a certificate from the public roots, which no local sink can satisfy.
+# *-soft-*: the stub answers slowly and the scenario sets small time limits (worker_scenarios.py
+# ENV); worker_run.py arms billiard's soft-limit signal handler, as the prefork pool would.
 set -e
 cd /src
 H=/src/rust/harness
@@ -32,22 +34,31 @@ pass=0
 fail=0
 for sc in $scenarios; do
   call=$(python3 "$H/worker_scenarios.py" call "$sc")
+  scenv=$(python3 "$H/worker_scenarios.py" env "$sc")
   for side in python rust; do
     sh "$H/reset.sh"
     python3 "$H/worker_scenarios.py" setup "$sc"
     : > "$OUT/requests.log"
     if [ "$side" = python ]; then
-      python3 "$H/worker_run.py" "$call" >"$OUT/$sc.$side.log" 2>&1 || true
+      env $scenv python3 "$H/worker_run.py" "$call" >"$OUT/$sc.$side.log" 2>&1 || true
     else
       task=$(echo "$call" | python3 -c 'import json,sys; print(json.load(sys.stdin)["task"])')
       args=$(echo "$call" | python3 -c 'import json,sys; print(json.dumps(json.load(sys.stdin)["args"]))')
       kwargs=$(echo "$call" | python3 -c 'import json,sys; print(json.dumps(json.load(sys.stdin)["kwargs"]))')
       retries=$(echo "$call" | python3 -c 'import json,sys; print(json.load(sys.stdin)["retries"])')
-      "$RUN_TASK" "$task" "$args" "$kwargs" "$retries" >"$OUT/$sc.$side.log" 2>&1 || true
+      env $scenv "$RUN_TASK" "$task" "$args" "$kwargs" "$retries" >"$OUT/$sc.$side.log" 2>&1 || true
     fi
     python3 "$H/worker_dump.py" "$OUT/requests.log" > "$OUT/$sc.$side.dump"
   done
-  if diff -u "$OUT/$sc.python.dump" "$OUT/$sc.rust.dump" > "$OUT/$sc.diff"; then
+  missing=$(python3 "$H/worker_scenarios.py" expect "$sc" | while IFS= read -r want; do
+    case "$want" in
+      !*) ! grep -qF -- "${want#!}" "$OUT/$sc.python.dump" || echo "unexpected: ${want#!}" ;;
+      *) grep -qF -- "$want" "$OUT/$sc.python.dump" || echo "missing: $want" ;;
+    esac
+  done)
+  if [ -n "$missing" ]; then
+    fail=$((fail + 1)); echo "FAIL $sc (expectation)"; echo "$missing"
+  elif diff -u "$OUT/$sc.python.dump" "$OUT/$sc.rust.dump" > "$OUT/$sc.diff"; then
     pass=$((pass + 1)); echo "PASS $sc"
   else
     fail=$((fail + 1)); echo "FAIL $sc"; head -60 "$OUT/$sc.diff"

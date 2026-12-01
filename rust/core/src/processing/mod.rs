@@ -219,31 +219,41 @@ pub async fn call_llm(prompt: &str, system_prompt: Option<&str>) -> Option<Strin
             json!(["1", "true", "yes", "on"].contains(&think.as_str())),
         );
     }
+    // requests' timeout=N: N to connect and N per socket read, not for the whole response.
+    let timeout = std::time::Duration::from_secs(timeout.max(0) as u64);
     let client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(timeout.max(0) as u64))
+        .connect_timeout(timeout)
+        .read_timeout(timeout)
         .build()
         .ok()?;
-    let res = client
-        .post(format!("{host}/api/generate"))
-        .header("Content-Type", "application/json")
-        .body(crate::pyjson::dumps(
-            &Json::Object(body),
-            crate::pyjson::DUMPS,
-        ))
-        .send()
-        .await;
-    let resp = match res {
-        Ok(r) if r.status().as_u16() < 400 => r,
-        Ok(r) => {
-            tracing::error!("Error calling LLM: HTTP {}", r.status());
-            return None;
-        }
-        Err(e) => {
-            tracing::error!("Error calling LLM: {e}");
-            return None;
+    let call = async {
+        let res = client
+            .post(format!("{host}/api/generate"))
+            .header("Content-Type", "application/json")
+            .body(crate::pyjson::dumps(
+                &Json::Object(body),
+                crate::pyjson::DUMPS,
+            ))
+            .send()
+            .await;
+        match res {
+            Ok(r) if r.status().as_u16() < 400 => r.text().await.ok(),
+            Ok(r) => {
+                tracing::error!("Error calling LLM: HTTP {}", r.status());
+                None
+            }
+            Err(e) => {
+                tracing::error!("Error calling LLM: {e}");
+                None
+            }
         }
     };
-    let v: Json = crate::pyjson::loads(&resp.text().await.ok()?).ok()?;
+    // The task's soft limit raises inside requests.post; call_llm's `except Exception` logs it.
+    let Some(text) = crate::worker::soft_limited(call).await else {
+        tracing::error!("Error calling LLM: SoftTimeLimitExceeded()");
+        return None;
+    };
+    let v: Json = crate::pyjson::loads(&text?).ok()?;
     // `.get("response", "").strip()`: a non-string response raises (logged, None).
     match v.as_object()?.get("response") {
         None => Some(String::new()),

@@ -23,7 +23,8 @@ class _ShapeTS:
 
 db_state.TS = _ShapeTS()
 
-VOLATILE_COLUMNS = {"processing_time", "connectwise_duration_ms"}
+# retry_interval_seconds carries the 0.8-1.2 retry jitter (random.uniform in Python, rand in Rust).
+VOLATILE_COLUMNS = {"processing_time", "connectwise_duration_ms", "retry_interval_seconds"}
 HEX_RUN_ID = re.compile(r"\b[0-9a-f]{32}\b")
 EPOCH_SUFFIX = re.compile(r"timeout-resolved-\d+")
 HOURS = re.compile(r'("hours_stale": )[0-9.]+|(over )[0-9.]+( hours)')

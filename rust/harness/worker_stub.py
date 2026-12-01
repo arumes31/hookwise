@@ -1,10 +1,17 @@
 """Deterministic ConnectWise/Ollama stand-in for worker-check.sh: answers by path and query,
-appends every request (method, path with query, body) to the log file given as argv[2]."""
+appends every request (method, path with query, body) to the log file given as argv[2].
+Slow answers for the soft time limit scenarios: a ticket POST naming `cw-slow` and an LLM call
+naming `llm-slow` answer after SLOW seconds; an LLM call naming `llm-trickle` sends its body one
+byte at a time over TRICKLE seconds (each read stays under the request timeout)."""
 
 import json
 import sys
-from http.server import BaseHTTPRequestHandler, HTTPServer
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import unquote_plus
+
+SLOW = 4.0
+TRICKLE = 24.0
 
 PORT = int(sys.argv[1])
 LOG = sys.argv[2]
@@ -51,11 +58,24 @@ class Handler(BaseHTTPRequestHandler):
         with open(LOG, "a", encoding="utf-8") as fh:
             fh.write(json.dumps({"method": self.command, "path": self.path, "content_type": self.headers.get("Content-Type"), "body": body}) + "\n")
         data = json.dumps(payload).encode()
-        self.send_response(status)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(data)))
-        self.end_headers()
-        self.wfile.write(data)
+        route = self.path.split("?", 1)[0]
+        if self.command == "POST" and (("cw-slow" in body and route.endswith("/service/tickets")) or ("llm-slow" in body and route == "/api/generate")):
+            time.sleep(SLOW)
+        trickle = self.command == "POST" and route == "/api/generate" and "llm-trickle" in body
+        try:
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            if not trickle:
+                self.wfile.write(data)
+                return
+            for i in range(len(data)):
+                time.sleep(TRICKLE / len(data))
+                self.wfile.write(data[i : i + 1])
+                self.wfile.flush()
+        except (BrokenPipeError, ConnectionResetError):
+            pass  # the client gave up (its soft time limit)
 
     do_GET = do_POST = do_PATCH = _handle
 
@@ -63,4 +83,4 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
-HTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
+ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
