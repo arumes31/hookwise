@@ -84,6 +84,8 @@ services:
     container_name: hookwise-worker
     restart: unless-stopped
     command: hookwise worker
+    # Lets running jobs finish on stop (unfinished ones are re-queued at the next start).
+    stop_grace_period: 2m
     environment: *env
     healthcheck:
       test: ["CMD", "hookwise", "healthcheck", "worker"]

@@ -111,6 +111,7 @@ Deviations accepted (all are either random per request or have no Rust counterpa
   one: `rust/core/src/jsonpath.rs` is a full port of jsonpath-ng 1.16 with parent pointers, so `` `parent` `` and
   `match.context.value` behave as in Python (unit test `parent_matches_jsonpath_ng_1_16`).
 - Werkzeug's `Allow` header order came from a Python set (random per process); Rust sorts it.
+- Worker robustness beyond Celery (final review): jobs are delivered at least once (a job interrupted by a crash or kill  runs again at the next worker start; Celery acknowledged early and lost it); a forwarding exchange is bounded at 25 s  overall; JSONPath expressions nested deeper than 256 levels or 100 parentheses resolve to nothing; a beat restart keeps  its schedule (`hookwise:beat:last-run`).
 - Celery's soft task limit (`CELERY_TASK_SOFT_TIME_LIMIT`, 120 s, clamped below `CELERY_TASK_TIME_LIMIT`; LLM tasks
   `LLM_TIMEOUT` + 15) is cooperative in Rust: it surfaces as `SoftTimeLimitExceeded()` at the ConnectWise, LLM and
   forwarding calls (`worker::soft_limited`), where tasks block on the network, and the task's own error handling
