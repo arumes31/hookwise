@@ -986,12 +986,20 @@ fn window_active(w: &Map<String, Json>, now: DateTime<Utc>) -> Result<bool, ()> 
     };
     match w_type.as_str() {
         Some("once") => {
-            let (Json::String(s), Json::String(e)) = (start, end) else {
-                return Err(());
+            // Python order: `start.replace` (AttributeError ends the scan), fromisoformat
+            // (ValueError: this window is inactive), then the same for `end`.
+            let parse = |t: &Json| match t {
+                Json::String(t) => Ok(fromisoformat_parts(&t.replace('Z', "+00:00"))),
+                _ => Err(()),
             };
-            let parse = |t: &str| fromisoformat_parts(&t.replace('Z', "+00:00"));
-            Ok(match (parse(s), parse(e)) {
-                (Ok((s, Some(so))), Ok((e, Some(eo)))) => {
+            let Ok(s) = parse(start)? else {
+                return Ok(false);
+            };
+            let Ok(e) = parse(end)? else {
+                return Ok(false);
+            };
+            Ok(match (s, e) {
+                ((s, Some(so)), (e, Some(eo))) => {
                     let (s, e) = (
                         s - chrono::Duration::microseconds(so),
                         e - chrono::Duration::microseconds(eo),
@@ -2765,6 +2773,21 @@ mod tests {
         ));
         assert!(!is_in_maintenance(
             Some(r#"[5, {"type": "daily", "start": "00:00", "end": "23:59"}]"#),
+            now
+        ));
+        // An unparsable start skips the window (ValueError); a non-string end after a valid start
+        // ends the scan (AttributeError).
+        let daily = r#"{"type": "daily", "start": "00:00", "end": "23:59"}"#;
+        assert!(is_in_maintenance(
+            Some(&format!(
+                r#"[{{"type": "once", "start": "x", "end": 5}}, {daily}]"#
+            )),
+            now
+        ));
+        assert!(!is_in_maintenance(
+            Some(&format!(
+                r#"[{{"type": "once", "start": "2026-11-30T10:00:00+00:00", "end": 5}}, {daily}]"#
+            )),
             now
         ));
         assert_eq!(

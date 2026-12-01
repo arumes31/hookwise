@@ -195,4 +195,34 @@ mod tests {
             now
         ));
     }
+
+    #[test]
+    fn fnmatchcase_matches_python_3_14() {
+        // (name, pattern, fnmatch.fnmatchcase) from python:3.14.8.
+        for (n, p, want) in [
+            ("]", "[!]a]", false),
+            ("b", "[!]a]", true),
+            ("]", "[]a]", true),
+            ("-", "[a-]", true),
+            ("b", "[z-a]", false),
+            ("d", "[!a-c]", true),
+            ("axbyc", "a*b?c", true),
+            ("[a", "[a", true),
+            ("a", "[!]", false),
+            ("!", "[!]", false),
+            ("contoso.com", "*.contoso.com", false),
+            ("\\", "[\\]", true),
+            ("a-b", "a[-]b", true),
+            ("ab", "a[]b", false),
+            ("a]b", "a[]]b", true),
+            ("d", "[a-c-e]", false),
+            ("-", "[a-c-e]", true),
+            ("e", "[a-c-e]", true),
+            ("", "*", true),
+            ("é", "?", true),
+            ("A", "a", false),
+        ] {
+            assert_eq!(fnmatchcase(n, p), want, "{n:?} {p:?}");
+        }
+    }
 }

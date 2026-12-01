@@ -307,6 +307,7 @@ mod tests {
             "{'a': [1, 1.5, True, None, \"it's\"], 'b': inf}"
         );
         assert!(routing_regex_matches("^db-(?=prod)", "DB-production"));
+        assert!(routing_regex_matches("^DB-(?=prod)", "db-prod"));
         assert!(!routing_regex_matches("^db-(?=prod)", "db-test"));
         assert!(routing_regex_matches("(?<=db)-", "db-prod"));
         assert!(!routing_regex_matches("(", "x"));
