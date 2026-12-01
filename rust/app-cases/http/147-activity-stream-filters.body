@@ -1,1 +1,0 @@
-{"events":[{"action":"close","annotation":null,"board":"Ops Board","config_id":"cfg-charlie-000000000000000000000000000000000000000000000000003","config_name":"Charlie heartbeat","id":"[..]","level":"success","message":"Processed webhook","request_id":"req-c000","status":"processed","ticket_id":2001,"timestamp":"[..]"}],"generated_at":"[..]","limit":100}

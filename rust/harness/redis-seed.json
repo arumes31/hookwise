@@ -1,0 +1,58 @@
+{
+ "hookwise:metrics:counter:hookwise_psa_tasks_total:{\"result\": \"success\", \"type\": \"close\"}": {
+  "ttl": -1,
+  "type": "string",
+  "value": "1"
+ },
+ "hookwise:metrics:counter:hookwise_webhooks_total:{\"config_id\": \"cfg \\\"quoted\\\" \\\\ name\", \"status\": \"failed\"}": {
+  "ttl": -1,
+  "type": "string",
+  "value": "1"
+ },
+ "hookwise:metrics:counter:hookwise_webhooks_total:{\"config_id\": \"cfg-charlie-000000000000000000000000000000000000000000000000003\", \"status\": \"processed\"}": {
+  "ttl": -1,
+  "type": "string",
+  "value": "3"
+ },
+ "hookwise:tenantmap:undo:harness-undo-token-0001": {
+  "ttl": -1,
+  "type": "string",
+  "value": "{\"version\":1,\"owner_id\":\"user:7a098b35-2ed4-4344-8fed-31490b044fcb\",\"original_mapping_id\":\"map-northwind-0001\",\"tenant_values\":[\"northwind.example\",\"northwind.onmicrosoft.com\"],\"company_id\":\"NORTHWIND\",\"description\":\"Restored by undo\"}"
+ },
+ "hookwise:user-session:ftCiqVutr0_rz_NEsMMMcq9yUOO0R4j7WCXgUbKOyfk": {
+  "ttl": 2764798,
+  "type": "string",
+  "value": "{\"id\":\"ftCiqVutr0_rz_NEsMMMcq9yUOO0R4j7WCXgUbKOyfk\",\"user_id\":\"4dbb2bd4-de17-4a8c-bfa9-a1c7e9b2c8e4\",\"username\":\"operator\",\"auth_source\":\"local\",\"created_at\":\"2026-12-01T02:23:36.876401+00:00\",\"last_seen_at\":\"2026-12-01T01:23:37.992631+00:00\",\"ip_address\":\"127.0.0.1\",\"user_agent\":\"hookwise-harness/1\"}"
+ },
+ "hookwise:user-session:ncIJvkRjo8VD-Bby8PxDz-g9zUlpSRxWxGVGgT5zUxQ": {
+  "ttl": 2764798,
+  "type": "string",
+  "value": "{\"id\":\"ncIJvkRjo8VD-Bby8PxDz-g9zUlpSRxWxGVGgT5zUxQ\",\"user_id\":\"f2765327-197c-4f8d-8f0b-624e2367f2bb\",\"username\":\"viewer\",\"auth_source\":\"local\",\"created_at\":\"2026-12-01T02:23:37.013325+00:00\",\"last_seen_at\":\"2026-12-01T01:23:37.992631+00:00\",\"ip_address\":\"127.0.0.1\",\"user_agent\":\"hookwise-harness/1\"}"
+ },
+ "hookwise:user-session:zPfbkTOWJ8oqixPnatv_27-fv_a_Ok087A4WcgRQU0Y": {
+  "ttl": 2764798,
+  "type": "string",
+  "value": "{\"id\":\"zPfbkTOWJ8oqixPnatv_27-fv_a_Ok087A4WcgRQU0Y\",\"user_id\":\"7a098b35-2ed4-4344-8fed-31490b044fcb\",\"username\":\"admin\",\"auth_source\":\"local\",\"created_at\":\"2026-12-01T02:23:36.719757+00:00\",\"last_seen_at\":\"2026-12-01T01:23:37.992631+00:00\",\"ip_address\":\"127.0.0.1\",\"user_agent\":\"hookwise-harness/1\"}"
+ },
+ "hookwise:user-sessions:4dbb2bd4-de17-4a8c-bfa9-a1c7e9b2c8e4": {
+  "ttl": 2764798,
+  "type": "set",
+  "value": [
+   "ftCiqVutr0_rz_NEsMMMcq9yUOO0R4j7WCXgUbKOyfk"
+  ]
+ },
+ "hookwise:user-sessions:7a098b35-2ed4-4344-8fed-31490b044fcb": {
+  "ttl": 2764798,
+  "type": "set",
+  "value": [
+   "zPfbkTOWJ8oqixPnatv_27-fv_a_Ok087A4WcgRQU0Y"
+  ]
+ },
+ "hookwise:user-sessions:f2765327-197c-4f8d-8f0b-624e2367f2bb": {
+  "ttl": 2764798,
+  "type": "set",
+  "value": [
+   "ncIJvkRjo8VD-Bby8PxDz-g9zUlpSRxWxGVGgT5zUxQ"
+  ]
+ }
+}

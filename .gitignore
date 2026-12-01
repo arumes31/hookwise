@@ -72,12 +72,6 @@ docs/
 # Rust port
 rust/target/
 rust/**/target/
-rust/harness/cookies.json
-rust/harness/seed.sql
-rust/harness/redis-seed.json
-rust/harness/inputs.jsonl
-rust/harness/__pycache__/
 
 # Database dumps written by rust/cutover.sh
 cutover-backup/
-rust/harness/profile-out/

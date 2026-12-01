@@ -1,7 +1,8 @@
 # Handoff (2026-12-01)
 
 State: the port is finished. HookWise is the Rust `hookwise` binary; the Python app was removed in the last commit
-(ADR-001). Git tag `python-oracle` is the last commit where both implementations and the full harness coexist.
+(ADR-001). Git tag `python-oracle` is the last commit with the Python app; tag `harness-final` the last with the record/replay
+harness and its 591 recordings, both removed from the branch to keep it small.
 
 Proof (all at `python-oracle` unless noted): 591/591 recorded cases against the lifted binary (fallback 0), ten
 environment profiles (`rust/harness/profiles.sh`), worker check 17/17, migrate-check (fresh + 13 revisions),

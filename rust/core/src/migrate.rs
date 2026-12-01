@@ -1,6 +1,6 @@
 //! The Alembic revisions in `migrations/versions` as plain SQL (ADR-006), applied with Alembic's own
 //! `alembic_version` bookkeeping, so a database at any revision made by the Python app upgrades in place
-//! and a fresh one ends up with the schema `flask db upgrade` builds (`rust/harness/migrate-check.sh`).
+//! and a fresh one ends up with the schema `flask db upgrade` builds (proved by `rust/harness/migrate-check.sh` at tag `python-oracle`).
 
 use std::collections::HashSet;
 

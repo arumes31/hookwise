@@ -6,24 +6,14 @@ Goal: replace the Python app (Flask web, Celery worker and beat, CLI) with one R
 loss and no behaviour change (ADR-001..009 in [DECISIONS.md](DECISIONS.md)). Workflow:
 [rust-anything whole-app](https://github.com/erkamyaman/rust-anything/blob/main/skills/rust-anything/whole-app.md).
 
-Facts: [research/contract-inventory.md](research/contract-inventory.md) (routes, tasks, env, integrations),
-[research/stored-data-compat.md](research/stored-data-compat.md) (formats that must stay byte-compatible).
+Facts: `research/contract-inventory.md` (tag harness-final) (routes, tasks, env, integrations),
+`research/stored-data-compat.md` (tag harness-final) (formats that must stay byte-compatible).
 
-## How to run the harness
+## The harness
 
-Record needs the Python app, so run this from a `python-oracle` worktree with the current `rust/` copied over it (see
-"Comparing with Python" in [core/PORTING.md](core/PORTING.md)).
-
-```sh
-docker build -t hookwise-ra -f rust/harness/toolbox.Dockerfile .
-docker compose -f rust/harness/compose.yml up -d pg redis --wait
-docker compose -f rust/harness/compose.yml run --rm toolbox sh rust/harness/record.sh   # fixture + record original
-docker compose -f rust/harness/compose.yml run --rm toolbox sh rust/harness/replay-rust.sh # replay against Rust
-```
-
-Cases live in `rust/harness/cases.py` (requests, as which fixture user). Each case compares status, headers, body, the
-full DB state, the app's Redis keys, queued jobs (task + args, queue-format neutral) and outbound HTTP.
-Record and replay must run in the same session: fixture times are relative to now and cookies expire after 31 days.
+The record/replay harness, its 591 recordings and the research notes (`rust/harness`, `rust/app-cases`,
+`rust/research`) were removed from the branch after the port; they are at tag `harness-final` (Python app at
+`python-oracle`). See "Comparing with Python" in [core/PORTING.md](core/PORTING.md).
 
 ## Units (state: open | claimed by <session> <date> | done)
 

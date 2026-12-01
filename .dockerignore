@@ -34,7 +34,5 @@ report*.json
 .DS_Store
 Thumbs.db
 
-# Rust build output and test recordings are not part of the image.
+# Rust build output is not part of the image.
 rust/**/target
-rust/app-cases
-rust/harness

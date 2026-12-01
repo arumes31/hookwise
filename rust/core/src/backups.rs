@@ -1323,7 +1323,7 @@ async fn restore_customer_webhooks(tx: &mut PgConnection, records: Json) -> R<()
 mod tests {
     use super::*;
 
-    /// rust/harness/test.env: a test-only key, also used to make the Python fixture.
+    /// The record/replay harness's test-only key (tag python-oracle), also used to make the Python fixture.
     const KEY: &str = "Vd1u5n0dYc9c0b9zHq8m2tM1kq3iYp4x7l7s9oGm8aE=";
 
     #[test]

@@ -1,4 +1,4 @@
-//! Flask url_map in registration order: (endpoint, rule, methods). Generated from rust/research/url_map.tsv.
+//! Flask url_map in registration order: (endpoint, rule, methods). Generated from the Python app's url_map (tag python-oracle).
 pub const ROUTES: &[(&str, &str, &str)] = &[
     ("static", "/static/<path:filename>", "GET"),
     ("main.index", "/", "GET"),

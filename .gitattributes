@@ -4,7 +4,4 @@
 # Linux container entrypoints must retain Unix line endings on Windows checkouts.
 *.sh text eol=lf
 # Rust port: recorded cases are compared byte for byte; shell scripts run in Linux containers.
-rust/app-cases/** -text
-rust/harness/*.sh text eol=lf
-rust/harness/fixtures/** -text
 rust/core/tests/fixtures/** -text

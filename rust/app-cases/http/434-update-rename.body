@@ -1,1 +1,0 @@
-{"status":"success","user":{"auth_source":"local","created_at":"[..]","entra_bound":false,"entra_role":null,"entra_role_synced_at":null,"id":"[..]","is_active":true,"is_override_active":false,"last_login_at":null,"mfa_enabled":true,"override_role":null,"role":"viewer","upn":"l@x","username":"u-local2"}}

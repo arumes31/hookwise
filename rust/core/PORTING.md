@@ -69,21 +69,20 @@ Table names are Flask-SQLAlchemy's: `user`, `webhook_config`, `webhook_log`, `au
    `rbac::route_permission` (`ENDPUNKT_RECHTE`) unless it is one of the public or self-service endpoints listed in
    `rbac.rs`.
 3. Unit-test non-trivial pure logic in the module. `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`
-   and `cargo test` stay clean in `rust/core` and `rust/app` (DB tests need `DATABASE_URL`, e.g. the harness Postgres).
-4. Behaviour the Python app had: add cases to `rust/harness/cases/<module>.py` (dashboard 100-199, endpoints 200-299,
-   history 300-399, users 400-499, settings 500-549, tenantmap 550-599, forwarding 600-699, ingest 700-799; each
-   status branch, each permission level with the fixture users `admin`, `operator`, `viewer` and anonymous, the error
-   paths; extend `rust/harness/seed.py` deterministically if a case needs data) and compare with Python as below.
-   New behaviour has no oracle: cover it with unit tests and the stack suite in `tests/integration`.
+   and `cargo test` stay clean in `rust/core` and `rust/app` (DB tests need `DATABASE_URL`, any Postgres).
+4. Behaviour the Python app had: check it against Python as below. New behaviour has no oracle: cover it with unit
+   tests and the stack suite in `tests/integration`.
 
 ## Comparing with Python
 
-The harness records the Python app, so it runs in a worktree of the `python-oracle` tag with the current `rust/`
-copied over it. From the repository root:
+The record/replay harness (591 recorded HTTP cases, the worker check, env profiles, migrate and Socket.IO checks) needs
+the Python app, so it is not on this branch: the Python app is at tag `python-oracle` and the final harness (incl. 591 recordings) at
+tag `harness-final`. To compare a change with Python:
 
 ```sh
-git worktree add ../hookwise-oracle python-oracle
-git archive HEAD rust | tar -x -C ../hookwise-oracle     # committed rust/ only; copy the working tree for local edits
+git worktree add ../hookwise-oracle python-oracle               # the last tree with the Python app
+git archive harness-final rust/harness | tar -x -C ../hookwise-oracle  # the final harness (tag harness-final)
+git archive HEAD rust/core rust/app | tar -x -C ../hookwise-oracle     # the current Rust code
 cd ../hookwise-oracle
 docker build -t hookwise-ra -f rust/harness/toolbox.Dockerfile .
 docker compose -p hw-oracle -f rust/harness/compose.yml up -d pg redis --wait
@@ -92,8 +91,6 @@ docker compose -p hw-oracle -f rust/harness/compose.yml run --rm -T toolbox \
 docker compose -p hw-oracle -f rust/harness/compose.yml run --rm -T toolbox sh rust/harness/worker-check.sh
 ```
 
-`record.sh` seeds the fixture and records the Python app into `rust/app-cases/`; `replay-rust.sh` builds `rust/app`
-and replays every case against the binary. Done means every case passes (591/591 at the removal; the report's
-"Fallback rate: not reported" is expected, the binary has no Python fallback) and the worker check passes (17/17). Record and replay in the same session: fixture times are relative to now and cookies
-expire after 31 days. `profiles.sh`, `migrate-check.sh` and `socketio-check.sh` cover env profiles, migrations and the
-live feed the same way. Copy re-recorded cases back to this branch only if the recording itself changed on purpose.
+At the removal every case passed (591/591) and the worker check passed (21/21). Add cases in
+`rust/harness/cases/` there (see `rust/core/PORTING.md` in that tree for the case format and number ranges). Record and
+replay in one session: fixture times are relative to now.
