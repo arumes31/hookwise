@@ -18,7 +18,7 @@ chrono = { version = "0.4", features = ["serde"] }
 chrono-tz = "0.10"
 flate2 = { version = "1", default-features = false, features = ["zlib"] }
 fernet = { version = "0.2", default-features = false, features = ["rustcrypto", "fernet_danger_timestamps"] }
-scrypt = { version = "0.11", default-features = false }
+scrypt = { version = "0.12", default-features = false }
 pbkdf2 = { version = "0.12", features = ["hmac"] }
 bytes = "1"
 base32 = "0.5"
