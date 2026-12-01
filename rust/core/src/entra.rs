@@ -3,8 +3,7 @@
 //! `acquire_token_by_auth_code_flow`), with the same requests to login.microsoftonline.com.
 //!
 //! Like msal 1.39, the ID token from the token endpoint (reached over TLS) is only decoded and its
-//! nonce compared; `validate` (JWKS signature, iss, aud, exp/nbf) exists but is not part of the
-//! flow, so sign-in accepts exactly what the Python app accepted.
+//! nonce compared, so sign-in accepts exactly what the Python app accepted.
 
 use base64::Engine;
 use base64::engine::general_purpose::{URL_SAFE, URL_SAFE_NO_PAD};
@@ -14,7 +13,6 @@ use sha2::{Digest, Sha256};
 /// `AUTORITAET` without the tenant.
 pub const AUTHORITY_HOST: &str = "https://login.microsoftonline.com";
 pub const SESSION_FLOW: &str = "entra_flow";
-const SKEW: i64 = 120;
 
 /// `_secret_lesen`: the client secret comes only from a mounted file.
 pub fn read_secret(path: &str) -> Option<String> {
@@ -293,72 +291,6 @@ pub fn claims_of(id_token: &str) -> anyhow::Result<Map<String, Json>> {
     }
 }
 
-fn num(v: Option<&Json>) -> Option<i64> {
-    v.and_then(|v| v.as_i64().or_else(|| v.as_f64().map(|f| f as i64)))
-}
-
-/// RS256 signature against the JWKS key with the token's `kid`, then iss, aud, exp and nbf (120 s skew).
-pub fn validate(
-    id_token: &str,
-    jwks: &Json,
-    issuer: &str,
-    client_id: &str,
-    now: i64,
-) -> anyhow::Result<()> {
-    use rsa::pkcs1v15::{Signature, VerifyingKey};
-    use rsa::signature::Verifier;
-    let parts: Vec<&str> = id_token.split('.').collect();
-    let [header, payload, sig] = parts[..] else {
-        anyhow::bail!("malformed id_token")
-    };
-    let header: Json = serde_json::from_slice(&decode_part(header)?)?;
-    if header.get("alg").and_then(Json::as_str) != Some("RS256") {
-        anyhow::bail!("unsupported id_token algorithm");
-    }
-    let kid = header.get("kid").and_then(Json::as_str);
-    let key = jwks
-        .get("keys")
-        .and_then(Json::as_array)
-        .into_iter()
-        .flatten()
-        .find(|k| {
-            k.get("kty").and_then(Json::as_str) == Some("RSA")
-                && k.get("kid").and_then(Json::as_str) == kid
-        })
-        .ok_or_else(|| anyhow::anyhow!("no JWKS key for the id_token"))?;
-    let field = |k: &str| -> anyhow::Result<rsa::BigUint> {
-        let raw = key
-            .get(k)
-            .and_then(Json::as_str)
-            .ok_or_else(|| anyhow::anyhow!("JWKS key without {k}"))?;
-        Ok(rsa::BigUint::from_bytes_be(&decode_part(raw)?))
-    };
-    let public = rsa::RsaPublicKey::new(field("n")?, field("e")?)?;
-    let signature = Signature::try_from(decode_part(sig)?.as_slice())?;
-    VerifyingKey::<Sha256>::new(public)
-        .verify(format!("{}.{payload}", parts[0]).as_bytes(), &signature)?;
-    let claims = claims_of(id_token)?;
-    if claims.get("iss").and_then(Json::as_str) != Some(issuer) || issuer.is_empty() {
-        anyhow::bail!("id_token issuer mismatch");
-    }
-    let aud_ok = match claims.get("aud") {
-        Some(Json::String(a)) => a == client_id,
-        Some(Json::Array(a)) => a.iter().any(|x| x.as_str() == Some(client_id)),
-        _ => false,
-    };
-    if !aud_ok {
-        anyhow::bail!("id_token audience mismatch");
-    }
-    match num(claims.get("exp")) {
-        Some(exp) if now - SKEW <= exp => {}
-        _ => anyhow::bail!("id_token expired"),
-    }
-    if num(claims.get("nbf")).is_some_and(|nbf| now + SKEW < nbf) {
-        anyhow::bail!("id_token not yet valid");
-    }
-    Ok(())
-}
-
 /// `_app_rolle_ermitteln`: Err for an invalid mapping (ValueError), None without a known role.
 /// The configured App Role values do not map to exactly viewer and operator.
 #[derive(Debug, PartialEq)]
@@ -400,76 +332,22 @@ pub fn app_role(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rsa::pkcs1v15::SigningKey;
-    use rsa::signature::{SignatureEncoding, Signer};
-    use rsa::traits::PublicKeyParts;
 
-    fn key() -> rsa::RsaPrivateKey {
-        rsa::RsaPrivateKey::new(&mut rsa::rand_core::OsRng, 1024).unwrap()
+    // The flow decodes the ID token without checking its signature (like msal), so tests use
+    // unsigned tokens.
+    fn jwks_for() -> Json {
+        json!({"keys": []})
     }
 
-    pub fn jwks_for(k: &rsa::RsaPrivateKey) -> Json {
-        let p = k.to_public_key();
-        json!({"keys": [{"kty": "RSA", "kid": "k1", "n": URL_SAFE_NO_PAD.encode(p.n().to_bytes_be()), "e": URL_SAFE_NO_PAD.encode(p.e().to_bytes_be())}]})
-    }
-
-    pub fn sign(k: &rsa::RsaPrivateKey, claims: &Json) -> String {
+    fn sign(claims: &Json) -> String {
         let h = URL_SAFE_NO_PAD.encode(br#"{"alg":"RS256","kid":"k1","typ":"JWT"}"#);
-        let p = URL_SAFE_NO_PAD.encode(claims.to_string());
-        let s = SigningKey::<Sha256>::new(k.clone()).sign(format!("{h}.{p}").as_bytes());
-        format!("{h}.{p}.{}", URL_SAFE_NO_PAD.encode(s.to_bytes()))
+        format!(
+            "{h}.{}.not-checked",
+            URL_SAFE_NO_PAD.encode(claims.to_string())
+        )
     }
 
     const ISS: &str = "https://login.microsoftonline.com/tid-1/v2.0";
-
-    #[test]
-    fn validates_signature_and_claims() {
-        let k = key();
-        let jwks = jwks_for(&k);
-        let good = json!({"iss": ISS, "aud": "client-1", "exp": 2000, "nbf": 1000});
-        assert!(validate(&sign(&k, &good), &jwks, ISS, "client-1", 1500).is_ok());
-        assert!(
-            validate(&sign(&k, &good), &jwks, ISS, "client-2", 1500).is_err(),
-            "aud"
-        );
-        assert!(
-            validate(
-                &sign(&k, &good),
-                &jwks,
-                "https://other/v2.0",
-                "client-1",
-                1500
-            )
-            .is_err(),
-            "iss"
-        );
-        assert!(
-            validate(&sign(&k, &good), &jwks, ISS, "client-1", 2121).is_err(),
-            "exp"
-        );
-        assert!(
-            validate(&sign(&k, &good), &jwks, ISS, "client-1", 2119).is_ok(),
-            "exp skew"
-        );
-        assert!(
-            validate(&sign(&k, &good), &jwks, ISS, "client-1", 870).is_err(),
-            "nbf"
-        );
-        let other = key();
-        assert!(
-            validate(&sign(&other, &good), &jwks, ISS, "client-1", 1500).is_err(),
-            "signature"
-        );
-        let t = sign(&k, &good);
-        let mut parts: Vec<&str> = t.split('.').collect();
-        let forged =
-            URL_SAFE_NO_PAD.encode(json!({"iss": ISS, "aud": "client-1", "exp": 9999}).to_string());
-        parts[1] = &forged;
-        assert!(
-            validate(&parts.join("."), &jwks, ISS, "client-1", 1500).is_err(),
-            "tampered payload"
-        );
-    }
 
     #[test]
     fn auth_uri_like_msal() {
@@ -534,8 +412,7 @@ mod tests {
     #[tokio::test]
     async fn exchange_against_local_authority() {
         use axum::routing::{get, post};
-        let k = key();
-        let jwks = jwks_for(&k);
+        let jwks = jwks_for();
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let base = format!("http://{}", listener.local_addr().unwrap());
         let cfg = Config {
@@ -589,7 +466,7 @@ mod tests {
         let now = chrono::Utc::now().timestamp();
         let claims = json!({"iss": ISS, "aud": "client-1", "exp": now + 600, "nbf": now - 10, "nonce": nonce, "tid": "tid-1", "oid": "o1", "roles": ["Hookwise.Viewer"]});
 
-        *token_state.lock().unwrap() = json!({"id_token": sign(&k, &claims), "access_token": "a"});
+        *token_state.lock().unwrap() = json!({"id_token": sign(&claims), "access_token": "a"});
         match exchange(
             &http,
             &cfg,
@@ -662,7 +539,7 @@ mod tests {
         }
         let mut wrong_nonce = claims.clone();
         wrong_nonce["nonce"] = json!("x");
-        *token_state.lock().unwrap() = json!({"id_token": sign(&k, &wrong_nonce)});
+        *token_state.lock().unwrap() = json!({"id_token": sign(&wrong_nonce)});
         assert!(
             exchange(
                 &http,
@@ -676,7 +553,7 @@ mod tests {
             .is_err(),
             "nonce"
         );
-        *token_state.lock().unwrap() = json!({"id_token": sign(&key(), &claims)});
+        *token_state.lock().unwrap() = json!({"id_token": sign(&claims)});
         // Like msal: the token endpoint's ID token is decoded, not signature-checked.
         assert!(
             exchange(
