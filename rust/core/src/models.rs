@@ -41,9 +41,9 @@ impl User {
     }
 
     pub async fn get(db: impl PgExecutor<'_>, id: &str) -> sqlx::Result<Option<User>> {
-        sqlx::query_as::<_, User>(&format!(
+        sqlx::query_as::<_, User>(sqlx::AssertSqlSafe(format!(
             "SELECT {USER_COLUMNS} FROM \"user\" WHERE id = $1"
-        ))
+        )))
         .bind(id)
         .fetch_optional(db)
         .await
@@ -53,9 +53,9 @@ impl User {
         db: impl PgExecutor<'_>,
         username: &str,
     ) -> sqlx::Result<Option<User>> {
-        sqlx::query_as::<_, User>(&format!(
+        sqlx::query_as::<_, User>(sqlx::AssertSqlSafe(format!(
             "SELECT {USER_COLUMNS} FROM \"user\" WHERE username = $1 LIMIT 1"
-        ))
+        )))
         .bind(username)
         .fetch_optional(db)
         .await

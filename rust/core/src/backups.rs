@@ -159,10 +159,10 @@ pub async fn export_document(db: &sqlx::PgPool) -> anyhow::Result<Json> {
     let mut configs = Vec::new();
     for row in db::all(
         db,
-        sqlx::query(&format!(
+        sqlx::query(sqlx::AssertSqlSafe(format!(
             "SELECT id, {} FROM webhook_config ORDER BY webhook_config.id",
             config_columns()
-        )),
+        ))),
     )
     .await?
     {
@@ -196,9 +196,9 @@ pub async fn export_document(db: &sqlx::PgPool) -> anyhow::Result<Json> {
     let cols = CUSTOMER_WEBHOOK_FIELDS.join(", ");
     for row in db::all(
         db,
-        sqlx::query(&format!(
+        sqlx::query(sqlx::AssertSqlSafe(format!(
             "SELECT id, {cols} FROM customer_webhook ORDER BY customer_webhook.id"
-        )),
+        ))),
     )
     .await?
     {
@@ -215,7 +215,7 @@ pub async fn export_document(db: &sqlx::PgPool) -> anyhow::Result<Json> {
         .map(|(f, _)| format!("user_preference.{f}"))
         .collect::<Vec<_>>()
         .join(", ");
-    for row in db::all(db, sqlx::query(&format!("SELECT \"user\".username, {pcols} FROM user_preference JOIN \"user\" ON \"user\".id = user_preference.user_id ORDER BY \"user\".username"))).await? {
+    for row in db::all(db, sqlx::query(sqlx::AssertSqlSafe(format!("SELECT \"user\".username, {pcols} FROM user_preference JOIN \"user\" ON \"user\".id = user_preference.user_id ORDER BY \"user\".username")))).await? {
         let mut m = Map::new();
         m.insert("username".into(), row.get("username").to_json());
         for (f, _) in PREFERENCE_FIELDS {
@@ -554,7 +554,7 @@ async fn write_row(
             key.0
         )
     };
-    let mut q = sqlx::query(&sql).bind(key.1.to_string());
+    let mut q = sqlx::query(sqlx::AssertSqlSafe(sql.as_str())).bind(key.1.to_string());
     for (_, b) in cols {
         q = bind(q, b);
     }
@@ -662,9 +662,9 @@ pub async fn restore_backup(
     if !ids.is_empty() {
         for row in db::all(
             &mut *tx,
-            sqlx::query(&format!(
+            sqlx::query(sqlx::AssertSqlSafe(format!(
                 "SELECT id, {cols} FROM webhook_config WHERE webhook_config.id = ANY($1)"
-            ))
+            )))
             .bind(&ids),
         )
         .await?

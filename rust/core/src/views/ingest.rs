@@ -2,7 +2,7 @@
 //! checks, sampled rejection logging and the transactional outbox.
 
 use chrono::Utc;
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit, Mac};
 use redis::AsyncCommands;
 use serde_json::{Map, Value as Json, json};
 use sha2::{Digest, Sha256};

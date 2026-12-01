@@ -97,7 +97,7 @@ async fn write(cx: &Ctx, record: &Map<String, Json>) -> redis::RedisResult<()> {
 pub fn token_urlsafe(nbytes: usize) -> String {
     use base64::Engine;
     let mut b = vec![0u8; nbytes];
-    rand::Rng::fill(&mut rand::rng(), &mut b[..]);
+    rand::RngExt::fill(&mut rand::rng(), &mut b[..]);
     base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(b)
 }
 

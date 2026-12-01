@@ -250,9 +250,15 @@ async fn dashboard_context(cx: &mut Ctx) -> Result<Vec<(&'static str, Value)>> {
         ("configs", db::values(&configs)),
         ("counts", counts_value(&counts)),
         ("total_counts", counts_value(&total_counts)),
-        ("last_statuses", Value::from_serialize(&last_statuses)),
-        ("last_errors", Value::from_serialize(&last_errors)),
-        ("sparklines", Value::from_serialize(&spark)),
+        (
+            "last_statuses",
+            crate::templates::from_serialize(&last_statuses),
+        ),
+        (
+            "last_errors",
+            crate::templates::from_serialize(&last_errors),
+        ),
+        ("sparklines", crate::templates::from_serialize(&spark)),
         ("next_stale_times", Value::from(stale_value)),
         ("dashboard_kpis", kpis),
         ("base_url", Value::from(cx.base_url())),

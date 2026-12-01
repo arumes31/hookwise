@@ -453,8 +453,8 @@ async fn queue_connection(
     client: &redis::Client,
 ) -> redis::RedisResult<redis::aio::MultiplexedConnection> {
     let cfg = redis::AsyncConnectionConfig::new()
-        .set_connection_timeout(Duration::from_secs(5))
-        .set_response_timeout(Duration::from_secs_f64(BLOCK_SECS + 10.0));
+        .set_connection_timeout(Some(Duration::from_secs(5)))
+        .set_response_timeout(Some(Duration::from_secs_f64(BLOCK_SECS + 10.0)));
     client
         .get_multiplexed_async_connection_with_config(&cfg)
         .await

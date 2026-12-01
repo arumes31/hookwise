@@ -708,7 +708,7 @@ async fn failure_threshold(s: &mut Session, app: &App, config_id: &str) -> Resul
     s.commit().await?;
     let name = s.str(c, "name").unwrap_or_default();
     let body = json!({"content": format!("HookWise: endpoint '{name}' reached {count} failures in {window} minutes (threshold {threshold}).")});
-    let sent = reqwest::Client::builder()
+    let sent = crate::netutil::http_client(false)
         .timeout(std::time::Duration::from_secs(5))
         .redirect(reqwest::redirect::Policy::none())
         .build()

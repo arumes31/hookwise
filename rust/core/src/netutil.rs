@@ -30,6 +30,33 @@ pub fn extra_ca_certs() -> &'static [CertificateDer<'static>] {
     &CERTS
 }
 
+/// TLS client settings: ring, the bundled webpki roots, plus `extra_ca_certs()` when `with_extras`.
+pub fn rustls_config(with_extras: bool) -> tokio_rustls::rustls::ClientConfig {
+    let mut roots = tokio_rustls::rustls::RootCertStore {
+        roots: webpki_roots::TLS_SERVER_ROOTS.to_vec(),
+    };
+    if with_extras {
+        let (added, ignored) = roots.add_parsable_certificates(extra_ca_certs().iter().cloned());
+        if ignored > 0 {
+            tracing::warn!("{ignored} extra CA certificate(s) ignored ({added} added)");
+        }
+    }
+    let provider = std::sync::Arc::new(tokio_rustls::rustls::crypto::ring::default_provider());
+    tokio_rustls::rustls::ClientConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .expect("TLS versions")
+        .with_root_certificates(roots)
+        .with_no_client_auth()
+}
+
+/// A reqwest client builder with reqwest 0.12's `rustls-tls` behaviour (0.13 defaults to aws-lc
+/// and the OS trust store): ring, webpki roots (+ extra CAs when `with_extras`), ALPN http/1.1.
+pub fn http_client(with_extras: bool) -> reqwest::ClientBuilder {
+    let mut tls = rustls_config(with_extras);
+    tls.alpn_protocols = vec![b"http/1.1".to_vec()];
+    reqwest::Client::builder().tls_backend_preconfigured(tls)
+}
+
 /// The CERTIFICATE blocks of a PEM bundle (other blocks and broken ones are skipped).
 pub fn pem_certs(pem: &[u8]) -> Vec<CertificateDer<'static>> {
     CertificateDer::pem_slice_iter(pem)

@@ -136,7 +136,7 @@ pub async fn customer_webhooks(cx: &mut Ctx) -> Result<Resp> {
         "customer_webhooks.html",
         vec![
             ("hooks", Value::from(values)),
-            ("hosts", Value::from_serialize(&hosts)),
+            ("hosts", crate::templates::from_serialize(&hosts)),
         ],
     )
     .await
@@ -180,12 +180,15 @@ async fn render_form(
             ("hook", hook_v),
             (
                 "values",
-                values.map_or(Value::from(()), |v| Value::from_serialize(&v)),
+                values.map_or(Value::from(()), |v| crate::templates::from_serialize(&v)),
             ),
             ("configs", db::values(&configs)),
             ("companies", Value::from(companies_v)),
             ("error", Value::from(error)),
-            ("target_hosts", Value::from_serialize(&target_hosts)),
+            (
+                "target_hosts",
+                crate::templates::from_serialize(&target_hosts),
+            ),
         ],
     )
     .await
@@ -600,7 +603,7 @@ async fn load_history(cx: &mut Ctx, hook: &Hook) -> Result<std::result::Result<H
         Some(id) => {
             let row = db::one(
                 &cx.app.db,
-                sqlx::query(&format!("{base} AND id = $2 LIMIT 1"))
+                sqlx::query(sqlx::AssertSqlSafe(format!("{base} AND id = $2 LIMIT 1")))
                     .bind(hook.config())
                     .bind(id),
             )
@@ -610,8 +613,10 @@ async fn load_history(cx: &mut Ctx, hook: &Hook) -> Result<std::result::Result<H
         None => {
             db::one(
                 &cx.app.db,
-                sqlx::query(&format!("{base} ORDER BY created_at DESC LIMIT 1"))
-                    .bind(hook.config()),
+                sqlx::query(sqlx::AssertSqlSafe(format!(
+                    "{base} ORDER BY created_at DESC LIMIT 1"
+                )))
+                .bind(hook.config()),
             )
             .await?
         }
@@ -643,7 +648,7 @@ async fn load_history(cx: &mut Ctx, hook: &Hook) -> Result<std::result::Result<H
 
 fn token_hex(n: usize) -> String {
     let mut b = vec![0u8; n];
-    rand::Rng::fill(&mut rand::rng(), &mut b[..]);
+    rand::RngExt::fill(&mut rand::rng(), &mut b[..]);
     hex::encode(b)
 }
 
@@ -968,7 +973,7 @@ pub async fn test_customer_webhook(cx: &mut Ctx) -> Result<Resp> {
                     .map_or(Value::from(()), fw::Evaluation::value),
             ),
             ("previews", Value::from(st.previews)),
-            ("targets", Value::from_serialize(&st.targets)),
+            ("targets", crate::templates::from_serialize(&st.targets)),
             ("duplicates", Value::from(st.duplicates)),
             ("error", Value::from(error)),
             ("test_token", Value::from(test_token)),

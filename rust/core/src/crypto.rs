@@ -4,7 +4,7 @@
 use std::sync::OnceLock;
 
 use anyhow::{Result, anyhow, bail};
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit, Mac};
 use sha1::Sha1;
 use sha2::{Digest, Sha256};
 
@@ -80,7 +80,7 @@ const SALT_CHARS: &[u8] = b"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ
 
 /// werkzeug `generate_password_hash` default: `scrypt:32768:8:1$<16 chars>$<hex>`.
 pub fn generate_password_hash(password: &str) -> String {
-    use rand::Rng;
+    use rand::RngExt;
     let mut rng = rand::rng();
     let salt: String = (0..16)
         .map(|_| SALT_CHARS[rng.random_range(0..SALT_CHARS.len())] as char)
@@ -106,7 +106,7 @@ fn scrypt_hex(password: &str, salt: &str, n: u64, r: u32, p: u32) -> Result<Stri
     if 1u64 << log_n != n {
         bail!("scrypt n must be a power of two");
     }
-    let params = scrypt::Params::new(log_n, r, p, 64).map_err(|e| anyhow!("{e}"))?;
+    let params = scrypt::Params::new(log_n, r, p).map_err(|e| anyhow!("{e}"))?;
     let mut out = [0u8; 64];
     scrypt::scrypt(password.as_bytes(), salt.as_bytes(), &params, &mut out)
         .map_err(|e| anyhow!("{e}"))?;
@@ -167,7 +167,7 @@ pub fn constant_eq(a: &[u8], b: &[u8]) -> bool {
 
 /// pyotp `random_base32()`: 32 characters.
 pub fn random_base32() -> String {
-    use rand::Rng;
+    use rand::RngExt;
     const ALPHABET: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
     let mut rng = rand::rng();
     (0..32)

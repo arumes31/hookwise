@@ -84,9 +84,9 @@ async fn history_advanced(cx: &mut Ctx) -> Result<Resp> {
     let where_sql = filter.where_sql();
     let total: Option<i64> = if include_total {
         let row = filter
-            .bind(sqlx::query(&format!(
+            .bind(sqlx::query(sqlx::AssertSqlSafe(format!(
                 "SELECT count(*) FROM webhook_log{where_sql}"
-            )))
+            ))))
             .fetch_one(&cx.app.db)
             .await?;
         Some(sqlx::Row::get(&row, 0))
@@ -98,7 +98,11 @@ async fn history_advanced(cx: &mut Ctx) -> Result<Resp> {
         per_page + 1,
         (page - 1) * per_page
     );
-    let rows = db::all(&cx.app.db, filter.bind(sqlx::query(&sql))).await?;
+    let rows = db::all(
+        &cx.app.db,
+        filter.bind(sqlx::query(sqlx::AssertSqlSafe(sql.as_str()))),
+    )
+    .await?;
     let pages = total.map(|t| (t + per_page - 1) / per_page);
     let items: Vec<Json> = rows
         .iter()
@@ -403,9 +407,9 @@ async fn replay_dead_letters(cx: &mut Ctx) -> Result<Resp> {
     };
     let logs = db::all(
         &cx.app.db,
-        sqlx::query(&format!(
+        sqlx::query(sqlx::AssertSqlSafe(format!(
             "{LOG_SELECT} WHERE id = ANY($1) AND status = 'dlq'"
-        ))
+        )))
         .bind(&ids),
     )
     .await?;

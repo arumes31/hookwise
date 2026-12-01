@@ -229,7 +229,7 @@ fn parse_window(cx: &Ctx) -> std::result::Result<(DateTime<Utc>, DateTime<Utc>, 
 }
 
 async fn count(cx: &Ctx, sql: &str, start: DateTime<Utc>, end: DateTime<Utc>) -> Result<i64> {
-    Ok(sqlx::query_scalar(sql)
+    Ok(sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
         .bind(start.naive_utc())
         .bind(end.naive_utc())
         .fetch_one(&cx.app.db)
@@ -255,7 +255,7 @@ async fn metric_values(
     let dlq = count(cx, &c(" AND webhook_log.status = 'dlq'"), start, end).await?;
     let skipped = count(cx, &c(" AND webhook_log.status = 'skipped'"), start, end).await?;
     let latency: Option<f64> =
-        sqlx::query_scalar(&format!("SELECT avg(webhook_log.processing_time) {BASE_LOGS} AND webhook_log.processing_time IS NOT NULL"))
+        sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT avg(webhook_log.processing_time) {BASE_LOGS} AND webhook_log.processing_time IS NOT NULL")))
             .bind(start.naive_utc())
             .bind(end.naive_utc())
             .fetch_one(&cx.app.db)
@@ -328,10 +328,10 @@ pub async fn overview(cx: &mut Ctx) -> Result<Resp> {
         .collect();
     let rows = db::all(
         &cx.app.db,
-        sqlx::query(&format!(
+        sqlx::query(sqlx::AssertSqlSafe(format!(
             "SELECT webhook_log.config_id, webhook_log.status, webhook_log.processing_time {BASE_LOGS} \
              GROUP BY webhook_log.config_id, webhook_log.status, webhook_log.processing_time"
-        ))
+        )))
         .bind(start.naive_utc())
         .bind(end.naive_utc()),
     )
@@ -414,9 +414,9 @@ pub async fn analytics(cx: &mut Ctx) -> Result<Resp> {
     };
     let logs = db::all(
         &cx.app.db,
-        sqlx::query(&format!(
+        sqlx::query(sqlx::AssertSqlSafe(format!(
             "SELECT webhook_log.created_at, webhook_log.status, webhook_log.processing_time {BASE_LOGS} ORDER BY webhook_log.created_at ASC LIMIT 50001"
-        ))
+        )))
         .bind(start.naive_utc())
         .bind(end.naive_utc()),
     )
@@ -504,11 +504,11 @@ pub async fn analytics(cx: &mut Ctx) -> Result<Resp> {
         .collect();
     let endpoint_rows = db::all(
         &cx.app.db,
-        sqlx::query(&format!(
+        sqlx::query(sqlx::AssertSqlSafe(format!(
             "SELECT webhook_log.config_id, webhook_config.name, count(webhook_log.id) AS n, \
              sum(CASE WHEN (webhook_log.status IN ('failed', 'dlq')) THEN 1 ELSE 0 END) AS failed {BASE_LOGS} \
              GROUP BY webhook_log.config_id, webhook_config.name ORDER BY count(webhook_log.id) DESC LIMIT 12"
-        ))
+        )))
         .bind(start.naive_utc())
         .bind(end.naive_utc()),
     )
@@ -840,7 +840,7 @@ pub async fn activity_stream(cx: &mut Ctx) -> Result<Resp> {
     sql.push_str(&format!(
         " ORDER BY webhook_log.created_at DESC LIMIT {limit}"
     ));
-    let mut q = sqlx::query(&sql);
+    let mut q = sqlx::query(sqlx::AssertSqlSafe(sql.as_str()));
     for b in &binds {
         q = q.bind(b);
     }
@@ -1022,7 +1022,7 @@ pub async fn get_stats(cx: &mut Ctx) -> Result<Resp> {
         let db = cx.app.db.clone();
         async move {
             Ok::<i64, Fail>(
-                sqlx::query_scalar(&format!("{STATS_BASE}{extra}"))
+                sqlx::query_scalar(sqlx::AssertSqlSafe(format!("{STATS_BASE}{extra}")))
                     .bind(today)
                     .fetch_one(&db)
                     .await?,
