@@ -188,17 +188,17 @@ map-legacy-0001	Fabrikam.Example	FABRIKAM	\N	<ts>	<ts>	\N
 <uuid>	<uuid>	DLQ alpha	{"status": "dlq", "endpoint_id": "cfg-alpha-0000000000000000000000000000000000000000000000000001", "min_retry": 1, "dlq_only": true, "max_processing": 2.5}	<ts>	<ts>
 ## table ticket_operation
 ## table user
-<uuid>	admin	scrypt:32768:8:1$GLh8cKpf5jgM3UsO$b7ec76bd2cfad2dcebb87dcad5febda49edb8db871d08fd8a220b7249c4caf6afb508a6f9c9b386268308906297bf9da5ac29e88bd30f69aed20aa0dcce2cda0	\N	False	admin	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
-<uuid>	operator	scrypt:32768:8:1$yXChMzISoBTEB3jq$1393b0c4ac737e0f09d41afccdb470dfcef23c074d50c407aab488611b564e9777b239583d0d001ce63750e8d03e9d1abdfba157ed88315dfa41cfda6bdd8896	\N	False	user	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
+<uuid>	admin	scrypt:32768:8:1$qYe2EPMRZxQ9KU0s$03e15ffeb438e745cddb067e66bb6762f3e947a32eefe129d59b2405d4232c8ae73ad46c1614bae685e415bbc6da31ca51b8bc244bd67592630bd4d1dfaec608	\N	False	admin	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
+<uuid>	operator	scrypt:32768:8:1$ccv7jMXwRHYeLa0c$eff98c3b6042495c3c69cdc64924407b0e0178d6642a3e401d9167158bf6d64ac9c0c62c7dabe53fdbdcc6ad29e6dabf2e3f7ba8b28ea60ad9cc4e9b44ea6884	\N	False	user	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
 <uuid>	u-created	scrypt:32768:8:1$[..]	\N	False	viewer	<ts>	local	\N	\N	\N	True	\N	\N	\N	False	\N
 <uuid>	u-created2	scrypt:32768:8:1$[..]	\N	False	operator	<ts>	local	\N	\N	p@x	True	\N	\N	\N	False	\N
 <uuid>	u-created3	scrypt:32768:8:1$[..]	\N	False	custom	<ts>	local	\N	\N	\N	True	\N	\N	\N	False	\N
-<uuid>	u-delete	scrypt:32768:8:1$vNVQIm7EMV7mbNlz$95ef18b02a3b17d5a45bd465f94fb9f2947ae12902bfbfa137249cdd89da05691a37eadf0eaca1e20c8d8477eb2b853b46cd91cc5bac6510cd94bfc77e6c38f5	\N	False	viewer	<ts>	local	\N	\N	\N	True	\N	\N	\N	False	\N
-<uuid>	u-disable	scrypt:32768:8:1$vNVQIm7EMV7mbNlz$95ef18b02a3b17d5a45bd465f94fb9f2947ae12902bfbfa137249cdd89da05691a37eadf0eaca1e20c8d8477eb2b853b46cd91cc5bac6510cd94bfc77e6c38f5	\N	False	viewer	<ts>	local	\N	\N	\N	True	\N	\N	\N	False	\N
-<uuid>	u-entra	scrypt:32768:8:1$vNVQIm7EMV7mbNlz$95ef18b02a3b17d5a45bd465f94fb9f2947ae12902bfbfa137249cdd89da05691a37eadf0eaca1e20c8d8477eb2b853b46cd91cc5bac6510cd94bfc77e6c38f5	\N	False	viewer	<ts>	entra	\N	\N	u-entra@example.test	True	\N	\N	\N	False	operator
+<uuid>	u-delete	scrypt:32768:8:1$BLBIEmKA9LqNESau$ecd81eb3f932c4c41748da9ca214a0b62ef2f83a6ee4062a20b29031aa795e081d23193e97a9fef5688257af0351fcdc4e64d6b3bb0ccd1bd9b5ecfec0f41c1f	\N	False	viewer	<ts>	local	\N	\N	\N	True	\N	\N	\N	False	\N
+<uuid>	u-disable	scrypt:32768:8:1$BLBIEmKA9LqNESau$ecd81eb3f932c4c41748da9ca214a0b62ef2f83a6ee4062a20b29031aa795e081d23193e97a9fef5688257af0351fcdc4e64d6b3bb0ccd1bd9b5ecfec0f41c1f	\N	False	viewer	<ts>	local	\N	\N	\N	True	\N	\N	\N	False	\N
+<uuid>	u-entra	scrypt:32768:8:1$BLBIEmKA9LqNESau$ecd81eb3f932c4c41748da9ca214a0b62ef2f83a6ee4062a20b29031aa795e081d23193e97a9fef5688257af0351fcdc4e64d6b3bb0ccd1bd9b5ecfec0f41c1f	\N	False	viewer	<ts>	entra	\N	\N	u-entra@example.test	True	\N	\N	\N	False	operator
 <uuid>	u-local2	scrypt:32768:8:1$[..]	\N	False	operator	<ts>	local	\N	\N	\N	True	\N	\N	\N	False	\N
-<uuid>	u-nomfa	scrypt:32768:8:1$vNVQIm7EMV7mbNlz$95ef18b02a3b17d5a45bd465f94fb9f2947ae12902bfbfa137249cdd89da05691a37eadf0eaca1e20c8d8477eb2b853b46cd91cc5bac6510cd94bfc77e6c38f5	\N	False	viewer	<ts>	local	\N	\N	\N	True	\N	\N	\N	False	\N
-<uuid>	viewer	scrypt:32768:8:1$A96vBLasfIj46bHc$870e0be7b1078d5a4832c1ec17e8d755883a6aca0bbbdaaa94cb18a632ada79c4491185402b9782dcb8c2ad02c4129d27f5827d6e5fec448825ffbca7c5d2740	\N	False	viewer	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
+<uuid>	u-nomfa	scrypt:32768:8:1$BLBIEmKA9LqNESau$ecd81eb3f932c4c41748da9ca214a0b62ef2f83a6ee4062a20b29031aa795e081d23193e97a9fef5688257af0351fcdc4e64d6b3bb0ccd1bd9b5ecfec0f41c1f	\N	False	viewer	<ts>	local	\N	\N	\N	True	\N	\N	\N	False	\N
+<uuid>	viewer	scrypt:32768:8:1$wYXTXH7CTPs3Zfoi$ab3a62966d64f3f707eb7edf8563a70765caaef67e57e15027e6b7332183e035fc7226e4b6271c6a9203b6ed7186db3e6e0247de3b70d6aa9b1cf5fcab1aa5da	\N	False	viewer	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
 ## table user_preference
 ## table webhook_config
 <endpoint-id>	42	fernet([..])	\N	\N	\N	\N	\N	\N	\N	heartbeat.status	0	1	\N	\N	\N	\N	\N	\N	<ts>	\N	False	False	\N	\N	False	0	\N	False	True	False	OK	\N	\N	\N	\N	False	24	\N	\N	<last4-ok>	60	True	5	1	300	False	\N	\N	60	\N	False	\N	\N	\N	True	True
@@ -225,14 +225,14 @@ hookwise:metrics:counter:hookwise_webhooks_total:{"config_id": "cfg \"quoted\" \
 hookwise:metrics:counter:hookwise_webhooks_total:{"config_id": "cfg-charlie-000000000000000000000000000000000000000000000000003", "status": "processed"} string persistent "3"
 hookwise:rate-limit:cfg-alpha-0000000000000000000000000000000000000000000000000001:[..] string expiring "2"
 hookwise:tenantmap:undo:harness-undo-token-0001 string persistent "{\"version\":1,\"owner_id\":\"user:[..]\",\"original_mapping_id\":\"map-northwind-0001\",\"tenant_values\":[\"northwind.example\",\"northwind.onmicrosoft.com\"],\"company_id\":\"NORTHWIND\",\"description\":\"Restored by undo\"}"
+hookwise:user-session:<sid> string expiring "{\"id\":\"<sid>\",\"user_id\":\"[..]\",\"username\":\"admin\",\"auth_source\":\"local\",\"created_at\":\"[..]\",\"last_seen_at\":\"[..]\",\"ip_address\":\"127.0.0.1\",\"user_agent\":\"hookwise-harness/1\"}"
 hookwise:user-session:<sid> string expiring "{\"id\":\"<sid>\",\"user_id\":\"[..]\",\"username\":\"operator\",\"auth_source\":\"local\",\"created_at\":\"[..]\",\"last_seen_at\":\"[..]\",\"ip_address\":\"127.0.0.1\",\"user_agent\":\"hookwise-harness/1\"}"
 hookwise:user-session:<sid> string expiring "{\"id\":\"<sid>\",\"user_id\":\"[..]\",\"username\":\"operator\",\"auth_source\":\"local\",\"created_at\":\"[..]\",\"last_seen_at\":\"[..]\",\"ip_address\":\"127.0.0.1\",\"user_agent\":\"hookwise-harness/1\"}"
 hookwise:user-session:<sid> string expiring "{\"id\":\"<sid>\",\"user_id\":\"[..]\",\"username\":\"viewer\",\"auth_source\":\"local\",\"created_at\":\"[..]\",\"last_seen_at\":\"[..]\",\"ip_address\":\"127.0.0.1\",\"user_agent\":\"hookwise-harness/1\"}"
-hookwise:user-session:<sid> string expiring "{\"id\":\"<sid>\",\"user_id\":\"[..]\",\"username\":\"admin\",\"auth_source\":\"local\",\"created_at\":\"[..]\",\"last_seen_at\":\"[..]\",\"ip_address\":\"127.0.0.1\",\"user_agent\":\"hookwise-harness/1\"}"
 hookwise:user-sessions-revoked-at:[..] string expiring "[..]
 hookwise:user-sessions-revoked-by:[..] string expiring "-"
-hookwise:user-sessions:[..] set expiring ["<sid>", "<sid>"]
 hookwise:user-sessions:[..] set expiring ["<sid>"]
+hookwise:user-sessions:[..] set expiring ["<sid>", "<sid>"]
 hookwise:user-sessions:[..] set expiring ["<sid>"]
 ## queued jobs
 {"args": ["cfg-alpha-0000000000000000000000000000000000000000000000000001", {"heartbeat": {"status": 0}, "monitor": {"name": "web-1"}}, "[..]"], "kwargs": {"headers": {"Connection": "close", "Content-Length": "58", "Content-Type": "application/json", "Host": "127.0.0.1:[..]", "User-Agent": "hookwise-harness/1"}, "log_id": "[..]", "source_ip": "127.0.0.1"}, "task": "hookwise.process_webhook"}

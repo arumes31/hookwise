@@ -7,3 +7,4 @@
 rust/app-cases/** -text
 rust/harness/*.sh text eol=lf
 rust/harness/fixtures/** -text
+rust/core/tests/fixtures/** -text

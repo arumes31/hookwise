@@ -1548,8 +1548,8 @@ mod tests {
     #[test]
     fn python_backup_parses_and_round_trips() {
         let f = fernet::Fernet::new(KEY).expect("key");
-        let token = include_bytes!("../../harness/fixtures/python-backup.hwbackup");
-        let python_json = include_str!("../../harness/fixtures/python-backup.json");
+        let token = include_bytes!("../tests/fixtures/python-backup.hwbackup");
+        let python_json = include_str!("../tests/fixtures/python-backup.json");
         let doc = parse_backup_with(&f, token).unwrap_or_else(|e| panic!("{e:?}"));
         assert_eq!(doc["version"], json!(2));
         // Re-serialising the parsed document gives Python's exact bytes.
