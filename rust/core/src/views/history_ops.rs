@@ -9,7 +9,7 @@ use super::history::{
     missing_permission, stage_replay, token_hex4,
 };
 use crate::db::{self, Rec};
-use crate::live::mask_secrets;
+use crate::forwarding::mask_secrets;
 use crate::models::{new_id, now_naive};
 use crate::pyjson::{self, py_str};
 use crate::pystr::strip;

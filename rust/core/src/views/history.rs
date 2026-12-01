@@ -7,7 +7,7 @@ use minijinja::value::Value;
 use serde_json::{Value as Json, json};
 
 use crate::db::{self, Query, Rec};
-use crate::live::mask_secrets;
+use crate::forwarding::mask_secrets;
 use crate::models::{new_id, now_naive};
 use crate::web::{Ctx, Fail, Resp, Result};
 use crate::{pyjson, pyrepr};

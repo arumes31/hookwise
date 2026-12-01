@@ -8,8 +8,8 @@ use serde_json::{Map, Value as Json, json};
 use sha2::{Digest, Sha256};
 
 use crate::db::{self, Rec};
+use crate::forwarding::mask_secrets;
 use crate::limiter::{self, Limit};
-use crate::live::mask_secrets;
 use crate::models::{new_id, now_naive};
 use crate::web::{Ctx, Resp, Result};
 use crate::{metrics, pyjson};

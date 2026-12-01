@@ -865,9 +865,3 @@ pub async fn revoke_other_own_sessions(cx: &mut Ctx) -> Result<Resp> {
     );
     Ok(Resp::redirect(&account, 302))
 }
-
-#[allow(dead_code)]
-async fn redis_get(cx: &Ctx, key: &str) -> Option<String> {
-    let mut r = cx.app.redis.clone();
-    r.get(key).await.ok().flatten()
-}

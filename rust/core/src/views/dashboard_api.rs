@@ -8,6 +8,7 @@ use chrono::{DateTime, Datelike, Duration, NaiveDate, NaiveDateTime, NaiveTime, 
 use serde_json::{Map, Value as Json, json};
 
 use crate::db::{self, Cell, Rec};
+use crate::forwarding::mask_secrets;
 use crate::pyjson::{py_str, truthy};
 use crate::templates::{isoformat, py_round};
 use crate::user_sessions::float_json;
@@ -97,39 +98,6 @@ fn session_user_id(cx: &mut Ctx) -> String {
         .get("user_id")
         .map(py_str)
         .unwrap_or_else(|| "None".into())
-}
-
-const SENSITIVE: &[&str] = &[
-    "password",
-    "secret",
-    "token",
-    "key",
-    "auth",
-    "authorization",
-    "bearer",
-];
-
-/// utils.mask_secrets.
-pub fn mask_secrets(v: &Json) -> Json {
-    match v {
-        Json::Array(items) => Json::Array(items.iter().map(mask_secrets).collect()),
-        Json::Object(m) => Json::Object(
-            m.iter()
-                .map(|(k, v)| {
-                    let lower = k.to_lowercase();
-                    let masked = if SENSITIVE.iter().any(|s| lower.contains(s)) {
-                        json!("***")
-                    } else if v.is_object() || v.is_array() {
-                        mask_secrets(v)
-                    } else {
-                        v.clone()
-                    };
-                    (k.clone(), masked)
-                })
-                .collect(),
-        ),
-        other => other.clone(),
-    }
 }
 
 /// math.fsum (Shewchuk partials).

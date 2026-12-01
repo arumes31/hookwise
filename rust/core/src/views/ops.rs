@@ -40,13 +40,6 @@ const COUNTERS: &[(&str, &str, &[&str])] = &[
     ),
 ];
 
-fn now_f64() -> f64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_secs_f64()
-}
-
 /// prometheus_client `floatToGoString`.
 pub fn float_to_go(d: f64) -> String {
     if d == f64::INFINITY {
@@ -123,7 +116,7 @@ async fn sync_from_redis(cx: &Ctx) {
                 metric,
                 labels: values,
                 value,
-                created: now_f64(),
+                created: crate::jobs::now_f64(),
             }),
         }
     }

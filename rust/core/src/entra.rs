@@ -90,10 +90,6 @@ pub async fn discovery(http: &reqwest::Client, host: &str, tenant: &str) -> anyh
     anyhow::bail!("OIDC Discovery failed on {url}. HTTP status: {status}, Error: {text}")
 }
 
-fn quote_plus(s: &str) -> String {
-    crate::web::quote(s, " ").replace(' ', "+")
-}
-
 fn random_from(alphabet: &[u8], n: usize) -> String {
     use rand::Rng;
     let mut rng = rand::rng();
@@ -129,7 +125,7 @@ pub fn initiate(cfg: &Config, authorization_endpoint: &str) -> anyhow::Result<Js
     ];
     let query = params
         .iter()
-        .map(|(k, v)| format!("{k}={}", quote_plus(v)))
+        .map(|(k, v)| format!("{k}={}", crate::cw::quote_plus(v)))
         .collect::<Vec<_>>()
         .join("&");
     let sep = if authorization_endpoint.contains('?') {
@@ -215,7 +211,7 @@ pub async fn exchange(
         form.retain(|(_, v)| !v.is_empty());
         let body = form
             .iter()
-            .map(|(k, v)| format!("{k}={}", quote_plus(v)))
+            .map(|(k, v)| format!("{k}={}", crate::cw::quote_plus(v)))
             .collect::<Vec<_>>()
             .join("&");
         let mut req = http

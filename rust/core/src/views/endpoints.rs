@@ -432,36 +432,7 @@ fn form_error(f: &Fields, rec: Option<&Rec>) -> Option<String> {
         V::S(s) => s,
         _ => None,
     };
-    stale_company_problem(customer.as_deref())
-}
-
-/// services/stale_monitor.stale_company_problem.
-fn stale_company_problem(customer: Option<&str>) -> Option<String> {
-    let endpoint_company = customer.unwrap_or("").trim().to_string();
-    let env_company = std::env::var("CW_DEFAULT_COMPANY_ID")
-        .unwrap_or_default()
-        .trim()
-        .to_string();
-    let (company, source) = if !endpoint_company.is_empty() {
-        (endpoint_company, "endpoint")
-    } else if !env_company.is_empty() {
-        (env_company, "CW_DEFAULT_COMPANY_ID")
-    } else {
-        return Some("Stale endpoint alerts need a ConnectWise company: set a Default Company or configure CW_DEFAULT_COMPANY_ID.".into());
-    };
-    if ["connectwise_company_id_for_tickets", "your_company_id"]
-        .contains(&company.to_lowercase().as_str())
-    {
-        let place = if source == "endpoint" {
-            "the Default Company"
-        } else {
-            "CW_DEFAULT_COMPANY_ID"
-        };
-        return Some(format!(
-            "Stale endpoint alerts would use the example company '{company}' from {place}, which ConnectWise rejects. Set a real Default Company."
-        ));
-    }
-    None
+    crate::worker::periodic::stale_company_problem(customer.as_deref())
 }
 
 /// services/endpoint_templates.public_endpoint_templates.
@@ -1110,9 +1081,12 @@ mod tests {
 
     #[test]
     fn stale_company() {
-        assert_eq!(stale_company_problem(Some(" ACME ")), None);
+        assert_eq!(
+            crate::worker::periodic::stale_company_problem(Some(" ACME ")),
+            None
+        );
         assert!(
-            stale_company_problem(Some("Your_Company_Id"))
+            crate::worker::periodic::stale_company_problem(Some("Your_Company_Id"))
                 .unwrap()
                 .contains("'Your_Company_Id' from the Default Company")
         );
