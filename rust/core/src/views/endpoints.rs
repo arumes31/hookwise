@@ -10,6 +10,7 @@ use sqlx::PgConnection;
 use crate::crypto::{decrypt_string, encrypt_string, ensure_encrypted};
 use crate::db::{self, Cell, Rec};
 use crate::models::{new_id, now_naive};
+use crate::pyjson::py_repr;
 use crate::routes::url;
 use crate::user_sessions::token_urlsafe;
 use crate::web::{Ctx, Fail, Resp, Result, render_page, werkzeug_error};
@@ -262,28 +263,12 @@ fn tag_names(raw: Option<&str>) -> std::result::Result<Vec<String>, &'static str
     Ok(names)
 }
 
-/// Python `int(s)` for base-10 text (whitespace, sign, single underscores between digits).
-fn py_int(s: &str) -> Option<i64> {
-    let t = s.trim();
-    let d = t.strip_prefix(['-', '+']).unwrap_or(t);
-    if d.is_empty()
-        || d.starts_with('_')
-        || d.ends_with('_')
-        || d.contains("__")
-        || !d.chars().all(|c| c.is_ascii_digit() || c == '_')
-    {
-        return None;
-    }
-    let digits: String = d.chars().filter(|c| *c != '_').collect();
-    let n = digits.parse::<i128>().unwrap_or(i128::MAX); // more digits than fit: saturate, the caller clamps
-    let n = if t.starts_with('-') { -n } else { n };
-    Some(n.clamp(i64::MIN as i128, i64::MAX as i128) as i64)
-}
-
 /// `_get_int_form_value`.
 fn form_int(cx: &mut Ctx, key: &str, default: i64, min: i64, max: i64) -> i64 {
     match cx.form_get(key) {
-        Some(v) if !v.trim().is_empty() => py_int(&v).map_or(default, |n| n.clamp(min, max)),
+        Some(v) if !v.trim().is_empty() => {
+            crate::pyint::parse_i64(&v).map_or(default, |n| n.clamp(min, max))
+        }
         _ => default,
     }
 }
@@ -431,36 +416,7 @@ fn form_error(f: &Fields, rec: Option<&Rec>) -> Option<String> {
         V::S(s) => s,
         _ => None,
     };
-    stale_company_problem(customer.as_deref())
-}
-
-/// services/stale_monitor.stale_company_problem.
-fn stale_company_problem(customer: Option<&str>) -> Option<String> {
-    let endpoint_company = customer.unwrap_or("").trim().to_string();
-    let env_company = std::env::var("CW_DEFAULT_COMPANY_ID")
-        .unwrap_or_default()
-        .trim()
-        .to_string();
-    let (company, source) = if !endpoint_company.is_empty() {
-        (endpoint_company, "endpoint")
-    } else if !env_company.is_empty() {
-        (env_company, "CW_DEFAULT_COMPANY_ID")
-    } else {
-        return Some("Stale endpoint alerts need a ConnectWise company: set a Default Company or configure CW_DEFAULT_COMPANY_ID.".into());
-    };
-    if ["connectwise_company_id_for_tickets", "your_company_id"]
-        .contains(&company.to_lowercase().as_str())
-    {
-        let place = if source == "endpoint" {
-            "the Default Company"
-        } else {
-            "CW_DEFAULT_COMPANY_ID"
-        };
-        return Some(format!(
-            "Stale endpoint alerts would use the example company '{company}' from {place}, which ConnectWise rejects. Set a real Default Company."
-        ));
-    }
-    None
+    crate::worker::periodic::stale_company_problem(customer.as_deref())
 }
 
 /// services/endpoint_templates.public_endpoint_templates.
@@ -631,7 +587,7 @@ async fn toggle_pin(cx: &mut Ctx) -> Result<Resp> {
 
 /// `request.json`: 415 for a non-JSON body, 400 for JSON that does not parse.
 pub(super) fn request_json(cx: &Ctx) -> Result<std::result::Result<Json, Resp>> {
-    if !is_json(cx) {
+    if !cx.is_json() {
         return Ok(Err(werkzeug_error(
             415,
             "Unsupported Media Type",
@@ -642,13 +598,6 @@ pub(super) fn request_json(cx: &Ctx) -> Result<std::result::Result<Json, Resp>> 
     crate::pyjson::loads(text)
         .map(Ok)
         .map_err(|_| Fail::Abort(400))
-}
-
-/// werkzeug `request.is_json`.
-fn is_json(cx: &Ctx) -> bool {
-    let ct = cx.header("content-type").unwrap_or("").to_ascii_lowercase();
-    let mime = ct.split(';').next().unwrap_or("").trim().to_string();
-    mime == "application/json" || (mime.starts_with("application/") && mime.ends_with("+json"))
 }
 
 /// `data.get(key)` on a parsed body; anything but an object has no `.get` (AttributeError: 500).
@@ -684,7 +633,7 @@ async fn reorder_endpoints(cx: &mut Ctx) -> Result<Resp> {
         Json::Object(ref m) => m.get("order").cloned().unwrap_or(json!([])),
         _ => json_get(&data, "order")?,
     };
-    if !rbac::truthy(&order) {
+    if !crate::pyjson::truthy(&order) {
         return Ok(Resp::json(200, &json!({"status": "success"})));
     }
     // `len(set(order)) != len(order)`: Python hashing, so 1, 1.0 and true are one element.
@@ -821,7 +770,7 @@ async fn rotate_token(cx: &mut Ctx) -> Result<Resp> {
         &format!("Token for {name} rotated"),
     )
     .await?;
-    if cx.header("x-requested-with") == Some("XMLHttpRequest") || is_json(cx) {
+    if cx.header("x-requested-with") == Some("XMLHttpRequest") || cx.is_json() {
         let mut r = Resp::json(200, &json!({"status": "success", "token": token}));
         r.set_header("Cache-Control", "no-store");
         return Ok(r);
@@ -849,29 +798,6 @@ fn stored_text(v: &Json) -> Result<Option<String>> {
     })
 }
 
-/// Python `repr()` of a parsed JSON value.
-pub(super) fn py_repr(v: &Json) -> String {
-    match v {
-        Json::Null => "None".into(),
-        Json::Bool(true) => "True".into(),
-        Json::Bool(false) => "False".into(),
-        Json::Number(n) => crate::pyjson::number(n)
-            .replace("Infinity", "inf")
-            .replace("NaN", "nan"),
-        Json::String(s) => crate::pyrepr::repr_str(s),
-        Json::Array(a) => format!("[{}]", a.iter().map(py_repr).collect::<Vec<_>>().join(", ")),
-        Json::Object(m) => {
-            format!(
-                "{{{}}}",
-                m.iter()
-                    .map(|(k, v)| format!("{}: {}", crate::pyrepr::repr_str(k), py_repr(v)))
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            )
-        }
-    }
-}
-
 async fn quick_update_endpoint(cx: &mut Ctx) -> Result<Resp> {
     crate::auth_required!(cx);
     let id = cx.view_arg("config_id").to_string();
@@ -885,7 +811,7 @@ async fn quick_update_endpoint(cx: &mut Ctx) -> Result<Resp> {
     let field_name = field.as_str().unwrap_or("");
     if field_name == "name" {
         let text = match &value {
-            v if !rbac::truthy(v) => String::new(),
+            v if !crate::pyjson::truthy(v) => String::new(),
             Json::String(s) => s.trim().to_string(),
             v => {
                 return Err(Fail::Error(anyhow::anyhow!(
@@ -1095,16 +1021,16 @@ mod tests {
 
     #[test]
     fn python_int_parsing() {
-        assert_eq!(py_int(" 12 "), Some(12));
-        assert_eq!(py_int("+5"), Some(5));
-        assert_eq!(py_int("-3"), Some(-3));
-        assert_eq!(py_int("1_000"), Some(1000));
-        assert_eq!(py_int("1__0"), None);
-        assert_eq!(py_int("_1"), None);
-        assert_eq!(py_int("1.5"), None);
-        assert_eq!(py_int("abc"), None);
+        assert_eq!(crate::pyint::parse_i64(" 12 "), Some(12));
+        assert_eq!(crate::pyint::parse_i64("+5"), Some(5));
+        assert_eq!(crate::pyint::parse_i64("-3"), Some(-3));
+        assert_eq!(crate::pyint::parse_i64("1_000"), Some(1000));
+        assert_eq!(crate::pyint::parse_i64("1__0"), None);
+        assert_eq!(crate::pyint::parse_i64("_1"), None);
+        assert_eq!(crate::pyint::parse_i64("1.5"), None);
+        assert_eq!(crate::pyint::parse_i64("abc"), None);
         assert_eq!(
-            py_int("99999999999999999999999999999999999999999"),
+            crate::pyint::parse_i64("99999999999999999999999999999999999999999"),
             Some(i64::MAX)
         );
     }
@@ -1132,9 +1058,12 @@ mod tests {
 
     #[test]
     fn stale_company() {
-        assert_eq!(stale_company_problem(Some(" ACME ")), None);
+        assert_eq!(
+            crate::worker::periodic::stale_company_problem(Some(" ACME ")),
+            None
+        );
         assert!(
-            stale_company_problem(Some("Your_Company_Id"))
+            crate::worker::periodic::stale_company_problem(Some("Your_Company_Id"))
                 .unwrap()
                 .contains("'Your_Company_Id' from the Default Company")
         );

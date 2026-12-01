@@ -3,11 +3,11 @@
 use chrono::Utc;
 use serde_json::{Map, Value as Json, json};
 
-use super::endpoints::{Fields, V, defaults, insert_config, load, name_of, py_repr, tags_of};
+use super::endpoints::{Fields, V, defaults, insert_config, load, name_of, tags_of};
+use crate::auth;
 use crate::db::{self, Rec};
-use crate::pyjson;
+use crate::pyjson::{self, py_repr, py_str};
 use crate::web::{Ctx, Resp, Result};
-use crate::{auth, rbac};
 
 pub async fn dispatch(endpoint: &str, cx: &mut Ctx) -> Option<Result<Resp>> {
     Some(match endpoint {
@@ -182,19 +182,11 @@ fn error(message: &str) -> Resp {
     Resp::json(400, &json!({"status": "error", "message": message}))
 }
 
-/// Python `str()` of a parsed JSON value.
-fn py_str(v: &Json) -> String {
-    match v {
-        Json::String(s) => s.clone(),
-        other => py_repr(other),
-    }
-}
-
 async fn import_endpoint(cx: &mut Ctx) -> Result<Resp> {
     crate::auth_required!(cx);
     let data = cx
         .json_silent()
-        .filter(rbac::truthy)
+        .filter(crate::pyjson::truthy)
         .unwrap_or_else(|| json!({}));
     let Json::Object(data) = data else {
         // `daten.get` on a list or scalar: AttributeError, the 500 page.
@@ -208,7 +200,7 @@ async fn import_endpoint(cx: &mut Ctx) -> Result<Resp> {
     };
     let raw_name = fields
         .get("name")
-        .filter(|v| rbac::truthy(v))
+        .filter(|v| crate::pyjson::truthy(v))
         .map(py_str)
         .unwrap_or_default();
     let name = raw_name.trim().to_string();

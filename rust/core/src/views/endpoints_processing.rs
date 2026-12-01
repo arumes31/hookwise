@@ -6,9 +6,10 @@ use redis::AsyncCommands;
 use serde_json::{Map, Value as Json, json};
 
 use crate::db;
-use crate::jsonpath::{self, py_str, truthy};
+use crate::jsonpath;
 use crate::models::{new_id, now_naive};
-use crate::processing::{self, routing};
+use crate::pyjson::{py_str, truthy};
+use crate::routing;
 use crate::web::{Ctx, Fail, Resp, Result};
 use crate::{cw, jobs, pyjson};
 
@@ -63,11 +64,13 @@ fn routing_config(c: &db::Rec) -> routing::RoutingConfig {
         trigger_field: s("trigger_field"),
         open_value: s("open_value"),
         close_value: s("close_value"),
-        ticket_prefix: s("ticket_prefix")
-            .filter(|p| !p.is_empty())
-            .unwrap_or_else(|| {
-                std::env::var("CW_TICKET_PREFIX").unwrap_or_else(|_| "Alert:".into())
-            }),
+        ticket_prefix: Some(
+            s("ticket_prefix")
+                .filter(|p| !p.is_empty())
+                .unwrap_or_else(|| {
+                    std::env::var("CW_TICKET_PREFIX").unwrap_or_else(|_| "Alert:".into())
+                }),
+        ),
     }
 }
 
@@ -100,7 +103,7 @@ pub async fn test_endpoint(cx: &mut Ctx) -> Result<Resp> {
             .unwrap_or(trigger);
         let parts: Vec<&str> = path.split('.').filter(|p| !p.is_empty()).collect();
         if !parts.is_empty() && !parts.iter().any(|p| p.contains('[')) {
-            let value = processing::py_strip(open.split(',').next().unwrap_or(""));
+            let value = crate::pystr::strip(open.split(',').next().unwrap_or(""));
             let mut target = &mut data;
             for part in &parts[..parts.len() - 1] {
                 if !target.get(*part).is_some_and(Json::is_object) {
@@ -174,7 +177,8 @@ pub async fn dry_run_endpoint(cx: &mut Ctx) -> Result<Resp> {
             ));
         }
     };
-    let active = processing::is_in_maintenance(config.s("maintenance_windows"));
+    let active =
+        crate::forwarding::is_in_maintenance(config.s("maintenance_windows"), chrono::Utc::now());
     let mut steps = vec![
         json!({"step": "Maintenance Window", "active": active, "result": if active { "skipped" } else { "ok" }}),
     ];
@@ -184,7 +188,7 @@ pub async fn dry_run_endpoint(cx: &mut Ctx) -> Result<Resp> {
             &json!({"action": "skip", "reason": "maintenance_window", "steps": steps}),
         ));
     }
-    let decision = routing::evaluate(&data, &routing_config(&config));
+    let decision = routing::evaluate_routing(&data, &routing_config(&config));
     steps.extend(decision.steps.iter().cloned());
     let description = decision
         .values
@@ -305,8 +309,14 @@ pub async fn debug_process(cx: &mut Ctx) -> Result<Resp> {
             ));
             let split = |v: Option<&Json>, d: &str| -> Result<Vec<String>> {
                 match v {
-                    None => Ok(d.split(',').map(processing::py_strip).collect()),
-                    Some(Json::String(s)) => Ok(s.split(',').map(processing::py_strip).collect()),
+                    None => Ok(d
+                        .split(',')
+                        .map(|p| crate::pystr::strip(p).to_string())
+                        .collect()),
+                    Some(Json::String(s)) => Ok(s
+                        .split(',')
+                        .map(|p| crate::pystr::strip(p).to_string())
+                        .collect()),
                     Some(_) => Err(py_error("AttributeError: object has no attribute 'split'")),
                 }
             };
@@ -404,7 +414,7 @@ pub async fn debug_process(cx: &mut Ctx) -> Result<Resp> {
                     continue;
                 };
                 let val = jsonpath::resolve_bounded(&data, p).map_or_else(|| "None".into(), py_str);
-                if routing::regex_matches(&py_str(&regex), &val) {
+                if routing::routing_regex_matches(&py_str(&regex), &val) {
                     steps.push(format!(
                         "Rule {} matched: '{}' on '{}' (value: '{val}')",
                         i + 1,
@@ -441,7 +451,7 @@ pub async fn debug_process(cx: &mut Ctx) -> Result<Resp> {
     if !data.is_object() {
         return Err(py_error("AttributeError: object has no attribute 'get'"));
     }
-    let monitor_name = processing::resolve_monitor_name(&data);
+    let monitor_name = crate::routing::resolve_monitor_name(&data);
     let prefix = dict_get(&config, "ticket_prefix")?
         .cloned()
         .unwrap_or(json!("Alert:"));

@@ -1,11 +1,13 @@
-//! Pure, resource-bounded mapping and routing decisions (services/routing.py), plus the
-//! utils.py helpers it needs (`resolve_monitor_name`, Python `str()` of JSON values).
-//! Routing regexes run on PCRE2 (ADR-005).
+//! Pure, resource-bounded mapping and routing decisions (services/routing.py), plus
+//! `resolve_monitor_name` from utils.py. The one implementation behind forwarding, the worker,
+//! the endpoint test/diagnostics views and the cutover regex check. Routing regexes run on
+//! PCRE2 (ADR-005); PCRE2's match limit stands in for the 50 ms timeout.
 
-use indexmap::IndexMap;
-use serde_json::{Value as Json, json};
+use serde_json::{Map, Value as Json, json};
 
 use crate::jsonpath;
+use crate::pyjson::{py_str, truthy};
+use crate::pystr::{split_ws, strip};
 
 const OVERRIDABLE_FIELDS: &[&str] = &[
     "summary",
@@ -29,56 +31,7 @@ const OVERRIDABLE_FIELDS: &[&str] = &[
 ];
 pub const MAX_MAPPING_EXPRESSION_TOKENS: usize = 256;
 
-/// Python `repr()` of a value `json.loads` produced.
-pub fn py_repr(v: &Json) -> String {
-    match v {
-        Json::String(s) => crate::pyrepr::repr_str(s),
-        Json::Array(a) => format!("[{}]", a.iter().map(py_repr).collect::<Vec<_>>().join(", ")),
-        Json::Object(m) => format!(
-            "{{{}}}",
-            m.iter()
-                .map(|(k, v)| format!("{}: {}", crate::pyrepr::repr_str(k), py_repr(v)))
-                .collect::<Vec<_>>()
-                .join(", ")
-        ),
-        other => py_str(other),
-    }
-}
-
-/// Python `str()` of a value `json.loads` produced.
-pub fn py_str(v: &Json) -> String {
-    match v {
-        Json::Null => "None".into(),
-        Json::Bool(true) => "True".into(),
-        Json::Bool(false) => "False".into(),
-        Json::Number(n) => {
-            let text = crate::pyjson::number(n);
-            match text.as_str() {
-                "Infinity" => "inf".into(),
-                "-Infinity" => "-inf".into(),
-                "NaN" => "nan".into(),
-                _ => text,
-            }
-        }
-        Json::String(s) => s.clone(),
-        other => py_repr(other),
-    }
-}
-
-/// Python truthiness of a JSON value.
-pub fn truthy(v: &Json) -> bool {
-    match v {
-        Json::Number(n) => n.as_f64().is_some_and(|f| f != 0.0),
-        other => crate::rbac::truthy(other),
-    }
-}
-
-/// Python `str.strip()` (Unicode whitespace, including the \x1c-\x1f separators).
-pub fn py_strip(s: &str) -> &str {
-    s.trim_matches(|c: char| c.is_whitespace() || ('\u{1c}'..='\u{1f}').contains(&c))
-}
-
-/// `resolve_monitor_name(data)`.
+/// `resolve_monitor_name(data)` (utils.py).
 pub fn resolve_monitor_name(data: &Json) -> String {
     match data.get("monitor") {
         Some(Json::Object(m)) => {
@@ -147,25 +100,19 @@ pub fn routing_regex_matches(pattern: &str, value: &str) -> bool {
     }
 }
 
-fn json_object(raw: Option<&str>) -> serde_json::Map<String, Json> {
-    match raw
-        .filter(|r| !r.is_empty())
-        .and_then(|r| crate::pyjson::loads(r).ok())
-    {
-        Some(Json::Object(m)) => m,
-        _ => serde_json::Map::new(),
+fn json_object(raw: Option<&str>) -> Map<String, Json> {
+    match raw.filter(|r| !r.is_empty()).map(crate::pyjson::loads) {
+        Some(Ok(Json::Object(m))) => m,
+        _ => Map::new(),
     }
 }
 
-fn json_list(raw: Option<&str>) -> Vec<serde_json::Map<String, Json>> {
-    match raw
-        .filter(|r| !r.is_empty())
-        .and_then(|r| crate::pyjson::loads(r).ok())
-    {
-        Some(Json::Array(a)) => a
+fn json_list(raw: Option<&str>) -> Vec<Map<String, Json>> {
+    match raw.filter(|r| !r.is_empty()).map(crate::pyjson::loads) {
+        Some(Ok(Json::Array(a))) => a
             .into_iter()
-            .filter_map(|i| {
-                if let Json::Object(m) = i {
+            .filter_map(|v| {
+                if let Json::Object(m) = v {
                     Some(m)
                 } else {
                     None
@@ -176,29 +123,22 @@ fn json_list(raw: Option<&str>) -> Vec<serde_json::Map<String, Json>> {
     }
 }
 
-/// `_TOKEN_RE.findall` for `(\$\S+|[^\s]+)`: both alternatives are runs of non-whitespace
-/// (Python `\s`: Unicode whitespace plus \x1c-\x1f).
-fn tokens(s: &str) -> Vec<&str> {
-    s.split(|c: char| c.is_whitespace() || ('\u{1c}'..='\u{1f}').contains(&c))
-        .filter(|t| !t.is_empty())
-        .collect()
-}
-
-/// `apply_mapping(data, raw_mapping)`.
-pub fn apply_mapping(data: &Json, raw_mapping: Option<&str>) -> IndexMap<String, String> {
+/// `apply_mapping(data, raw_mapping)`: field -> string, in `_OVERRIDABLE_FIELDS` order.
+pub fn apply_mapping(data: &Json, raw_mapping: Option<&str>) -> Map<String, Json> {
     let mapping = json_object(raw_mapping);
-    let mut mapped = IndexMap::new();
+    let mut mapped = Map::new();
     for field in OVERRIDABLE_FIELDS {
         let Some(Json::String(expression)) = mapping.get(*field) else {
             continue;
         };
         if !expression.contains(' ') {
             if let Some(v) = jsonpath::resolve(data, expression).filter(|v| !v.is_null()) {
-                mapped.insert(field.to_string(), py_str(v));
+                mapped.insert(field.to_string(), json!(py_str(v)));
             }
             continue;
         }
-        let tokens = tokens(expression);
+        // `_TOKEN_RE.findall` for `(\$\S+|[^\s]+)`: both alternatives are runs of non-whitespace.
+        let tokens = split_ws(expression);
         if tokens.len() > MAX_MAPPING_EXPRESSION_TOKENS {
             continue;
         }
@@ -208,7 +148,7 @@ pub fn apply_mapping(data: &Json, raw_mapping: Option<&str>) -> IndexMap<String,
                 if t.starts_with('$') {
                     let v = jsonpath::resolve(data, t).filter(|v| !v.is_null());
                     (
-                        v.map_or(String::new(), |v| py_strip(&py_str(v)).to_string()),
+                        v.map_or(String::new(), |v| strip(&py_str(v)).to_string()),
                         true,
                     )
                 } else {
@@ -216,13 +156,13 @@ pub fn apply_mapping(data: &Json, raw_mapping: Option<&str>) -> IndexMap<String,
                 }
             })
             .collect();
-        if !resolved.iter().any(|(v, var)| *var && !v.is_empty()) {
-            continue;
-        }
         let total = resolved
             .iter()
             .filter(|(v, var)| *var && !v.is_empty())
             .count();
+        if total == 0 {
+            continue;
+        }
         let mut before = 0;
         let mut parts: Vec<&str> = Vec::new();
         for (v, var) in &resolved {
@@ -238,18 +178,15 @@ pub fn apply_mapping(data: &Json, raw_mapping: Option<&str>) -> IndexMap<String,
             }
         }
         if !parts.is_empty() {
-            mapped.insert(field.to_string(), parts.join(" "));
+            mapped.insert(field.to_string(), json!(parts.join(" ")));
         }
     }
     mapped
 }
 
 /// `apply_rules(data, raw_rules)`: (overrides, matched rules).
-pub fn apply_rules(
-    data: &Json,
-    raw_rules: Option<&str>,
-) -> (serde_json::Map<String, Json>, Vec<Json>) {
-    let mut overrides = serde_json::Map::new();
+pub fn apply_rules(data: &Json, raw_rules: Option<&str>) -> (Map<String, Json>, Vec<Json>) {
+    let mut overrides = Map::new();
     let mut matches = Vec::new();
     for rule in json_list(raw_rules) {
         let (Some(Json::String(path)), Some(Json::String(pattern))) =
@@ -257,13 +194,13 @@ pub fn apply_rules(
         else {
             continue;
         };
-        let value = jsonpath::resolve(data, path).map_or_else(|| "None".to_string(), py_str);
+        let value = jsonpath::resolve_str(data, path);
         if !routing_regex_matches(pattern, &value) {
             continue;
         }
         let rule_overrides = match rule.get("overrides") {
             Some(Json::Object(m)) => m.clone(),
-            _ => serde_json::Map::new(),
+            _ => Map::new(),
         };
         for (k, v) in &rule_overrides {
             overrides.insert(k.clone(), v.clone());
@@ -292,41 +229,39 @@ pub struct RoutingDecision {
     pub alert_type: &'static str,
     pub action: &'static str,
     pub summary: String,
-    pub values: serde_json::Map<String, Json>,
+    pub values: Map<String, Json>,
     pub matched_rules: Vec<Json>,
     pub steps: Vec<Json>,
 }
 
-fn non_empty(v: &Option<String>) -> Option<&str> {
-    v.as_deref().filter(|s| !s.is_empty())
+/// `str(x or default)`.
+fn or_default<'a>(v: &'a Option<String>, default: &'a str) -> &'a str {
+    v.as_deref().filter(|s| !s.is_empty()).unwrap_or(default)
+}
+
+/// `{part.strip() for part in raw.split(",") if part.strip()}`.
+fn csv_set(raw: &str) -> Vec<&str> {
+    raw.split(',')
+        .map(strip)
+        .filter(|p| !p.is_empty())
+        .collect()
 }
 
 /// `evaluate_routing(data, config)`.
 pub fn evaluate_routing(data: &Json, config: &RoutingConfig) -> RoutingDecision {
     let mapped = apply_mapping(data, config.json_mapping.as_deref());
     let (overrides, matches) = apply_rules(data, config.routing_rules.as_deref());
-    let mut values: serde_json::Map<String, Json> = mapped
-        .iter()
-        .map(|(k, v)| (k.clone(), Json::String(v.clone())))
-        .collect();
+    let mut values = mapped.clone();
     for (k, v) in overrides {
         values.insert(k, v);
     }
-    let trigger_field = non_empty(&config.trigger_field)
-        .unwrap_or("heartbeat.status")
-        .to_string();
-    let actual = jsonpath::resolve(data, &trigger_field).map_or_else(|| "None".to_string(), py_str);
-    let set = |raw: &str| -> Vec<String> {
-        raw.split(',')
-            .map(|p| py_strip(p).to_string())
-            .filter(|p| !p.is_empty())
-            .collect()
-    };
-    let opens = set(non_empty(&config.open_value).unwrap_or("0"));
-    let closes = set(non_empty(&config.close_value).unwrap_or("1"));
-    let alert_type = if opens.contains(&actual) {
+    let trigger_field = or_default(&config.trigger_field, "heartbeat.status").to_string();
+    let actual = jsonpath::resolve_str(data, &trigger_field);
+    let opens = csv_set(or_default(&config.open_value, "0"));
+    let closes = csv_set(or_default(&config.close_value, "1"));
+    let alert_type = if opens.contains(&actual.as_str()) {
         "DOWN"
-    } else if closes.contains(&actual) {
+    } else if closes.contains(&actual.as_str()) {
         "UP"
     } else {
         "GENERIC"
@@ -336,19 +271,15 @@ pub fn evaluate_routing(data: &Json, config: &RoutingConfig) -> RoutingDecision 
         "UP" => "close_ticket",
         _ => "add_note_or_skip",
     };
-    let prefix = py_strip(non_empty(&config.ticket_prefix).unwrap_or("Alert:")).to_string();
+    let prefix = strip(or_default(&config.ticket_prefix, "Alert:"));
     let subject = match values.get("summary").filter(|v| truthy(v)) {
         Some(v) => py_str(v),
         None => resolve_monitor_name(data),
     };
-    let summary = py_strip(&format!("{prefix} {subject}")).to_string();
-    let resolved: serde_json::Map<String, Json> = mapped
-        .into_iter()
-        .map(|(k, v)| (k, Json::String(v)))
-        .collect();
+    let summary = strip(&format!("{prefix} {subject}")).to_string();
     let steps = vec![
-        json!({"step": "JSONPath Mapping", "resolved": resolved}),
-        json!({"step": "Routing Rules", "matched": matches.clone()}),
+        json!({"step": "JSONPath Mapping", "resolved": mapped}),
+        json!({"step": "Routing Rules", "matched": matches}),
         json!({"step": "Trigger Evaluation", "trigger_field": trigger_field, "actual_value": actual, "alert_type": alert_type}),
     ];
     RoutingDecision {
@@ -376,10 +307,34 @@ mod tests {
             "{'a': [1, 1.5, True, None, \"it's\"], 'b': inf}"
         );
         assert!(routing_regex_matches("^db-(?=prod)", "DB-production"));
+        assert!(routing_regex_matches("^DB-(?=prod)", "db-prod"));
         assert!(!routing_regex_matches("^db-(?=prod)", "db-test"));
+        assert!(routing_regex_matches("(?<=db)-", "db-prod"));
         assert!(!routing_regex_matches("(", "x"));
         assert!(routing_regex_matches("a\\Z", "a"));
         assert!(!routing_regex_matches("a\\Z", "a\n"));
+    }
+
+    #[test]
+    fn mapping_templates_and_rules() {
+        let d = json!({"a": {"b": "x"}, "n": null, "m": "db-prod"});
+        let m = apply_mapping(
+            &d,
+            Some(
+                r#"{"summary": "Host $.a.b down $.missing", "description": "lit only", "item": "$.n", "priority": "$.a"}"#,
+            ),
+        );
+        assert_eq!(m.get("summary"), Some(&json!("Host x down")));
+        assert_eq!(m.get("priority"), Some(&json!("{'b': 'x'}")));
+        assert!(!m.contains_key("description") && !m.contains_key("item"));
+        let (o, hits) = apply_rules(
+            &d,
+            Some(
+                r#"[{"path": "$.m", "regex": "prod", "overrides": {"priority": 1}, "stop_processing": 1}, {"path": "$.m", "regex": "db"}]"#,
+            ),
+        );
+        assert_eq!(o.get("priority"), Some(&json!(1)));
+        assert_eq!(hits.len(), 1);
     }
 
     #[test]

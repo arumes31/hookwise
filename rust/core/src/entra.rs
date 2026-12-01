@@ -10,6 +10,8 @@ use base64::engine::general_purpose::{URL_SAFE, URL_SAFE_NO_PAD};
 use serde_json::{Map, Value as Json, json};
 use sha2::{Digest, Sha256};
 
+use crate::pyjson::py_str;
+
 /// `AUTORITAET` without the tenant.
 pub const AUTHORITY_HOST: &str = "https://login.microsoftonline.com";
 pub const SESSION_FLOW: &str = "entra_flow";
@@ -88,10 +90,6 @@ pub async fn discovery(http: &reqwest::Client, host: &str, tenant: &str) -> anyh
     anyhow::bail!("OIDC Discovery failed on {url}. HTTP status: {status}, Error: {text}")
 }
 
-fn quote_plus(s: &str) -> String {
-    crate::web::quote(s, " ").replace(' ', "+")
-}
-
 fn random_from(alphabet: &[u8], n: usize) -> String {
     use rand::Rng;
     let mut rng = rand::rng();
@@ -127,7 +125,7 @@ pub fn initiate(cfg: &Config, authorization_endpoint: &str) -> anyhow::Result<Js
     ];
     let query = params
         .iter()
-        .map(|(k, v)| format!("{k}={}", quote_plus(v)))
+        .map(|(k, v)| format!("{k}={}", crate::cw::quote_plus(v)))
         .collect::<Vec<_>>()
         .join("&");
     let sep = if authorization_endpoint.contains('?') {
@@ -155,16 +153,6 @@ pub enum Exchange {
     Claims(Map<String, Json>),
 }
 
-/// Python `str()` of a JSON value from a response.
-pub fn py_str(v: &Json) -> String {
-    match v {
-        Json::String(s) => s.clone(),
-        Json::Null => "None".into(),
-        Json::Bool(b) => if *b { "True" } else { "False" }.into(),
-        other => crate::pyjson::dumps(other, crate::pyjson::DUMPS),
-    }
-}
-
 fn decode_part(raw: &str) -> anyhow::Result<Vec<u8>> {
     let padded = format!("{raw}{}", "=".repeat((4 - raw.len() % 4) % 4));
     Ok(URL_SAFE.decode(padded)?)
@@ -185,7 +173,7 @@ pub async fn exchange(
     };
     let state = flow
         .get("state")
-        .filter(|v| crate::rbac::truthy(v))
+        .filter(|v| crate::pyjson::truthy(v))
         .ok_or_else(|| anyhow::anyhow!("state missing from auth_code_flow"))?;
     if state.as_str() != arg("state") {
         anyhow::bail!("state mismatch");
@@ -223,7 +211,7 @@ pub async fn exchange(
         form.retain(|(_, v)| !v.is_empty());
         let body = form
             .iter()
-            .map(|(k, v)| format!("{k}={}", quote_plus(v)))
+            .map(|(k, v)| format!("{k}={}", crate::cw::quote_plus(v)))
             .collect::<Vec<_>>()
             .join("&");
         let mut req = http
@@ -251,7 +239,7 @@ pub async fn exchange(
         if result.contains_key("error") {
             let text = result
                 .get("error_description")
-                .filter(|v| crate::rbac::truthy(v))
+                .filter(|v| crate::pyjson::truthy(v))
                 .or(result.get("error"))
                 .map(py_str)
                 .unwrap_or_default();

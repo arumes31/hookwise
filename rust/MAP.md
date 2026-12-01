@@ -11,11 +11,14 @@ Facts: [research/contract-inventory.md](research/contract-inventory.md) (routes,
 
 ## How to run the harness
 
+Record needs the Python app, so run this from a `python-oracle` worktree with the current `rust/` copied over it (see
+"Comparing with Python" in [core/PORTING.md](core/PORTING.md)).
+
 ```sh
 docker build -t hookwise-ra -f rust/harness/toolbox.Dockerfile .
 docker compose -f rust/harness/compose.yml up -d pg redis --wait
 docker compose -f rust/harness/compose.yml run --rm toolbox sh rust/harness/record.sh   # fixture + record original
-docker compose -f rust/harness/compose.yml run --rm toolbox rust-anything app replay .   # front door
+docker compose -f rust/harness/compose.yml run --rm toolbox sh rust/harness/replay-rust.sh # replay against Rust
 ```
 
 Cases live in `rust/harness/cases.py` (requests, as which fixture user). Each case compares status, headers, body, the

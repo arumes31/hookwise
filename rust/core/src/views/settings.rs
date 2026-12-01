@@ -8,7 +8,7 @@ use sha2::{Digest, Sha256};
 
 use crate::backups::{self, MAX_BACKUP_BYTES, RestoreErr};
 use crate::db;
-use crate::pystr::{casefold, splitlines, strip};
+use crate::pystr::strip;
 use crate::routes::url;
 use crate::web::{Ctx, Fail, Resp, Result, render_page, werkzeug_error};
 use crate::{jobs, pyint, pyurl};
@@ -82,21 +82,6 @@ fn redacted_destination(url: &str) -> String {
     }
 }
 
-/// `parse_cipp_app_certificate_exclude_patterns`.
-fn parse_exclude_patterns(raw: &str) -> Vec<String> {
-    let mut patterns: Vec<String> = Vec::new();
-    let mut seen: Vec<String> = Vec::new();
-    for line in splitlines(raw) {
-        let pattern = strip(line);
-        let folded = casefold(pattern);
-        if !pattern.is_empty() && !seen.contains(&folded) {
-            patterns.push(pattern.to_string());
-            seen.push(folded);
-        }
-    }
-    patterns
-}
-
 pub async fn settings(cx: &mut Ctx) -> Result<Resp> {
     crate::auth_required!(cx);
     let retention = match redis_text(cx, "hookwise_log_retention_days").await? {
@@ -154,7 +139,7 @@ pub async fn update_settings(cx: &mut Ctx) -> Result<Resp> {
     }
     r.set::<_, _, ()>(
         CIPP_EXCLUDE_KEY,
-        parse_exclude_patterns(&exclude).join("\n"),
+        crate::processing::cipp::parse_exclude_patterns(&exclude).join("\n"),
     )
     .await?;
     cx.session
@@ -162,16 +147,9 @@ pub async fn update_settings(cx: &mut Ctx) -> Result<Resp> {
     Ok(Resp::redirect(&url("main.settings", &[]), 302))
 }
 
-/// `request.is_json`.
-fn is_json(cx: &Ctx) -> bool {
-    let ct = cx.header("content-type").unwrap_or("").to_ascii_lowercase();
-    let mime = ct.split(';').next().unwrap_or("").trim();
-    mime == "application/json" || (mime.starts_with("application/") && mime.ends_with("+json"))
-}
-
 /// api.py `_wants_json` (not the error handlers' rule: no /api/ or Sec-Fetch-Dest check).
 fn wants_json(cx: &Ctx) -> bool {
-    is_json(cx)
+    cx.is_json()
         || cx.accept_best().as_deref() == Some("application/json")
         || cx.header("x-requested-with") == Some("XMLHttpRequest")
 }
@@ -210,15 +188,15 @@ pub async fn admin_maintenance(cx: &mut Ctx) -> Result<Resp> {
     .await
 }
 
-use crate::backups::py_str;
+use crate::pyjson::py_str;
 
 pub async fn maintenance_mode(cx: &mut Ctx) -> Result<Resp> {
     crate::auth_required!(cx);
-    let requested: Option<Json> = if is_json(cx) {
+    let requested: Option<Json> = if cx.is_json() {
         // `(source or {}).get("enabled")`: a truthy non-dict has no .get (AttributeError).
         match cx.json_silent() {
             Some(Json::Object(o)) => o.get("enabled").cloned(),
-            Some(v) if crate::rbac::truthy(&v) => {
+            Some(v) if crate::pyjson::truthy(&v) => {
                 return Err(Fail::Error(anyhow::anyhow!(
                     "'{}' object has no attribute 'get'",
                     "list"
@@ -346,7 +324,7 @@ pub async fn llm_test(cx: &mut Ctx) -> Result<Resp> {
         ));
     };
     let prompt = data.get("prompt").cloned().unwrap_or(Json::Null);
-    if !crate::rbac::truthy(&prompt) {
+    if !crate::pyjson::truthy(&prompt) {
         return Ok(Resp::json(
             400,
             &json!({"status": "error", "message": "Prompt is required"}),
@@ -403,7 +381,7 @@ pub async fn llm_test_status(cx: &mut Ctx) -> Result<Resp> {
 pub async fn submit_feedback(cx: &mut Ctx) -> Result<Resp> {
     crate::auth_required!(cx);
     // `request.json`: a non-JSON body is 415, malformed JSON 400.
-    if !is_json(cx) {
+    if !cx.is_json() {
         return Ok(werkzeug_error(
             415,
             "Unsupported Media Type",
@@ -562,7 +540,7 @@ mod tests {
         assert_eq!(redacted_destination("http://[::1/x"), "configured");
         assert_eq!(redacted_destination(""), "");
         assert_eq!(
-            parse_exclude_patterns(" A*\r\na*\n\nB \u{2028}C"),
+            crate::processing::cipp::parse_exclude_patterns(" A*\r\na*\n\nB \u{2028}C"),
             vec!["A*", "B", "C"]
         );
     }

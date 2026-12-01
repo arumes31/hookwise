@@ -420,15 +420,15 @@ fn undo_owner_id(cx: &mut Ctx) -> String {
     match cx.session.get("user_id").cloned() {
         Some(Json::Null) | None => {}
         Some(Json::String(s)) => return format!("user:{s}"),
-        Some(other) => return format!("user:{}", crate::backups::py_str(&other)),
+        Some(other) => return format!("user:{}", crate::pyjson::py_str(&other)),
     }
     if let Some(u) = cx
         .session
         .get("username")
-        .filter(|v| rbac::truthy(v))
+        .filter(|v| crate::pyjson::truthy(v))
         .cloned()
     {
-        return format!("username:{}", crate::backups::py_str(&u));
+        return format!("username:{}", crate::pyjson::py_str(&u));
     }
     match crate::middleware::basic_credentials(cx) {
         Some((user, _)) if !user.is_empty() => format!("basic:{user}"),

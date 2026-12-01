@@ -7,7 +7,7 @@ use std::net::IpAddr;
 use std::sync::Arc;
 use std::time::Duration;
 
-use chrono::{DateTime, NaiveDate, NaiveDateTime, NaiveTime, Utc};
+use chrono::{DateTime, NaiveDateTime, NaiveTime, Utc};
 use hmac::{Hmac, Mac};
 use serde_json::{Map, Value as Json, json};
 use sha2::{Digest, Sha256};
@@ -16,8 +16,13 @@ use sqlx::PgConnection;
 use crate::crypto::{decrypt_string, ensure_encrypted};
 use crate::db::{self, Rec};
 use crate::models::{new_id, now_naive};
+use crate::processing::fnmatchcase;
 use crate::pyjson::{self, Opts};
-use crate::routing::{self, py_str, py_strip, truthy};
+use crate::pyjson::{py_str, truthy};
+use crate::pystr::strip;
+use crate::routing;
+use crate::views::history::fromisoformat_parts;
+use crate::views::tenantmap::normalize_tenant_match_value;
 use crate::{jsonpath, pyurl};
 
 pub const MAX_ATTEMPTS: i64 = 5;
@@ -411,7 +416,7 @@ pub fn normalize_severity(value: Option<&Json>) -> Option<&'static str> {
     let Some(Json::String(s)) = value else {
         return None;
     };
-    let n = py_strip(s).to_lowercase();
+    let n = strip(s).to_lowercase();
     let n = if n == "info" {
         "informational".to_string()
     } else {
@@ -427,7 +432,7 @@ pub fn validate_severity_filter(path: &str, minimum: &str) -> FwResult<(String, 
             "Mindest-Schweregrad: informational, low, medium, high oder critical auswählen.",
         );
     };
-    let path = py_strip(path).to_string();
+    let path = strip(path).to_string();
     if !path.is_empty() && validate_score_path(&path).is_err() {
         return verr(
             "Schweregrad-Feld als JSONPath angeben, z. B. $.Results[*].Severity oder $.severity.",
@@ -441,7 +446,7 @@ pub fn normalize_incident_status(value: Option<&Json>) -> Option<&'static str> {
     let Some(Json::String(s)) = value else {
         return None;
     };
-    let n = py_strip(s).to_lowercase();
+    let n = strip(s).to_lowercase();
     OPEN_INCIDENT_STATUSES
         .iter()
         .chain(CLOSED_INCIDENT_STATUSES.iter())
@@ -451,7 +456,7 @@ pub fn normalize_incident_status(value: Option<&Json>) -> Option<&'static str> {
 
 /// `validate_status_filter(path)`.
 pub fn validate_status_filter(path: &str) -> FwResult<String> {
-    let path = py_strip(path).to_string();
+    let path = strip(path).to_string();
     if !path.is_empty() && validate_score_path(&path).is_err() {
         return verr("Status-Feld als JSONPath angeben, z. B. $.Results[*].Status oder $.status.");
     }
@@ -688,7 +693,7 @@ pub async fn set_destination(
     Ok(())
 }
 
-fn routing_key_ok(k: &str) -> bool {
+pub(crate) fn routing_key_ok(k: &str) -> bool {
     k.len() == 32 && k.bytes().all(|b| b.is_ascii_alphanumeric())
 }
 
@@ -981,15 +986,23 @@ fn window_active(w: &Map<String, Json>, now: DateTime<Utc>) -> Result<bool, ()> 
     };
     match w_type.as_str() {
         Some("once") => {
-            let (Json::String(s), Json::String(e)) = (start, end) else {
-                return Err(());
+            // Python order: `start.replace` (AttributeError ends the scan), fromisoformat
+            // (ValueError: this window is inactive), then the same for `end`.
+            let parse = |t: &Json| match t {
+                Json::String(t) => Ok(fromisoformat_parts(&t.replace('Z', "+00:00"))),
+                _ => Err(()),
             };
-            let parse = |t: &str| fromisoformat(&t.replace('Z', "+00:00"));
-            Ok(match (parse(s), parse(e)) {
-                (Ok((s, Some(so))), Ok((e, Some(eo)))) => {
+            let Ok(s) = parse(start)? else {
+                return Ok(false);
+            };
+            let Ok(e) = parse(end)? else {
+                return Ok(false);
+            };
+            Ok(match (s, e) {
+                ((s, Some(so)), (e, Some(eo))) => {
                     let (s, e) = (
-                        s - chrono::Duration::seconds(so),
-                        e - chrono::Duration::seconds(eo),
+                        s - chrono::Duration::microseconds(so),
+                        e - chrono::Duration::microseconds(eo),
                     );
                     s <= now.naive_utc() && now.naive_utc() <= e
                 }
@@ -1033,194 +1046,48 @@ fn window_active(w: &Map<String, Json>, now: DateTime<Utc>) -> Result<bool, ()> 
     }
 }
 
-/// `datetime.fromisoformat` for the common ISO 8601 shapes: (naive local time, UTC offset s).
-/// shortcut: no week dates or ordinal dates; upgrade if stored windows use them.
-pub(crate) fn fromisoformat(s: &str) -> Result<(NaiveDateTime, Option<i64>), ()> {
-    let b: Vec<char> = s.chars().collect();
-    let digits = |from: usize, n: usize| -> Result<u32, ()> {
-        let t: String = b.get(from..from + n).ok_or(())?.iter().collect();
-        if t.chars().all(|c| c.is_ascii_digit()) {
-            t.parse().map_err(|_| ())
-        } else {
-            Err(())
-        }
-    };
-    let (date, mut i) = if b.get(4) == Some(&'-') {
-        (
-            NaiveDate::from_ymd_opt(digits(0, 4)? as i32, digits(5, 2)?, digits(8, 2)?).ok_or(())?,
-            10,
-        )
-    } else {
-        (
-            NaiveDate::from_ymd_opt(digits(0, 4)? as i32, digits(4, 2)?, digits(6, 2)?).ok_or(())?,
-            8,
-        )
-    };
-    if i == b.len() {
-        return Ok((date.and_hms_opt(0, 0, 0).ok_or(())?, None));
-    }
-    i += 1; // any single separator character
-    let h = digits(i, 2)?;
-    i += 2;
-    let (mut m, mut sec, mut micro) = (0, 0, 0);
-    let extended = b.get(i) == Some(&':');
-    let field = |i: &mut usize| -> Result<Option<u32>, ()> {
-        if extended {
-            if b.get(*i) != Some(&':') {
-                return Ok(None);
-            }
-            *i += 1;
-        } else if !b.get(*i).is_some_and(|c| c.is_ascii_digit()) {
-            return Ok(None);
-        }
-        let v = digits(*i, 2)?;
-        *i += 2;
-        Ok(Some(v))
-    };
-    if let Some(v) = field(&mut i)? {
-        m = v;
-        if let Some(v) = field(&mut i)? {
-            sec = v;
-            if matches!(b.get(i), Some('.' | ',')) {
-                i += 1;
-                let start = i;
-                while b.get(i).is_some_and(|c| c.is_ascii_digit()) {
-                    i += 1;
-                }
-                if i == start {
-                    return Err(());
-                }
-                let frac: String = b[start..i.min(start + 6)].iter().collect();
-                micro = format!("{frac:0<6}").parse().map_err(|_| ())?;
-            }
-        }
-    }
-    let time = NaiveTime::from_hms_micro_opt(h, m, sec, micro).ok_or(())?;
-    let offset = if i == b.len() {
-        None
-    } else {
-        let sign = match b[i] {
-            '+' => 1,
-            '-' => -1,
-            _ => return Err(()),
-        };
-        i += 1;
-        let oh = digits(i, 2)? as i64;
-        i += 2;
-        if b.get(i) == Some(&':') {
-            i += 1;
-        }
-        let om = if i < b.len() { digits(i, 2)? as i64 } else { 0 };
-        if i < b.len() {
-            i += 2;
-        }
-        if i != b.len() || oh >= 24 || om >= 60 {
-            return Err(());
-        }
-        Some(sign * (oh * 3600 + om * 60))
-    };
-    Ok((date.and_time(time), offset))
-}
+/// A `global_mapping` row: (tenant_value, company_id).
+pub type TenantMapping = (Option<String>, Option<String>);
 
-/// `normalize_tenant_match_value(value)` (services/tenant_mappings.py).
-pub fn normalize_tenant_match_value(value: &str) -> String {
-    crate::views::tenantmap::normalize_tenant_match_value(Some(value))
-}
-
-/// `fnmatch.fnmatchcase(name, pattern)`.
-pub fn fnmatchcase(name: &str, pattern: &str) -> bool {
-    type Class = (Vec<(char, char)>, bool, usize);
-    fn class(p: &[char], i: usize) -> Option<Class> {
-        // p[i] == '['; returns (ranges, negated, index after ']').
-        let mut j = i + 1;
-        let negated = p.get(j) == Some(&'!');
-        if negated {
-            j += 1;
-        }
-        let start = j;
-        if p.get(j) == Some(&']') {
-            j += 1;
-        }
-        while j < p.len() && p[j] != ']' {
-            j += 1;
-        }
-        if j >= p.len() {
-            return None;
-        }
-        let body = &p[start..j];
-        let mut ranges = Vec::new();
-        let mut k = 0;
-        while k < body.len() {
-            if k + 2 < body.len() && body[k + 1] == '-' {
-                if body[k] <= body[k + 2] {
-                    ranges.push((body[k], body[k + 2]));
-                }
-                k += 3;
-            } else {
-                ranges.push((body[k], body[k]));
-                k += 1;
-            }
-        }
-        Some((ranges, negated, j + 1))
-    }
-    fn go(n: &[char], p: &[char]) -> bool {
-        let Some(&c) = p.first() else {
-            return n.is_empty();
-        };
-        match c {
-            '*' => (0..=n.len()).any(|k| go(&n[k..], &p[1..])),
-            '?' => !n.is_empty() && go(&n[1..], &p[1..]),
-            '[' => match class(p, 0) {
-                Some((ranges, neg, next)) => {
-                    let Some(&x) = n.first() else { return false };
-                    let hit = ranges.iter().any(|(a, b)| *a <= x && x <= *b);
-                    hit != neg && go(&n[1..], &p[next..])
-                }
-                None => n.first() == Some(&'[') && go(&n[1..], &p[1..]),
-            },
-            _ => n.first() == Some(&c) && go(&n[1..], &p[1..]),
-        }
-    }
-    let n: Vec<char> = name.chars().collect();
-    let mut p: Vec<char> = Vec::new();
-    for c in pattern.chars() {
-        // Consecutive stars are one star (fnmatch.translate), which also bounds the search.
-        if c == '*' && p.last() == Some(&'*') {
-            continue;
-        }
-        p.push(c);
-    }
-    go(&n, &p)
-}
-
-/// `_global_mapping_for_tenant(tenant, mappings)`: (company_id) of the unique explicit match.
-pub fn global_mapping_for_tenant(tenant: &str, mappings: &[(String, String)]) -> Option<String> {
-    let t = normalize_tenant_match_value(tenant);
+/// `_global_mapping_for_tenant(tenant, mappings)` (tasks.py): the unique explicit match, for
+/// forwarding and the worker.
+pub fn global_mapping_for_tenant<'a>(
+    tenant: &str,
+    mappings: &'a [TenantMapping],
+) -> Option<&'a TenantMapping> {
+    let t = normalize_tenant_match_value(Some(tenant));
     if t.is_empty() {
         return None;
     }
     let wild = |v: &str| v.contains(['*', '?']);
-    let unique = |ms: &[&(String, String)]| {
+    // `{str(mapping.get("company_id") or "").strip() ...}` has one element.
+    let unique = |ms: &[&TenantMapping]| {
         ms.iter()
-            .map(|(_, c)| py_strip(c).to_string())
+            .map(|(_, c)| strip(c.as_deref().unwrap_or("")).to_string())
             .collect::<HashSet<_>>()
             .len()
             == 1
     };
-    let exact: Vec<&(String, String)> = mappings
+    let exact: Vec<&TenantMapping> = mappings
         .iter()
-        .filter(|(v, _)| !wild(v) && normalize_tenant_match_value(v) == t)
+        .filter(|(v, _)| {
+            v.as_deref()
+                .is_some_and(|v| !wild(v) && normalize_tenant_match_value(Some(v)) == t)
+        })
         .collect();
     if !exact.is_empty() {
         if unique(&exact) {
-            return Some(exact[0].1.clone());
+            return Some(exact[0]);
         }
         tracing::error!("Ambiguous exact TenantMap entries for normalized tenant {t}");
         return None;
     }
-    let wildcard: Vec<&(String, String)> = mappings
+    let wildcard: Vec<&TenantMapping> = mappings
         .iter()
-        .filter(|(v, _)| wild(v) && fnmatchcase(&t, &normalize_tenant_match_value(v)))
+        .filter(|(v, _)| {
+            v.as_deref()
+                .is_some_and(|v| wild(v) && fnmatchcase(&t, &normalize_tenant_match_value(Some(v))))
+        })
         .collect();
     if wildcard.is_empty() {
         return None;
@@ -1229,19 +1096,14 @@ pub fn global_mapping_for_tenant(tenant: &str, mappings: &[(String, String)]) ->
         tracing::error!("Ambiguous wildcard TenantMap entries for normalized tenant {t}");
         return None;
     }
-    let key = |v: &str| {
+    // min() keeps the first of equal keys, like Python's.
+    wildcard.into_iter().min_by_key(|(v, _)| {
+        let v = v.as_deref().unwrap_or("");
         (
             v.matches(['*', '?']).count() as i64,
             -(v.chars().count() as i64),
         )
-    };
-    let mut best = wildcard[0];
-    for m in &wildcard[1..] {
-        if key(&m.0) < key(&best.0) {
-            best = m;
-        }
-    }
-    Some(best.1.clone())
+    })
 }
 
 fn cw_company(name: &str) -> Option<String> {
@@ -1320,14 +1182,14 @@ async fn company_resolution(
                 break;
             }
         }
-        let rows = sqlx::query_as::<_, (String, String)>(
+        let rows = sqlx::query_as::<_, TenantMapping>(
             "SELECT tenant_value, company_id FROM global_mapping",
         )
         .fetch_all(&mut *conn)
         .await?;
         match global_mapping_for_tenant(&tenant.map(py_str).unwrap_or_default(), &rows) {
             None => return Ok((None, "tenant_unmapped")),
-            Some(c) => company = Some(c).filter(|c| !c.is_empty()),
+            Some((_, c)) => company = c.clone().filter(|c| !c.is_empty()),
         }
     }
     if company.is_none() {
@@ -1343,7 +1205,7 @@ async fn company_resolution(
     }
     Ok(match company {
         Some(c) => (
-            Some(py_strip(&c).to_string()).filter(|c| !c.is_empty()),
+            Some(strip(&c).to_string()).filter(|c| !c.is_empty()),
             "resolved",
         ),
         None => (None, "tenant_unmapped"),
@@ -1888,7 +1750,7 @@ fn pd_rank(s: &str) -> u8 {
 /// `_text(value)`.
 fn text(v: Option<&Json>) -> Option<String> {
     match v {
-        Some(Json::String(s)) => Some(py_strip(s).to_string()).filter(|s| !s.is_empty()),
+        Some(Json::String(s)) => Some(strip(s).to_string()).filter(|s| !s.is_empty()),
         _ => None,
     }
 }
@@ -1999,10 +1861,10 @@ fn pd_timestamp(v: Option<&Json>) -> Option<String> {
     let Some(Json::String(s)) = v else {
         return None;
     };
-    if !s.contains('T') || py_strip(s) != s {
+    if !s.contains('T') || strip(s) != s {
         return None;
     }
-    match fromisoformat(&s.replace('Z', "+00:00")) {
+    match fromisoformat_parts(&s.replace('Z', "+00:00")) {
         Ok((_, Some(_))) => Some(s.clone()),
         _ => None,
     }
@@ -2632,6 +2494,7 @@ pub async fn dispatch_customer_deliveries(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use chrono::NaiveDate;
 
     #[test]
     fn url_validation() {
@@ -2931,36 +2794,54 @@ mod tests {
             Some(r#"[5, {"type": "daily", "start": "00:00", "end": "23:59"}]"#),
             now
         ));
+        // An unparsable start skips the window (ValueError); a non-string end after a valid start
+        // ends the scan (AttributeError).
+        let daily = r#"{"type": "daily", "start": "00:00", "end": "23:59"}"#;
+        assert!(is_in_maintenance(
+            Some(&format!(
+                r#"[{{"type": "once", "start": "x", "end": 5}}, {daily}]"#
+            )),
+            now
+        ));
+        assert!(!is_in_maintenance(
+            Some(&format!(
+                r#"[{{"type": "once", "start": "2026-11-30T10:00:00+00:00", "end": 5}}, {daily}]"#
+            )),
+            now
+        ));
         assert_eq!(
-            normalize_tenant_match_value(" HTTPS://Contoso.COM./x "),
+            normalize_tenant_match_value(Some(" HTTPS://Contoso.COM./x ")),
             "contoso.com"
         );
-        assert_eq!(normalize_tenant_match_value("user@Straße.de"), "strasse.de");
+        assert_eq!(
+            normalize_tenant_match_value(Some("user@Straße.de")),
+            "strasse.de"
+        );
         assert!(fnmatchcase("a.contoso.com", "*.contoso.com"));
         assert!(fnmatchcase("b", "[a-c]") && !fnmatchcase("b", "[!a-c]") && fnmatchcase("[", "["));
         let maps = vec![
-            ("*.contoso.com".to_string(), "C1".to_string()),
-            ("x.contoso.com".to_string(), "C2".to_string()),
-            ("*contoso.com".to_string(), "C1".to_string()),
+            (Some("*.contoso.com".to_string()), Some("C1".to_string())),
+            (Some("x.contoso.com".to_string()), Some("C2".to_string())),
+            (Some("*contoso.com".to_string()), Some("C1".to_string())),
         ];
         assert_eq!(
-            global_mapping_for_tenant("x.contoso.com", &maps),
+            global_mapping_for_tenant("x.contoso.com", &maps).and_then(|m| m.1.clone()),
             Some("C2".into())
         );
         assert_eq!(
-            global_mapping_for_tenant("y.contoso.com", &maps),
+            global_mapping_for_tenant("y.contoso.com", &maps).and_then(|m| m.1.clone()),
             Some("C1".into())
         );
         assert_eq!(cw_company("Server #CW-ACME1 down"), Some("ACME1".into()));
         assert_eq!(cw_company("#CW-"), None);
         assert_eq!(
-            fromisoformat("2026-11-30 10:00:00.5+01:00"),
+            fromisoformat_parts("2026-11-30 10:00:00.5+01:00"),
             Ok((
                 NaiveDate::from_ymd_opt(2026, 11, 30)
                     .unwrap()
                     .and_hms_micro_opt(10, 0, 0, 500000)
                     .unwrap(),
-                Some(3600)
+                Some(3_600_000_000)
             ))
         );
     }

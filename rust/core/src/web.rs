@@ -191,16 +191,18 @@ impl Ctx {
     pub fn form_has(&mut self, name: &str) -> bool {
         self.form().iter().any(|(k, _)| k == name)
     }
-    /// `request.get_json(silent=True)`.
-    pub fn json_silent(&self) -> Option<Json> {
+    /// werkzeug `request.is_json`.
+    pub fn is_json(&self) -> bool {
         let ct = self
             .header("content-type")
             .unwrap_or("")
             .to_ascii_lowercase();
         let mime = ct.split(';').next().unwrap_or("").trim();
-        if !(mime == "application/json"
-            || (mime.starts_with("application/") && mime.ends_with("+json")))
-        {
+        mime == "application/json" || (mime.starts_with("application/") && mime.ends_with("+json"))
+    }
+    /// `request.get_json(silent=True)`.
+    pub fn json_silent(&self) -> Option<Json> {
+        if !self.is_json() {
             return None;
         }
         pyjson::loads(std::str::from_utf8(&self.body).ok()?).ok()

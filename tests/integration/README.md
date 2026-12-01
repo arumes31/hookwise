@@ -20,9 +20,8 @@ The tests never import the application. They seed and inspect data with SQL
 (`docker compose exec postgres psql`), Redis (`redis-cli`) and the app's own
 HTTP routes, and compute Fernet values with the stack's `ENCRYPTION_KEY`, so
 they run against any image that implements the same contract. Periodic tasks
-are queued on the Rust job queue (`hookwise:jobs`) or, for the old Python
-image, through Celery; `HOOKWISE_IT_TASK_BACKEND=rust|celery` overrides the
-auto-detection. `HOOKWISE_IMAGE` picks a prebuilt image instead of building.
+are queued straight on the app's Redis job queue (`hookwise:jobs`).
+`HOOKWISE_IMAGE` picks a prebuilt image instead of building.
 
 ## Running locally
 

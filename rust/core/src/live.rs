@@ -5,39 +5,9 @@
 use redis::AsyncCommands;
 use serde_json::{Value as Json, json};
 
-pub const CHANNEL: &str = "hookwise:live";
+use crate::forwarding::mask_secrets;
 
-/// `mask_secrets`: replace values under sensitive keys with "***", recursively.
-pub fn mask_secrets(v: &Json) -> Json {
-    const PARTS: [&str; 7] = [
-        "password",
-        "secret",
-        "token",
-        "key",
-        "auth",
-        "authorization",
-        "bearer",
-    ];
-    match v {
-        Json::Array(items) => Json::Array(items.iter().map(mask_secrets).collect()),
-        Json::Object(m) => Json::Object(
-            m.iter()
-                .map(|(k, val)| {
-                    let lower = k.to_lowercase();
-                    let masked = if PARTS.iter().any(|p| lower.contains(p)) {
-                        Json::String("***".into())
-                    } else if val.is_object() || val.is_array() {
-                        mask_secrets(val)
-                    } else {
-                        val.clone()
-                    };
-                    (k.clone(), masked)
-                })
-                .collect(),
-        ),
-        other => other.clone(),
-    }
-}
+pub const CHANNEL: &str = "hookwise:live";
 
 /// `log_to_web(message, level, config_name, data, ticket_id)`; `data` is a dict or a JSON string.
 pub async fn log_to_web(
@@ -54,7 +24,7 @@ pub async fn log_to_web(
             Ok(v) => mask_secrets(&v),
             Err(_) => json!({"raw": "[Redacted] Data could not be parsed safely."}),
         },
-        Some(v) if crate::rbac::truthy(v) => mask_secrets(v),
+        Some(v) if crate::pyjson::truthy(v) => mask_secrets(v),
         Some(_) => Json::Null,
     };
     let event = json!({

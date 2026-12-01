@@ -505,54 +505,7 @@ pub fn resolve_bounded<'a>(data: &'a Json, path: &str) -> Option<&'a Json> {
 
 /// `str(resolve_jsonpath(data, path))` ("None" when unresolved).
 pub fn resolve_str(data: &Json, path: &str) -> String {
-    resolve(data, path).map_or_else(|| "None".to_string(), py_str)
-}
-
-/// Python `str()` of a value `json.loads` produced.
-pub fn py_str(v: &Json) -> String {
-    match v {
-        Json::String(s) => s.clone(),
-        _ => py_repr(v),
-    }
-}
-
-/// Python `repr()` of a value `json.loads` produced.
-pub fn py_repr(v: &Json) -> String {
-    match v {
-        Json::Null => "None".into(),
-        Json::Bool(true) => "True".into(),
-        Json::Bool(false) => "False".into(),
-        Json::Number(n) => {
-            let t = crate::pyjson::number(n);
-            match t.as_str() {
-                "Infinity" => "inf".into(),
-                "-Infinity" => "-inf".into(),
-                "NaN" => "nan".into(),
-                _ => t,
-            }
-        }
-        Json::String(s) => crate::pyrepr::repr_str(s),
-        Json::Array(a) => format!("[{}]", a.iter().map(py_repr).collect::<Vec<_>>().join(", ")),
-        Json::Object(m) => format!(
-            "{{{}}}",
-            m.iter()
-                .map(|(k, v)| format!("{}: {}", crate::pyrepr::repr_str(k), py_repr(v)))
-                .collect::<Vec<_>>()
-                .join(", ")
-        ),
-    }
-}
-
-/// Python truthiness of a JSON value.
-pub fn truthy(v: &Json) -> bool {
-    match v {
-        Json::Null => false,
-        Json::Bool(b) => *b,
-        Json::Number(n) => n.as_f64().is_some_and(|f| f != 0.0),
-        Json::String(s) => !s.is_empty(),
-        Json::Array(a) => !a.is_empty(),
-        Json::Object(m) => !m.is_empty(),
-    }
+    resolve(data, path).map_or_else(|| "None".to_string(), crate::pyjson::py_str)
 }
 
 #[cfg(test)]
@@ -566,6 +519,29 @@ mod tests {
             .into_iter()
             .map(|m| m.value.clone())
             .collect()
+    }
+
+    #[test]
+    fn parent_matches_jsonpath_ng_1_16() {
+        // Values from jsonpath-ng 1.16.0 on the same document.
+        let d = json!({"a": {"b": [1, 2, {"c": 3}]}, "m": {"n": {"o": 1}}, "r": [{"s": 1, "t": {"u": 2}}, {"s": 2}]});
+        let b = json!([1, 2, {"c": 3}]);
+        let r = json!([{"s": 1, "t": {"u": 2}}, {"s": 2}]);
+        assert_eq!(vals("$.a.b.`parent`", &d), vec![d["a"].clone()]);
+        assert_eq!(vals("$.a.b[2].c.`parent`", &d), vec![json!({"c": 3})]);
+        assert_eq!(vals("$.m.n.o.`parent`.`parent`", &d), vec![d["m"].clone()]);
+        assert_eq!(
+            vals("$.r[*].s.`parent`", &d),
+            vec![r[0].clone(), r[1].clone()]
+        );
+        assert_eq!(vals("$.r[*].t.u.`parent`.`parent`", &d), vec![r[0].clone()]);
+        assert_eq!(vals("$..u.`parent`", &d), vec![json!({"u": 2})]);
+        assert_eq!(vals("$.a.`parent`", &d), vec![d.clone()]);
+        assert_eq!(vals("a.b[0].`parent`", &d), vec![b.clone()]);
+        assert_eq!(vals("$.r[*].`parent`", &d), vec![r.clone(), r.clone()]);
+        assert_eq!(vals("$.m.*.`parent`", &d), vec![d["m"].clone()]);
+        assert_eq!(vals("$.a.b[*].`parent`", &d), vec![b.clone(), b.clone(), b]);
+        assert!(find(&parse("$.`parent`").unwrap(), &d).is_err());
     }
 
     #[test]

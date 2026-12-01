@@ -10,6 +10,11 @@ pub fn strip(s: &str) -> &str {
     s.trim_matches(isspace)
 }
 
+/// `str.split()` (no argument).
+pub fn split_ws(s: &str) -> Vec<&str> {
+    s.split(isspace).filter(|t| !t.is_empty()).collect()
+}
+
 /// `str.splitlines()` (line boundaries \n \r \r\n \v \f \x1c \x1d \x1e \x85    ).
 pub fn splitlines(s: &str) -> Vec<&str> {
     let mut out = Vec::new();

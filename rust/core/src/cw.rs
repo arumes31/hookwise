@@ -495,7 +495,7 @@ impl Client {
         severity: Option<&Json>,
         impact: Option<&Json>,
     ) -> Json {
-        let truthy = |v: Option<&Json>| v.filter(|v| crate::jsonpath::truthy(v)).cloned();
+        let truthy = |v: Option<&Json>| v.filter(|v| crate::pyjson::truthy(v)).cloned();
         let mut p = serde_json::Map::new();
         p.insert("summary".into(), json!(summary));
         p.insert("recordType".into(), json!("ServiceTicket"));
@@ -555,7 +555,7 @@ impl Client {
             Ok(t) => {
                 tracing::info!(
                     "Created ticket #{} for {}",
-                    t.get("id").map_or("None".into(), crate::jsonpath::py_str),
+                    t.get("id").map_or("None".into(), crate::pyjson::py_str),
                     monitor_name.escape_default()
                 );
                 return Ok(t);
@@ -575,8 +575,8 @@ impl Client {
                 let msgs: Vec<String> = errors
                     .iter()
                     .filter_map(|it| it.as_object())
-                    .filter_map(|it| it.get("message").filter(|m| crate::jsonpath::truthy(m)))
-                    .map(|m| crate::jsonpath::py_str(m).chars().take(300).collect())
+                    .filter_map(|it| it.get("message").filter(|m| crate::pyjson::truthy(m)))
+                    .map(|m| crate::pyjson::py_str(m).chars().take(300).collect())
                     .collect();
                 detail = msgs.into_iter().take(3).collect::<Vec<_>>().join("; ");
             }
@@ -584,9 +584,9 @@ impl Client {
                 && let Some(m) = data
                     .as_object()
                     .and_then(|o| o.get("message"))
-                    .filter(|m| crate::jsonpath::truthy(m))
+                    .filter(|m| crate::pyjson::truthy(m))
             {
-                detail = crate::jsonpath::py_str(m).chars().take(500).collect();
+                detail = crate::pyjson::py_str(m).chars().take(500).collect();
             }
         }
         let mut message = format!("ConnectWise rejected ticket creation (HTTP {status})");
@@ -763,14 +763,14 @@ impl Client {
                 "configuration query value must be a string",
             ));
         };
-        let v = crate::processing::py_strip(s);
+        let v = crate::pystr::strip(s);
         if v.is_empty() || v.chars().count() > 255 {
             return Err(CwError::new(
                 "ValueError",
                 "configuration query value must contain 1 to 255 characters",
             ));
         }
-        Ok(format!("{field} = '{}'", sq(&v)))
+        Ok(format!("{field} = '{}'", sq(v)))
     }
 
     /// `find_matching_configurations(company_id, searches)`.
@@ -947,7 +947,8 @@ fn connection_message(url: &str, e: &reqwest::Error) -> String {
     max_retries_message(url, &format!("{e}"))
 }
 
-/// urllib3's MaxRetryError text as requests reports it.
+/// urllib3's MaxRetryError text as requests reports it. Approximation (ADR-010): the cause in parentheses is
+/// reqwest's error text, not urllib3's.
 fn max_retries_message(url: &str, cause: &str) -> String {
     let parsed = reqwest::Url::parse(url).ok();
     let scheme = parsed.as_ref().map_or("http", |u| u.scheme());

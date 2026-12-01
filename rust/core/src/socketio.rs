@@ -133,7 +133,7 @@ async fn authorize(
         LIVE_ROOM
     };
     let id = |v: Option<&Json>| {
-        v.filter(|v| crate::rbac::truthy(v))
+        v.filter(|v| crate::pyjson::truthy(v))
             .map(|v| v.as_str().map_or_else(|| v.to_string(), str::to_string))
     };
     let conn = Conn {

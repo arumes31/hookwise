@@ -9,10 +9,11 @@ use super::history::{
     missing_permission, stage_replay, token_hex4,
 };
 use crate::db::{self, Rec};
-use crate::live::mask_secrets;
+use crate::forwarding::mask_secrets;
 use crate::models::{new_id, now_naive};
+use crate::pyjson::{self, py_str};
+use crate::pystr::strip;
 use crate::web::{Ctx, Fail, Resp, Result};
-use crate::{pyjson, pyrepr, rbac};
 
 const FILTER_KEYS: [&str; 14] = [
     "date_from",
@@ -54,46 +55,13 @@ fn err(status: u16, message: &str) -> Resp {
 
 /// `request.get_json(silent=True) or {}`; a truthy non-object body breaks the `.get` after it.
 fn json_body(cx: &Ctx) -> Result<Map<String, Json>> {
-    match cx.json_silent().filter(rbac::truthy) {
+    match cx.json_silent().filter(crate::pyjson::truthy) {
         None => Ok(Map::new()),
         Some(Json::Object(m)) => Ok(m),
         Some(_) => Err(Fail::Error(anyhow::anyhow!(
             "AttributeError: JSON body has no attribute 'get'"
         ))),
     }
-}
-
-/// Python `str()` of a JSON value.
-fn py_str(v: &Json) -> String {
-    match v {
-        Json::String(s) => s.clone(),
-        other => py_repr(other),
-    }
-}
-
-fn py_repr(v: &Json) -> String {
-    match v {
-        Json::Null => "None".into(),
-        Json::Bool(b) => if *b { "True" } else { "False" }.into(),
-        Json::Number(n) => pyjson::number(n),
-        Json::String(s) => pyrepr::repr_str(s),
-        Json::Array(items) => format!(
-            "[{}]",
-            items.iter().map(py_repr).collect::<Vec<_>>().join(", ")
-        ),
-        Json::Object(m) => format!(
-            "{{{}}}",
-            m.iter()
-                .map(|(k, v)| format!("{}: {}", pyrepr::repr_str(k), py_repr(v)))
-                .collect::<Vec<_>>()
-                .join(", ")
-        ),
-    }
-}
-
-/// `str.strip()`: Python's whitespace also covers the \x1c-\x1f separators.
-fn py_strip(s: &str) -> &str {
-    s.trim_matches(|c: char| c.is_whitespace() || ('\u{1c}'..='\u{1f}').contains(&c))
 }
 
 fn user_id(cx: &mut Ctx) -> String {
@@ -164,7 +132,7 @@ async fn saved_history_searches(cx: &mut Ctx) -> Result<Resp> {
         return Ok(Resp::json(200, &Json::Array(out)));
     }
     let body = json_body(cx)?;
-    let name = py_strip(&py_str(body.get("name").unwrap_or(&json!("")))).to_string();
+    let name = strip(&py_str(body.get("name").unwrap_or(&json!("")))).to_string();
     let filters = body.get("filters").cloned().unwrap_or_else(|| json!({}));
     let name_len = name.chars().count();
     let keys_ok = filters
@@ -534,6 +502,6 @@ mod tests {
         assert_eq!(py_str(&json!(true)), "True");
         assert_eq!(py_str(&json!(null)), "None");
         assert_eq!(py_str(&json!(["a", {"b": 1.0}])), "['a', {'b': 1.0}]");
-        assert_eq!(py_strip("\u{1f} x \n"), "x");
+        assert_eq!(strip("\u{1f} x \n"), "x");
     }
 }

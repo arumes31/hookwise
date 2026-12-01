@@ -222,7 +222,7 @@ pub fn limiter_exempt(endpoint: &str) -> bool {
     )
 }
 
-/// Endpoints answered in Rust so far; the front door wires exactly these routes.
+/// Endpoint name (from `route_table.rs`) to view; module views answer through `views::dispatch`.
 pub async fn dispatch(endpoint: &str, cx: &mut Ctx) -> Result<Resp> {
     match endpoint {
         "main.health" => crate::health::health(cx).await,

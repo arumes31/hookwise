@@ -108,30 +108,10 @@ ON CONFLICT (username) DO UPDATE SET password_hash = EXCLUDED.password_hash, rol
     return {role: f"it-{role}" for role in roles}
 
 
-def task_backend() -> str:
-    """'celery' or 'rust': HOOKWISE_IT_TASK_BACKEND, else whichever the worker image provides."""
-    backend = os.environ.get("HOOKWISE_IT_TASK_BACKEND", "auto")
-    if backend == "auto":
-        probe = subprocess.run(
-            [*COMPOSE, "exec", "-T", "hookwise-worker", "sh", "-c", "command -v celery"],
-            capture_output=True,
-            text=True,
-            cwd=ROOT,
-            check=False,
-            timeout=60,
-        )
-        backend = "celery" if probe.returncode == 0 else "rust"
-    assert backend in {"celery", "rust"}, f"unknown HOOKWISE_IT_TASK_BACKEND {backend!r}"
-    return backend
-
-
 def run_periodic_task(task: str) -> None:
     """Queue a periodic task to run now, through the stack's own job queue."""
-    if task_backend() == "celery":
-        compose("exec", "-T", "hookwise-worker", "celery", "-A", "worker.celery", "call", task)
-    else:
-        job = {"id": str(uuid.uuid4()), "task": task, "args": [], "kwargs": {}, "retries": 0}
-        redis("-x", "LPUSH", "hookwise:jobs", stdin=json.dumps(job))
+    job = {"id": str(uuid.uuid4()), "task": task, "args": [], "kwargs": {}, "retries": 0}
+    redis("-x", "LPUSH", "hookwise:jobs", stdin=json.dumps(job))
 
 
 def run_timeout_check(timeout: float = 120) -> dict[str, Any]:

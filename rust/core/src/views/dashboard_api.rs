@@ -8,6 +8,8 @@ use chrono::{DateTime, Datelike, Duration, NaiveDate, NaiveDateTime, NaiveTime, 
 use serde_json::{Map, Value as Json, json};
 
 use crate::db::{self, Cell, Rec};
+use crate::forwarding::mask_secrets;
+use crate::pyjson::{py_str, truthy};
 use crate::templates::{isoformat, py_round};
 use crate::user_sessions::float_json;
 use crate::web::{Ctx, Fail, Resp, Result};
@@ -28,98 +30,6 @@ const KPI_KEYS: &[&str] = &[
 
 // ---------------------------------------------------------------- Python helpers
 
-/// `datetime.fromisoformat` (dates, times with optional fraction, Z/offsets): the naive local
-/// value and the UTC offset in seconds when one was given.
-pub fn fromisoformat(s: &str) -> Option<(NaiveDateTime, Option<i32>)> {
-    let b = s.as_bytes();
-    let num = |from: usize, len: usize| -> Option<u32> {
-        let part = s.get(from..from + len)?;
-        part.bytes()
-            .all(|c| c.is_ascii_digit())
-            .then(|| part.parse().ok())?
-    };
-    let (date, rest) = if b.len() >= 10 && b[4] == b'-' && b[7] == b'-' {
-        (
-            NaiveDate::from_ymd_opt(num(0, 4)? as i32, num(5, 2)?, num(8, 2)?)?,
-            10,
-        )
-    } else if b.len() >= 8 && b[..8].iter().all(u8::is_ascii_digit) {
-        (
-            NaiveDate::from_ymd_opt(num(0, 4)? as i32, num(4, 2)?, num(6, 2)?)?,
-            8,
-        )
-    } else {
-        return None;
-    };
-    if rest == b.len() {
-        return Some((date.and_time(NaiveTime::MIN), None));
-    }
-    // Any single character separates date and time.
-    let sep_len = s[rest..].chars().next()?.len_utf8();
-    let t = &s[rest + sep_len..];
-    let tz_at = t.find(['Z', '+', '-']).unwrap_or(t.len());
-    let (time_part, tz_part) = t.split_at(tz_at);
-    let time = parse_time(time_part)?;
-    let offset = if tz_part.is_empty() {
-        None
-    } else {
-        Some(parse_offset(tz_part)?)
-    };
-    Some((date.and_time(time), offset))
-}
-
-fn parse_time(t: &str) -> Option<NaiveTime> {
-    let (main, frac) = match t.find(['.', ',']) {
-        Some(i) => (&t[..i], Some(&t[i + 1..])),
-        None => (t, None),
-    };
-    let digits: String = main.chars().filter(|c| *c != ':').collect();
-    let colons = main.contains(':');
-    if !digits.bytes().all(|c| c.is_ascii_digit()) || ![2, 4, 6].contains(&digits.len()) {
-        return None;
-    }
-    if colons && main.len() != digits.len() + digits.len() / 2 - 1 {
-        return None;
-    }
-    let field = |i: usize| digits.get(i..i + 2).map_or(Some(0), |p| p.parse().ok());
-    let micros = match frac {
-        Some(f) if !f.is_empty() && f.bytes().all(|c| c.is_ascii_digit()) && digits.len() == 6 => {
-            let mut f6: String = f.chars().take(6).collect();
-            while f6.len() < 6 {
-                f6.push('0');
-            }
-            f6.parse().ok()?
-        }
-        Some(_) => return None,
-        None => 0,
-    };
-    NaiveTime::from_hms_micro_opt(field(0)?, field(2)?, field(4)?, micros)
-}
-
-fn parse_offset(tz: &str) -> Option<i32> {
-    if tz == "Z" {
-        return Some(0);
-    }
-    let sign = match tz.as_bytes().first()? {
-        b'+' => 1,
-        b'-' => -1,
-        _ => return None,
-    };
-    let t = parse_time(&tz[1..])?;
-    Some(sign * (t.num_seconds_from_midnight_i32()))
-}
-
-trait SecondsI32 {
-    fn num_seconds_from_midnight_i32(&self) -> i32;
-}
-
-impl SecondsI32 for NaiveTime {
-    fn num_seconds_from_midnight_i32(&self) -> i32 {
-        use chrono::Timelike;
-        self.num_seconds_from_midnight() as i32
-    }
-}
-
 /// `datetime.isoformat()` of an aware value with the given UTC offset.
 pub fn isoformat_offset(dt: &NaiveDateTime, offset: i32) -> String {
     let mut s = isoformat(dt, false, 'T');
@@ -134,79 +44,6 @@ pub fn isoformat_offset(dt: &NaiveDateTime, offset: i32) -> String {
 
 fn utc_iso(t: DateTime<Utc>) -> String {
     isoformat(&t.naive_utc(), true, 'T')
-}
-
-/// Python `int(str)` for a query argument.
-pub fn py_int(s: &str) -> Option<i64> {
-    let t = s.trim();
-    let (neg, digits) = match t.as_bytes().first()? {
-        b'-' => (true, &t[1..]),
-        b'+' => (false, &t[1..]),
-        _ => (false, t),
-    };
-    if digits.is_empty()
-        || digits.starts_with('_')
-        || digits.ends_with('_')
-        || digits.contains("__")
-    {
-        return None;
-    }
-    let clean: String = digits.chars().filter(|c| *c != '_').collect();
-    if !clean.bytes().all(|c| c.is_ascii_digit()) {
-        return None;
-    }
-    let v: i64 = clean.parse().ok()?;
-    Some(if neg { -v } else { v })
-}
-
-/// Python `str()` of a decoded JSON value.
-pub fn py_str_json(v: &Json) -> String {
-    match v {
-        Json::String(s) => s.clone(),
-        other => py_repr_json(other),
-    }
-}
-
-fn py_repr_json(v: &Json) -> String {
-    match v {
-        Json::Null => "None".into(),
-        Json::Bool(b) => {
-            if *b {
-                "True".into()
-            } else {
-                "False".into()
-            }
-        }
-        Json::Number(n) => crate::pyjson::number(n),
-        Json::String(s) => crate::pyrepr::repr_str(s),
-        Json::Array(items) => format!(
-            "[{}]",
-            items
-                .iter()
-                .map(py_repr_json)
-                .collect::<Vec<_>>()
-                .join(", ")
-        ),
-        Json::Object(m) => format!(
-            "{{{}}}",
-            m.iter()
-                .map(|(k, v)| format!("{}: {}", crate::pyrepr::repr_str(k), py_repr_json(v)))
-                .collect::<Vec<_>>()
-                .join(", ")
-        ),
-    }
-}
-
-/// Python truthiness of a JSON value.
-fn truthy(v: &Json) -> bool {
-    match v {
-        Json::Null => false,
-        Json::Bool(b) => *b,
-        Json::Number(n) => n.as_f64().is_some_and(|f| f != 0.0),
-        Json::String(s) => !s.is_empty(),
-        Json::Array(a) => !a.is_empty(),
-        Json::Object(o) => !o.is_empty(),
-    }
 }
 
 /// `request.get_json(silent=True) or {}`; a truthy non-object body makes `.get` raise (500).
@@ -236,41 +73,8 @@ fn json_type(v: &Json) -> &'static str {
 fn session_user_id(cx: &mut Ctx) -> String {
     cx.session
         .get("user_id")
-        .map(py_str_json)
+        .map(py_str)
         .unwrap_or_else(|| "None".into())
-}
-
-const SENSITIVE: &[&str] = &[
-    "password",
-    "secret",
-    "token",
-    "key",
-    "auth",
-    "authorization",
-    "bearer",
-];
-
-/// utils.mask_secrets.
-pub fn mask_secrets(v: &Json) -> Json {
-    match v {
-        Json::Array(items) => Json::Array(items.iter().map(mask_secrets).collect()),
-        Json::Object(m) => Json::Object(
-            m.iter()
-                .map(|(k, v)| {
-                    let lower = k.to_lowercase();
-                    let masked = if SENSITIVE.iter().any(|s| lower.contains(s)) {
-                        json!("***")
-                    } else if v.is_object() || v.is_array() {
-                        mask_secrets(v)
-                    } else {
-                        v.clone()
-                    };
-                    (k.clone(), masked)
-                })
-                .collect(),
-        ),
-        other => other.clone(),
-    }
 }
 
 /// math.fsum (Shewchuk partials).
@@ -415,9 +219,7 @@ fn parse_window(cx: &Ctx) -> std::result::Result<(DateTime<Utc>, DateTime<Utc>, 
         return Err(());
     }
     let parse = |k: &str| -> std::result::Result<DateTime<Utc>, ()> {
-        let (naive, offset) =
-            fromisoformat(&cx.arg(k).ok_or(())?.replace('Z', "+00:00")).ok_or(())?;
-        Ok((naive - Duration::seconds(i64::from(offset.unwrap_or(0)))).and_utc())
+        super::history::fromisoformat(&cx.arg(k).ok_or(())?.replace('Z', "+00:00")).map_err(|_| ())
     };
     let (start, end) = (parse("from")?, parse("to")?);
     if start >= end || end > now + Duration::minutes(1) || end - start > Duration::days(366) {
@@ -1001,7 +803,7 @@ pub async fn activity_stream(cx: &mut Ctx) -> Result<Resp> {
     crate::auth_required!(cx);
     let limit = cx
         .arg("limit")
-        .map_or(Some(100), py_int)
+        .map_or(Some(100), crate::pyint::parse_i64)
         .unwrap_or(100)
         .clamp(1, 250);
     let mut sql = String::from(
@@ -1088,7 +890,7 @@ pub async fn activity_annotation(cx: &mut Ctx) -> Result<Resp> {
         return Ok(Resp::json(200, &json!({"status": "deleted"})));
     }
     let body = json_body(cx)?;
-    let text = py_str_json(body.get("text").unwrap_or(&json!("")))
+    let text = py_str(body.get("text").unwrap_or(&json!("")))
         .trim()
         .to_string();
     let pinned = body.get("is_pinned").cloned().unwrap_or(json!(false));
@@ -1578,40 +1380,18 @@ mod tests {
     use super::*;
 
     #[test]
-    fn isoformat_parsing() {
-        let (dt, off) = fromisoformat("2026-01-31T12:00:00+02:00").unwrap();
+    fn isoformat_with_offset() {
         assert_eq!(
-            (dt.to_string().as_str(), off),
-            ("2026-01-31 12:00:00", Some(7200))
-        );
-        assert_eq!(
-            fromisoformat("2026-02-01").unwrap().0.to_string(),
-            "2026-02-01 00:00:00"
-        );
-        assert_eq!(
-            fromisoformat("2026-02-01 10:30").unwrap().0.to_string(),
-            "2026-02-01 10:30:00"
-        );
-        assert_eq!(
-            fromisoformat("2026-02-01T10:30:00.5")
-                .unwrap()
-                .0
-                .to_string(),
-            "2026-02-01 10:30:00.500"
-        );
-        assert!(fromisoformat("2026-13-01").is_none());
-        assert!(fromisoformat("yesterday").is_none());
-        assert_eq!(
-            isoformat_offset(&fromisoformat("2026-01-01T05:00:00").unwrap().0, -5400),
+            isoformat_offset(&"2026-01-01T05:00:00".parse().unwrap(), -5400),
             "2026-01-01T05:00:00-01:30"
         );
     }
 
     #[test]
     fn python_numbers() {
-        assert_eq!(py_int(" 1_0 "), Some(10));
-        assert_eq!(py_int("abc"), None);
-        assert_eq!(py_int("-3"), Some(-3));
+        assert_eq!(crate::pyint::parse_i64(" 1_0 "), Some(10));
+        assert_eq!(crate::pyint::parse_i64("abc"), None);
+        assert_eq!(crate::pyint::parse_i64("-3"), Some(-3));
         assert_eq!(percentile(&[0.25, 0.1, 1.5], 50), 0.25);
         assert_eq!(percentile(&[0.1, 1.5], 95), 1.43);
         assert_eq!(fsum(&[0.1; 10]), 1.0);
@@ -1622,9 +1402,9 @@ mod tests {
 
     #[test]
     fn json_semantics() {
-        assert_eq!(py_str_json(&json!(42)), "42");
+        assert_eq!(py_str(&json!(42)), "42");
         assert_eq!(
-            py_str_json(&json!({"a": [true, null, "x"]})),
+            py_str(&json!({"a": [true, null, "x"]})),
             "{'a': [True, None, 'x']}"
         );
         let masked =

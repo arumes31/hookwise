@@ -11,9 +11,9 @@ use super::tasks::{add_audit, new_log};
 use crate::app::App;
 use crate::cw;
 use crate::db::Cell;
-use crate::jsonpath::{py_str, truthy};
 use crate::live::log_to_web;
-use crate::processing::py_strip;
+use crate::pyjson::{py_str, truthy};
+use crate::pystr::strip;
 
 pub const CHECK_INTERVAL_SECONDS: u64 = 300;
 pub const LAST_RUN_REDIS_KEY: &str = "hookwise_timeout_check_last_run";
@@ -26,11 +26,11 @@ const TERMINAL_STATUSES: [&str; 3] = ["delivered", "failed", "cancelled"];
 
 /// `effective_stale_company(customer_id_default)`.
 pub fn effective_stale_company(customer: Option<&str>) -> (Option<String>, &'static str) {
-    let c = py_strip(customer.unwrap_or(""));
+    let c = strip(customer.unwrap_or("")).to_string();
     if !c.is_empty() {
         return (Some(c), "endpoint");
     }
-    let e = py_strip(&std::env::var("CW_DEFAULT_COMPANY_ID").unwrap_or_default());
+    let e = strip(&std::env::var("CW_DEFAULT_COMPANY_ID").unwrap_or_default()).to_string();
     if !e.is_empty() {
         return (Some(e), "CW_DEFAULT_COMPANY_ID");
     }

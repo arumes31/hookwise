@@ -103,7 +103,7 @@ pub async fn check_regexes(app: &crate::app::App) -> anyhow::Result<i32> {
             let Some(pattern) = rule.get("regex").filter(|v| !v.is_null()) else {
                 continue;
             };
-            let pattern = crate::jsonpath::py_str(pattern);
+            let pattern = crate::pyjson::py_str(pattern);
             checked += 1;
             if let Some(err) = crate::routing::regex_compile_error(&pattern) {
                 bad += 1;
