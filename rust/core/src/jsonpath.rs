@@ -146,6 +146,8 @@ fn lex(s: &str) -> Result<Vec<Tok>, String> {
 struct Parser {
     toks: Vec<Tok>,
     pos: usize,
+    /// Open parentheses around the current position.
+    parens: usize,
 }
 
 fn prec(t: &Tok) -> Option<u8> {
@@ -303,8 +305,15 @@ impl Parser {
             Some(Tok::Lit('[')) => self.bracket(),
             Some(Tok::Lit('(')) => {
                 self.pos += 1;
+                // Each level recurses through expr/postfix/primary; the cap keeps that off the
+                // stack limit (deviation: jsonpath-ng parses deeper nesting).
+                self.parens += 1;
+                if self.parens > MAX_PARENS {
+                    return Err("RecursionError".into());
+                }
                 let p = self.expr(0)?;
                 self.expect(')')?;
+                self.parens -= 1;
                 Ok(p)
             }
             _ => Err("Parse error".into()),
@@ -315,12 +324,41 @@ impl Parser {
 /// `jsonpath_ng.parse(s)`; Err where it raises.
 pub fn parse(s: &str) -> Result<Path, String> {
     let toks = lex(s)?;
-    let mut p = Parser { toks, pos: 0 };
+    // Bounds the parser's and the tree's recursion before anything is built (stored paths are
+    // user input); Python fails such paths too, with RecursionError, which resolve turns into None.
+    if toks.len() > MAX_TOKENS {
+        return Err("RecursionError".into());
+    }
+    let mut p = Parser {
+        toks,
+        pos: 0,
+        parens: 0,
+    };
     let path = p.expr(0)?;
     if p.pos != p.toks.len() {
         return Err("Parse error".into());
     }
+    if depth(&path) > MAX_DEPTH {
+        return Err("RecursionError".into());
+    }
     Ok(path)
+}
+
+const MAX_TOKENS: usize = 2000;
+const MAX_PARENS: usize = 100;
+/// Nesting depth find recurses through (Python's own limit is ~1000 frames).
+const MAX_DEPTH: usize = 256;
+
+fn depth(p: &Path) -> usize {
+    match p {
+        Path::Child(l, r)
+        | Path::Descendants(l, r)
+        | Path::Where(l, r)
+        | Path::WhereNot(l, r)
+        | Path::Union(l, r)
+        | Path::Intersect(l, r) => 1 + depth(l).max(depth(r)),
+        _ => 1,
+    }
 }
 
 /// `path.find(data)`; Err where jsonpath-ng raises (`parent` of the root, `&`).
@@ -466,7 +504,8 @@ fn slice_indices(
         );
         while i < e {
             out.push(i as usize);
-            i += step;
+            let Some(n) = i.checked_add(step) else { break };
+            i = n;
         }
     } else {
         let (mut i, e) = (
@@ -475,7 +514,8 @@ fn slice_indices(
         );
         while i > e {
             out.push(i as usize);
-            i += step;
+            let Some(n) = i.checked_add(step) else { break };
+            i = n;
         }
     }
     out
@@ -542,6 +582,26 @@ mod tests {
         assert_eq!(vals("$.m.*.`parent`", &d), vec![d["m"].clone()]);
         assert_eq!(vals("$.a.b[*].`parent`", &d), vec![b.clone(), b.clone(), b]);
         assert!(find(&parse("$.`parent`").unwrap(), &d).is_err());
+    }
+
+    #[test]
+    fn huge_steps_and_deep_paths_do_not_panic() {
+        let d = json!({"a": [1, 2, 3]});
+        let big = i64::MAX;
+        assert_eq!(vals(&format!("$.a[0::{big}]"), &d), vec![json!(1)]);
+        assert_eq!(vals(&format!("$.a[::-{big}]"), &d), vec![json!(3)]);
+        let deep = format!("$.{}", vec!["a"; 5000].join("."));
+        assert!(parse(&deep).is_err() && resolve(&d, &deep).is_none());
+        let nested = format!("{}a{}", "(".repeat(5000), ")".repeat(5000));
+        assert!(parse(&nested).is_err());
+        // The deepest nesting allowed parses without overflowing the stack; one more is refused.
+        let edge = format!("{}a{}", "(".repeat(MAX_PARENS), ")".repeat(MAX_PARENS));
+        assert!(parse(&edge).is_ok());
+        let over = format!("({edge})");
+        assert!(parse(&over).is_err());
+        // The deepest chain allowed is evaluated without overflowing the stack.
+        let chain = format!("$.{}", vec!["a"; MAX_DEPTH - 2].join("."));
+        assert!(parse(&chain).is_ok() && resolve(&d, &chain).is_none());
     }
 
     #[test]

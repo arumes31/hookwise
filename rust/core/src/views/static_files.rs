@@ -38,7 +38,8 @@ pub async fn send_from_static(cx: &mut Ctx, rel: &str, mimetype: Option<&str>) -
         _ => return Err(Fail::Abort(404)),
     };
     let data = tokio::fs::read(&path).await?;
-    let size = meta.len();
+    // The bytes actually read: a file replaced after the stat must not make the Range slice panic.
+    let size = data.len() as u64;
     let since = meta
         .modified()?
         .duration_since(UNIX_EPOCH)
@@ -149,6 +150,10 @@ fn normpath(p: &str) -> String {
 pub fn safe_join(directory: &str, untrusted: &str) -> Option<String> {
     if untrusted.is_empty() {
         return Some(directory.to_string());
+    }
+    // Defence in depth: werkzeug allows these on POSIX, but no static file has them (NUL is a 404 there too).
+    if untrusted.contains(['\\', '\0']) {
+        return None;
     }
     let part = normpath(untrusted);
     if part.starts_with('/') || part == ".." || part.starts_with("../") {
@@ -344,7 +349,7 @@ fn byte_range(value: &str, length: u64) -> std::result::Result<(u64, u64), ()> {
             let end = if e.is_empty() {
                 None
             } else {
-                let end = plain_int(e).ok_or(())? + 1;
+                let end = plain_int(e).ok_or(())?.saturating_add(1);
                 if begin >= end {
                     return Err(());
                 }
@@ -468,6 +473,12 @@ mod tests {
         assert_eq!(byte_range("bytes=1000-", 1000), Err(()));
         assert_eq!(byte_range("bytes=0-1,5-6", 1000), Err(()));
         assert_eq!(byte_range("bytes=-0", 1000), Err(()));
+        assert_eq!(
+            byte_range("bytes=5-9223372036854775807", 1000),
+            Ok((5, 1000))
+        );
+        assert_eq!(safe_join("/r/static", "a\\b.css"), None);
+        assert_eq!(safe_join("/r/static", "a\0.css"), None);
         assert_eq!(
             parse_etags(Some("\"a\", W/\"b\"")),
             (vec!["a".into()], vec!["b".into()], false)

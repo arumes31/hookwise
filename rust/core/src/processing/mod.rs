@@ -15,22 +15,41 @@ pub fn get<'a>(v: &'a Json, k: &str) -> Option<&'a Json> {
     v.as_object().and_then(|m| m.get(k))
 }
 
-/// `call_llm(prompt, system_prompt)`: the stripped response text, None on any failure.
-pub async fn call_llm(prompt: &str, system_prompt: Option<&str>) -> Option<String> {
+/// `int(os.environ.get(key, default))`; Err is the ValueError int() raises.
+fn int_env(key: &str, default: &str) -> Result<i128, crate::worker::TaskErr> {
+    let raw = std::env::var(key).unwrap_or_else(|_| default.into());
+    crate::pyint::parse_int(&raw).ok_or_else(|| {
+        crate::worker::TaskErr::new(
+            "ValueError",
+            format!(
+                "invalid literal for int() with base 10: {}",
+                crate::pyrepr::repr_str(&raw)
+            ),
+        )
+    })
+}
+
+/// `call_llm(prompt, system_prompt)`: the stripped response text, None on any failure inside
+/// its try block. Err: LLM_CONTEXT_LENGTH / LLM_MAX_TOKENS are not integers; int() raises
+/// before the try block, so the exception reaches the caller.
+pub async fn call_llm(
+    prompt: &str,
+    system_prompt: Option<&str>,
+) -> Result<Option<String>, crate::worker::TaskErr> {
+    let ctx = int_env("LLM_CONTEXT_LENGTH", "4096")?;
+    let predict = int_env("LLM_MAX_TOKENS", "512")?;
+    Ok(send_llm(prompt, system_prompt, ctx, predict).await)
+}
+
+async fn send_llm(
+    prompt: &str,
+    system_prompt: Option<&str>,
+    ctx: i128,
+    predict: i128,
+) -> Option<String> {
     let system = system_prompt.unwrap_or("You are a helpful assistant specialized in ConnectWise ticketing and alert analysis. Be concise and return only the requested value.");
     let host = std::env::var("OLLAMA_HOST").unwrap_or_else(|_| "http://hookwise-llm:11434".into());
     let model = std::env::var("AI_MODEL").unwrap_or_else(|_| "qwen3.5:4b".into());
-    let int_env = |k: &str, d: &str| -> Option<i128> {
-        crate::pyint::parse_int(&std::env::var(k).unwrap_or_else(|_| d.into()))
-    };
-    let (Some(ctx), Some(predict), Some(timeout)) = (
-        int_env("LLM_CONTEXT_LENGTH", "4096"),
-        int_env("LLM_MAX_TOKENS", "512"),
-        int_env("LLM_TIMEOUT", "900"),
-    ) else {
-        // int() raised before the try block: the exception propagates in Python.
-        return None;
-    };
     let mut body = serde_json::Map::new();
     body.insert("model".into(), json!(model));
     body.insert("prompt".into(), json!(prompt));
@@ -50,8 +69,16 @@ pub async fn call_llm(prompt: &str, system_prompt: Option<&str>) -> Option<Strin
             json!(["1", "true", "yes", "on"].contains(&think.as_str())),
         );
     }
+    // int(LLM_TIMEOUT) is inside the try block: logged, None.
+    let timeout = match int_env("LLM_TIMEOUT", "900") {
+        Ok(t) => t,
+        Err(e) => {
+            tracing::error!("Error calling LLM: {}", e.message);
+            return None;
+        }
+    };
     // requests' timeout=N: N to connect and N per socket read, not for the whole response.
-    let timeout = std::time::Duration::from_secs(timeout.max(0) as u64);
+    let timeout = std::time::Duration::from_secs(timeout.clamp(0, u64::MAX as i128) as u64);
     let client = reqwest::Client::builder()
         .connect_timeout(timeout)
         .read_timeout(timeout)
@@ -129,34 +156,60 @@ pub fn fnmatchcase(name: &str, pattern: &str) -> bool {
         }
         Some((ranges, negated, j + 1))
     }
-    fn go(n: &[char], p: &[char]) -> bool {
-        let Some(&c) = p.first() else {
-            return n.is_empty();
-        };
-        match c {
-            '*' => (0..=n.len()).any(|k| go(&n[k..], &p[1..])),
-            '?' => !n.is_empty() && go(&n[1..], &p[1..]),
-            '[' => match class(p, 0) {
+    enum Tok {
+        Star,
+        Any,
+        Class(Vec<(char, char)>, bool),
+        Lit(char),
+    }
+    let p: Vec<char> = pattern.chars().collect();
+    let mut toks = Vec::new();
+    let mut i = 0;
+    while i < p.len() {
+        match p[i] {
+            // Consecutive stars are one star (fnmatch.translate).
+            '*' if matches!(toks.last(), Some(Tok::Star)) => {}
+            '*' => toks.push(Tok::Star),
+            '?' => toks.push(Tok::Any),
+            '[' => match class(&p, i) {
                 Some((ranges, neg, next)) => {
-                    let Some(&x) = n.first() else { return false };
-                    let hit = ranges.iter().any(|(a, b)| *a <= x && x <= *b);
-                    hit != neg && go(&n[1..], &p[next..])
+                    toks.push(Tok::Class(ranges, neg));
+                    i = next;
+                    continue;
                 }
-                None => n.first() == Some(&'[') && go(&n[1..], &p[1..]),
+                None => toks.push(Tok::Lit('[')),
             },
-            _ => n.first() == Some(&c) && go(&n[1..], &p[1..]),
+            c => toks.push(Tok::Lit(c)),
         }
+        i += 1;
     }
+    let one = |t: &Tok, x: char| match t {
+        Tok::Any => true,
+        Tok::Class(ranges, neg) => ranges.iter().any(|(a, b)| *a <= x && x <= *b) != *neg,
+        Tok::Lit(c) => *c == x,
+        Tok::Star => false,
+    };
+    // Every non-star token eats exactly one char, so backtracking to the last star is enough:
+    // no recursion, O(len(name) * len(pattern)) worst case.
     let n: Vec<char> = name.chars().collect();
-    let mut p: Vec<char> = Vec::new();
-    for c in pattern.chars() {
-        // Consecutive stars are one star (fnmatch.translate), which also bounds the search.
-        if c == '*' && p.last() == Some(&'*') {
-            continue;
+    let (mut ni, mut ti) = (0, 0);
+    let mut star: Option<(usize, usize)> = None;
+    while ni < n.len() {
+        if ti < toks.len() && matches!(toks[ti], Tok::Star) {
+            star = Some((ti, ni));
+            ti += 1;
+        } else if ti < toks.len() && one(&toks[ti], n[ni]) {
+            ti += 1;
+            ni += 1;
+        } else if let Some((st, sn)) = star {
+            ti = st + 1;
+            ni = sn + 1;
+            star = Some((st, sn + 1));
+        } else {
+            return false;
         }
-        p.push(c);
     }
-    go(&n, &p)
+    toks[ti..].iter().all(|t| matches!(t, Tok::Star))
 }
 
 #[cfg(test)]
@@ -234,5 +287,15 @@ mod tests {
         ] {
             assert_eq!(fnmatchcase(n, p), want, "{n:?} {p:?}");
         }
+    }
+
+    #[test]
+    fn fnmatchcase_does_not_stall_on_many_stars() {
+        let name = "a".repeat(5000);
+        let start = std::time::Instant::now();
+        assert!(!fnmatchcase(&name, "*a*a*a*a*a*a*a*a*a*a*b"));
+        assert!(fnmatchcase(&name, "*a*a*a*a*a*a*a*a*a*a"));
+        assert!(fnmatchcase("abcabd", "*ab?"));
+        assert!(start.elapsed() < std::time::Duration::from_secs(2));
     }
 }

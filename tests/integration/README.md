@@ -41,6 +41,5 @@ HOOKWISE_IT_BASE_URL=http://localhost:5077 pytest tests/integration -v --confcut
 docker compose down -v
 ```
 
-Without `HOOKWISE_IT_BASE_URL` the tests are skipped, so the regular
-`pytest tests/` run is unaffected. `--confcutdir` keeps the unit-test
-`tests/conftest.py` (and its environment overrides) out of this suite.
+Without `HOOKWISE_IT_BASE_URL` the tests are skipped. `--confcutdir` keeps
+pytest from picking up a `conftest.py` above this directory.

@@ -286,9 +286,7 @@ async fn forward_events(app: Arc<App>, io: SocketIo) {
 /// A `hookwise:live` message as (event for payload readers, event without the payload); None
 /// for anything that is not a JSON object.
 fn live_event(raw: &str) -> Option<(Json, Json)> {
-    let full = serde_json::from_str::<Json>(raw)
-        .ok()
-        .filter(Json::is_object)?;
+    let full = crate::pyjson::loads(raw).ok().filter(Json::is_object)?;
     let mut redacted = full.clone();
     redacted["payload"] = Json::Null;
     Some((full, redacted))

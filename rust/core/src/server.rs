@@ -172,6 +172,7 @@ pub async fn run(args: &[String]) -> i32 {
             "beat" => crate::startup::run_beat().await.map(|()| 0),
             "migrate" => {
                 let app = crate::port::app().await?;
+                crate::startup::ensure_celery_drained(&app).await?;
                 crate::startup::migrate(&app).await.map(|()| 0)
             }
             "bootstrap-admin" | "clear-cw-cache" | "rotate-encryption-key" => {

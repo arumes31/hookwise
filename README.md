@@ -417,7 +417,8 @@ The `LLM_MAX_TOKENS` environment variable controls how many tokens Ollama is all
 | `SOCKETIO_ALLOWED_ORIGINS` | Origins allowed to open the live activity connection: comma-separated list or `*`. Default: the console's own origin, also behind a reverse proxy that sends `X-Forwarded-Proto`/`X-Forwarded-Host`. |
 | `ENABLE_HSTS` | Emit the one-year HSTS header (Default: `true`; meaningful only over HTTPS). |
 | `CELERY_TASK_SOFT_TIME_LIMIT` | Soft worker task time limit in seconds (Default: `120`; LLM tasks use `LLM_TIMEOUT` + 15). When it passes, the task's pending ConnectWise or LLM call fails with `SoftTimeLimitExceeded`, and the delivery is recorded as failed and retried like any other error. It must be lower than `CELERY_TASK_TIME_LIMIT`; a higher value logs a warning at startup and is lowered to the hard limit minus one second. |
-| `CELERY_TASK_TIME_LIMIT` | Hard worker task time limit in seconds (Default: `300`; LLM tasks use `LLM_TIMEOUT` + 30): the task is stopped. The names are kept from the Python release. `CELERY_CONCURRENCY` (or `WORKER_CONCURRENCY`) sets how many jobs the worker runs at once. |
+| `CELERY_TASK_TIME_LIMIT` | Hard worker task time limit in seconds (Default: `300`; LLM tasks use `LLM_TIMEOUT` + 30): the task is stopped. The names are kept from the Python release. `CELERY_CONCURRENCY` (or `WORKER_CONCURRENCY`) sets how many jobs the worker runs at once (Default: `20`). On SIGTERM the worker stops taking jobs and waits for the running ones (at most their hard time limit); jobs of a worker that died are put back on the queue when a worker starts. |
+| `REQUESTS_CA_BUNDLE` / `SSL_CERT_FILE` | Optional PEM bundle(s) of extra CA certificates trusted for ConnectWise and Forwarding HTTPS calls (e.g. an internal CA or TLS-inspecting proxy), in addition to the built-in public roots. |
 | `OLLAMA_HOST` | Ollama API base URL (Compose default: local `hookwise-llm`). |
 | `LLM_MAX_TOKENS` | Max tokens for LLM RCA responses (Default: `512`). Increase if output is truncated. |
 | `LLM_CONTEXT_LENGTH` | Ollama context allocation per request (Default: `4096`). Increase only for unusually large payloads. |
@@ -831,7 +832,12 @@ the real Compose stack.
 
 Version 3 replaces the Python/Flask implementation with Rust under the same image, service
 names, port, environment variables and volumes. Data, signed-in sessions and stored secrets
-are kept. Run `HOOKWISE_IMAGE=<new image> sh rust/cutover.sh` from the deployment directory:
+are kept. First replace the compose file in the deployment directory with the new one
+(`docker-compose.yml` or `docker-compose.ghcr.yml` from this release; keep your `.env`), but
+do not just `docker compose up` with the new image: jobs still in the Celery queue would be
+lost. `hookwise migrate` and `hookwise worker` refuse to start while that queue holds jobs
+(override: `HOOKWISE_IGNORE_CELERY_QUEUE=true`; those jobs then never run). Only PostgreSQL is
+supported. Then run `HOOKWISE_IMAGE=<new image> sh rust/cutover.sh` from the deployment directory:
 it first checks, while Python keeps running, that every stored routing regex compiles
 under PCRE2 and matches the recent payloads exactly as the Python release did; then it stops
 intake, drains the Celery queue, backs up PostgreSQL, migrates and starts the new services,

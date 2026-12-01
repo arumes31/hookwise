@@ -63,7 +63,7 @@ fn json_type(v: &Json) -> &'static str {
         Json::Array(_) => "list",
         Json::String(_) => "str",
         Json::Bool(_) => "bool",
-        Json::Number(n) if n.is_f64() => "float",
+        Json::Number(n) if crate::pyjson::is_float(n) => "float",
         Json::Number(_) => "int",
         _ => "NoneType",
     }
@@ -811,7 +811,7 @@ pub async fn activity_stream(cx: &mut Ctx) -> Result<Resp> {
          JOIN webhook_config ON webhook_config.id = webhook_log.config_id WHERE true",
     );
     let mut binds: Vec<String> = Vec::new();
-    let arg = |k: &str| cx.arg(k).unwrap_or("").trim().to_string();
+    let arg = |k: &str| crate::pystr::strip(cx.arg(k).unwrap_or("")).to_string();
     let status = arg("status");
     if ["queued", "processed", "failed", "skipped", "dlq"].contains(&status.as_str()) {
         binds.push(status);
@@ -890,9 +890,7 @@ pub async fn activity_annotation(cx: &mut Ctx) -> Result<Resp> {
         return Ok(Resp::json(200, &json!({"status": "deleted"})));
     }
     let body = json_body(cx)?;
-    let text = py_str(body.get("text").unwrap_or(&json!("")))
-        .trim()
-        .to_string();
+    let text = crate::pystr::strip(&py_str(body.get("text").unwrap_or(&json!("")))).to_string();
     let pinned = body.get("is_pinned").cloned().unwrap_or(json!(false));
     let Json::Bool(pinned) = pinned else {
         return Ok(Resp::json(
@@ -965,7 +963,7 @@ pub async fn activity_history(cx: &mut Ctx) -> Result<Resp> {
             }
             Some("skipped") => {
                 let err = error.unwrap_or("No action required");
-                message = if err.trim().starts_with("Skipped:") {
+                message = if crate::pystr::strip(err).starts_with("Skipped:") {
                     err.to_string()
                 } else {
                     format!("Skipped: {err}")
@@ -1352,7 +1350,7 @@ pub async fn endpoint_summary(cx: &mut Ctx) -> Result<Resp> {
                 .push(r.str_or("name", ""));
         }
     }
-    let suffix = cx.arg("token_suffix").unwrap_or("").trim().to_string();
+    let suffix = crate::pystr::strip(cx.arg("token_suffix").unwrap_or("")).to_string();
     let may_compare = crate::rbac::has_permission(cx, "secret:reveal").await?;
     let matches: Vec<String> = if suffix.is_empty() {
         Vec::new()

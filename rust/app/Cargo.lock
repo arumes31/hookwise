@@ -861,7 +861,7 @@ dependencies = [
 
 [[package]]
 name = "hookwise"
-version = "0.1.0"
+version = "3.0.0"
 dependencies = [
  "hookwise-core",
  "tokio",
@@ -870,7 +870,7 @@ dependencies = [
 
 [[package]]
 name = "hookwise-core"
-version = "0.1.0"
+version = "3.0.0"
 dependencies = [
  "anyhow",
  "axum",

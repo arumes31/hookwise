@@ -249,9 +249,7 @@ fn text_ips(text: &Json) -> Vec<String> {
 
 fn positive_id(v: &Json) -> Option<i64> {
     let c: i128 = match v {
-        Json::Number(n) if !n.to_string().contains(['.', 'e', 'E']) => {
-            n.to_string().parse().ok()?
-        }
+        Json::Number(n) if !crate::pyjson::is_float(n) => n.to_string().parse().ok()?,
         Json::String(s) => {
             let t = strip(s);
             if !is_decimal(t) {
@@ -301,7 +299,7 @@ fn canonical_mac(v: &Json) -> Option<String> {
 fn canonical_identity(v: &Json, is_name: bool) -> Option<String> {
     let raw = match v {
         Json::String(s) => s.clone(),
-        Json::Number(n) if !n.to_string().contains(['.', 'e', 'E']) => crate::pyjson::number(n),
+        Json::Number(n) if !crate::pyjson::is_float(n) => crate::pyjson::number(n),
         _ => return None,
     };
     let c = casefold(strip(&raw));
@@ -543,7 +541,7 @@ pub struct MatchResult {
 
 fn int_field(v: Option<&Json>) -> Option<i64> {
     match v {
-        Some(Json::Number(n)) if !n.to_string().contains(['.', 'e', 'E']) => n.as_i64(),
+        Some(Json::Number(n)) if !crate::pyjson::is_float(n) => n.as_i64(),
         _ => None,
     }
 }

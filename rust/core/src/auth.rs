@@ -34,7 +34,7 @@ pub async fn audit(
 
 /// `entra_aktiv()`.
 pub fn entra_active() -> bool {
-    let env = |k: &str| std::env::var(k).unwrap_or_default().trim().to_string();
+    let env = |k: &str| crate::pystr::strip(&std::env::var(k).unwrap_or_default()).to_string();
     if env("ENTRA_ENABLED").to_lowercase() != "true" {
         return false;
     }

@@ -117,8 +117,8 @@ pub async fn dispatch_outbox(app: &App, outbox_id: &str) -> anyhow::Result<bool>
             None
         }
     });
-    let mut tx = db.begin().await?;
     if let Some(reason) = cancel {
+        let mut tx = db.begin().await?;
         sqlx::query("UPDATE delivery_outbox SET attempts = $1, status = 'cancelled', arguments = '{}' WHERE id = $2").bind(attempts).bind(outbox_id).execute(&mut *tx).await?;
         sqlx::query("UPDATE webhook_log SET status = 'skipped', error_message = $1, completed_at = $2 WHERE id = $3").bind(reason).bind(now_naive()).bind(&log_id).execute(&mut *tx).await?;
         tx.commit().await?;
@@ -148,6 +148,9 @@ pub async fn dispatch_outbox(app: &App, outbox_id: &str) -> anyhow::Result<bool>
         Ok(())
     }
     .await;
+    // Opened after the push, so no transaction stays open while Redis answers; it commits the
+    // same rows as before.
+    let mut tx = db.begin().await?;
     if let Err(e) = pushed {
         let msg: String = format!("{e}").chars().take(2000).collect();
         sqlx::query("UPDATE delivery_outbox SET attempts = $1, status = 'pending', last_error = $2 WHERE id = $3").bind(attempts).bind(msg).bind(outbox_id).execute(&mut *tx).await?;
@@ -160,7 +163,19 @@ pub async fn dispatch_outbox(app: &App, outbox_id: &str) -> anyhow::Result<bool>
     }
     let now = now_naive();
     sqlx::query("UPDATE delivery_outbox SET attempts = $1, status = 'dispatched', last_error = NULL, dispatched_at = $2 WHERE id = $3").bind(attempts).bind(now).bind(outbox_id).execute(&mut *tx).await?;
-    sqlx::query("UPDATE webhook_log SET status = 'queued', error_type = NULL, error_message = NULL, queued_at = $1 WHERE id = $2").bind(now).bind(&log_id).execute(&mut *tx).await?;
+    // A worker may already have picked the job up and moved the log on ("processing" and
+    // later): only a log still waiting for the queue becomes "queued" and loses its error.
+    sqlx::query(
+        "UPDATE webhook_log SET queued_at = $1, \
+         status = CASE WHEN status IN ('pending_enqueue', 'enqueue_failed') THEN 'queued' ELSE status END, \
+         error_type = CASE WHEN status IN ('pending_enqueue', 'enqueue_failed') THEN NULL ELSE error_type END, \
+         error_message = CASE WHEN status IN ('pending_enqueue', 'enqueue_failed') THEN NULL ELSE error_message END \
+         WHERE id = $2",
+    )
+    .bind(now)
+    .bind(&log_id)
+    .execute(&mut *tx)
+    .await?;
     tx.commit().await?;
     Ok(true)
 }

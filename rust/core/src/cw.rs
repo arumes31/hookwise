@@ -91,6 +91,8 @@ struct HttpResp {
     reason: String,
     url: String,
     body: Vec<u8>,
+    /// The Retry-After header, for the retry policy.
+    retry_after: Option<String>,
 }
 
 impl HttpResp {
@@ -186,7 +188,15 @@ const MAX_CONFIGURATION_MATCH_CRITERIA: usize = 16;
 const MAX_CONFIGURATION_MATCH_RESULTS: i64 = 129;
 
 static HTTP: LazyLock<reqwest::Client> = LazyLock::new(|| {
-    reqwest::Client::builder()
+    // requests used REQUESTS_CA_BUNDLE / SSL_CERT_FILE when set: added to the webpki roots.
+    let mut builder = reqwest::Client::builder();
+    for der in crate::netutil::extra_ca_certs() {
+        match reqwest::Certificate::from_der(der) {
+            Ok(c) => builder = builder.add_root_certificate(c),
+            Err(e) => tracing::warn!("extra CA certificate ignored: {e}"),
+        }
+    }
+    builder
         .connect_timeout(Duration::from_secs_f64(env_timeout(
             "CW_CONNECT_TIMEOUT",
             5.0,
@@ -320,11 +330,20 @@ impl Client {
             reason,
             url: url.to_string(),
             body,
+            retry_after: headers
+                .get(reqwest::header::RETRY_AFTER)
+                .and_then(|v| v.to_str().ok())
+                .map(str::to_string),
         })
     }
 
-    /// One request through the urllib3 Retry policy: 5 retries, backoff factor 2, status
-    /// retries for idempotent methods on 429/500/502/503/504, Retry-After respected.
+    /// One request through client.py's urllib3 `Retry(total=5, backoff_factor=2,
+    /// status_forcelist=[429, 500, 502, 503, 504], allowed_methods=[HEAD, GET, OPTIONS],
+    /// respect_retry_after_header=True)`: connection errors are retried (read errors only for
+    /// those methods); a retried response waits for its Retry-After (seconds or HTTP-date) when it
+    /// has one, and 413/429/503 with Retry-After are retried even outside the forcelist; otherwise
+    /// the backoff is 0 s, then 4, 8, 16, 32 s (+ up to 0.1 s jitter). Every wait ends at the
+    /// task's soft time limit, where the soft limit fires anyway.
     async fn send(
         &self,
         method: reqwest::Method,
@@ -332,6 +351,15 @@ impl Client {
         params: &[(&str, String)],
         body: Option<Json>,
     ) -> Result<HttpResp, ReqErr> {
+        // requests' `json=` dumps with allow_nan=False: InvalidJSONError before anything is sent.
+        if let Some(v) = body.as_ref().and_then(crate::pyjson::first_non_finite) {
+            return Err(ReqErr {
+                status: None,
+                body: None,
+                connect: false,
+                message: format!("Out of range float values are not JSON compliant: {v}"),
+            });
+        }
         let mut url = format!("{}{path}", self.base_url);
         if !params.is_empty() {
             url.push(if url.contains('?') { '&' } else { '?' });
@@ -341,7 +369,10 @@ impl Client {
         let mut errors = 0u32;
         loop {
             let attempt = self.send_once(&method, &url, body.as_ref()).await;
-            let retry_status = matches!(&attempt, Ok(r) if idempotent && [429, 500, 502, 503, 504].contains(&r.status));
+            // Retry.is_retry: the forcelist, or (while retries remain) Retry-After on 413/429/503.
+            let retry_status = matches!(&attempt, Ok(r) if idempotent
+                && ([429, 500, 502, 503, 504].contains(&r.status)
+                    || (errors < 5 && r.retry_after.is_some() && [413, 429, 503].contains(&r.status))));
             let retry_conn = matches!(&attempt, Err(e) if e.connect || idempotent);
             if !(retry_status || retry_conn) {
                 return attempt;
@@ -361,12 +392,26 @@ impl Client {
                     Err(e) => e,
                 });
             }
-            let backoff = if errors <= 1 {
-                0.0
-            } else {
-                (2.0 * 2f64.powi(errors as i32 - 1)).min(120.0) + rand::random::<f64>() * 0.1
+            // Retry.sleep: a truthy Retry-After wins over the backoff.
+            let retry_after = match &attempt {
+                Ok(r) => r
+                    .retry_after
+                    .as_deref()
+                    .and_then(|v| retry_after_secs(v, crate::jobs::now_f64())),
+                Err(_) => None,
             };
-            tokio::time::sleep(Duration::from_secs_f64(backoff)).await;
+            let wait = match retry_after.filter(|s| *s > 0.0) {
+                Some(s) => s,
+                None if errors <= 1 => 0.0,
+                None => {
+                    (2.0 * 2f64.powi(errors as i32 - 1)).min(120.0) + rand::random::<f64>() * 0.1
+                }
+            };
+            let mut wait = Duration::from_secs_f64(wait.min(1e9));
+            if let Some(left) = crate::worker::soft_remaining() {
+                wait = wait.min(left);
+            }
+            tokio::time::sleep(wait).await;
         }
     }
 
@@ -943,6 +988,18 @@ fn positive_id(value: &Json, field: &str) -> Result<i64, CwError> {
         .ok_or_else(|| CwError::new("ValueError", format!("{field} must be a positive integer")))
 }
 
+/// urllib3 `Retry.parse_retry_after`: whole seconds, or an HTTP-date as seconds from `now`;
+/// never negative. None where urllib3 raises InvalidHeader; deviation: the backoff applies
+/// instead of failing the request.
+fn retry_after_secs(value: &str, now: f64) -> Option<f64> {
+    let v = value.trim();
+    if !v.is_empty() && v.bytes().all(|b| b.is_ascii_digit()) {
+        return Some(v.parse::<f64>().unwrap_or(f64::MAX));
+    }
+    let at = chrono::DateTime::parse_from_rfc2822(v).ok()?;
+    Some((at.timestamp() as f64 - now).max(0.0))
+}
+
 fn connection_message(url: &str, e: &reqwest::Error) -> String {
     max_retries_message(url, &format!("{e}"))
 }
@@ -977,6 +1034,18 @@ fn max_retries_message(url: &str, cause: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn retry_after_like_urllib3() {
+        assert_eq!(retry_after_secs(" 7 ", 0.0), Some(7.0));
+        assert_eq!(retry_after_secs("0", 0.0), Some(0.0));
+        // 1994-11-06T08:49:37Z = 784111777.
+        let date = "Sun, 06 Nov 1994 08:49:37 GMT";
+        assert_eq!(retry_after_secs(date, 784_111_767.0), Some(10.0));
+        assert_eq!(retry_after_secs(date, 784_111_800.0), Some(0.0));
+        assert_eq!(retry_after_secs("-1", 0.0), None);
+        assert_eq!(retry_after_secs("soon", 0.0), None);
+    }
 
     #[test]
     fn query_encoding_matches_requests() {

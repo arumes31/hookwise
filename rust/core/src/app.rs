@@ -178,10 +178,19 @@ impl App {
                 1,
             ))
             .context("database URL")?;
-        let redis =
-            redis::aio::ConnectionManager::new(redis::Client::open(config.redis_url.as_str())?)
-                .await
-                .context("connecting to Redis")?;
+        // Bounded waits, so a stalled Redis fails a call instead of hanging it (nothing blocking
+        // runs on this connection; the worker's BLMOVE has its own).
+        let bounded = || {
+            redis::aio::ConnectionManagerConfig::new()
+                .set_connection_timeout(std::time::Duration::from_secs(5))
+                .set_response_timeout(std::time::Duration::from_secs(5))
+        };
+        let redis = redis::aio::ConnectionManager::new_with_config(
+            redis::Client::open(config.redis_url.as_str())?,
+            bounded(),
+        )
+        .await
+        .context("connecting to Redis")?;
         // shortcut: only redis:// and unix:// work as LIMITER_STORAGE_URI (no TLS feature);
         // flask-limiter's memory://, rediss:// or redis+sentinel:// stop the start here.
         let limiter_redis = if config.limiter_storage == config.redis_url {
@@ -189,7 +198,7 @@ impl App {
         } else {
             let client = redis::Client::open(config.limiter_storage.as_str())
                 .context("LIMITER_STORAGE_URI")?;
-            redis::aio::ConnectionManager::new(client)
+            redis::aio::ConnectionManager::new_with_config(client, bounded())
                 .await
                 .context("connecting to LIMITER_STORAGE_URI")?
         };

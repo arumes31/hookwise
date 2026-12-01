@@ -1,6 +1,6 @@
 [package]
 name = "hookwise-core"
-version = "0.1.0"
+version = "3.0.0"
 edition = "2024"
 publish = false
 description = "HookWise in Rust: the web app, worker and CLI of the hookwise binary"
@@ -33,7 +33,7 @@ reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"
 redis = { version = "0.32", features = ["tokio-comp", "connection-manager"] }
 pcre2 = "0.2"
 serde = { version = "1", features = ["derive"] }
-serde_json = { version = "1", features = ["preserve_order", "arbitrary_precision"] }
+serde_json = { version = "1", features = ["preserve_order", "arbitrary_precision", "unbounded_depth"] }
 sha1 = "0.10"
 sha2 = "0.10"
 sqlx = { version = "0.8", default-features = false, features = ["postgres", "runtime-tokio", "chrono", "uuid", "json", "derive"] }
