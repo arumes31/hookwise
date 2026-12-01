@@ -14,7 +14,9 @@ worktree with the current `rust/` copied over it; `record.sh` + `replay-rust.sh`
 the Python app, so it only runs there.
 
 Open items: see "Known deviations" in DECISIONS.md ADR-010 (metrics runtime series, Socket.IO framing, QR bytes, Entra
-token handling like msal, PCRE2, the soft time limit only at network calls). Not exercised: cutover rollback paths, a worker stopped while a
-task runs, Entra enabled end to end, successful forwarding delivery to a public HTTPS target.
+token handling like msal, PCRE2, the soft time limit only at network calls). Cutover edge cases are rehearsed (worker
+stopped mid-task, drain timeout, failed migrate, unhealthy Rust web, re-run). Not exercised: Entra enabled end to end,
+successful forwarding delivery to a public HTTPS target. Worker soft limit verified in worker-check (21/21).
 
-Next: open the PR (draft), wait for CI, request the CodeRabbit review (see the user's CLAUDE.md), merge is the user's call.
+State: PR #483 open, CI green, CodeRabbit skipped it for size (local CLI review done, its finding fixed). Merging and
+the production cutover are the user's call.
