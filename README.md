@@ -832,10 +832,12 @@ the real Compose stack.
 Version 3 replaces the Python/Flask implementation with Rust under the same image, service
 names, port, environment variables and volumes. Data, signed-in sessions and stored secrets
 are kept. Run `HOOKWISE_IMAGE=<new image> sh rust/cutover.sh` from the deployment directory:
-it stops intake, drains the Celery queue, backs up PostgreSQL, checks that every stored
-routing regex compiles under PCRE2, migrates and starts the new services. Routing regexes
-that used features only the Python `regex` module had (for example fuzzy matching) must be
-rewritten first; the script lists them.
+it first checks, while Python keeps running, that every stored routing regex compiles
+under PCRE2 and matches the recent payloads exactly as the Python release did; then it stops
+intake, drains the Celery queue, backs up PostgreSQL, migrates and starts the new services,
+and prints rollback steps if anything fails. Routing regexes that used features only the
+Python `regex` module had (for example fuzzy matching) must be rewritten first; the script
+lists them.
 
 ### Release images and production approval
 
