@@ -158,6 +158,13 @@ rhssueQEVz2EFJZeaXKSzA==
     }
 
     #[test]
+    fn http_clients_accept_the_preconfigured_rustls_config() {
+        // reqwest downcasts the config at build(): a rustls version split would fail here.
+        assert!(http_client(true).build().is_ok());
+        assert!(http_client(false).build().is_ok());
+    }
+
+    #[test]
     fn strict_networks() {
         let a: IpAddr = "10.1.2.3".parse().unwrap();
         assert_eq!(ip_in_network(a, "10.0.0.0/8"), Some(true));

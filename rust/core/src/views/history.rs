@@ -513,7 +513,7 @@ impl Page {
                 Value::from(())
             }
         };
-        Value::from_iter([
+        Value::from_pairs([
             ("page", Value::from(self.page)),
             ("per_page", Value::from(self.per_page)),
             ("total", Value::from(self.total)),
