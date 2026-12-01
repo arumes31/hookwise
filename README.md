@@ -5,8 +5,7 @@
 # HookWise
 
 [![CI Status](https://github.com/arumes31/hookwise/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/arumes31/hookwise/actions/workflows/ci.yml)
-[![Python Version](https://img.shields.io/badge/python-3.14.8-blue.svg)](https://www.python.org/)
-[![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/charliermarsh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
+[![Rust](https://img.shields.io/badge/rust-stable-orange.svg)](https://www.rust-lang.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Docker](https://img.shields.io/badge/docker-ready-blue.svg?logo=docker&logoColor=white)](https://www.docker.com/)
 
@@ -88,12 +87,12 @@ HookWise uses a distributed architecture to ensure reliability and low-latency w
 
 ```mermaid
 graph TD
-    Client[Monitoring Source] -->|HTTPS Webhook| Proxy[Flask / Gevent Proxy]
+    Client[Monitoring Source] -->|HTTPS Webhook| Proxy[HookWise web (Rust, axum)]
     Proxy -->|Commit log + delivery intent| DB[(PostgreSQL)]
     Proxy -->|Dispatch task| Redis[(Redis Broker)]
     DB -->|Recover pending intents| Outbox[Outbox Dispatcher]
     Outbox -->|Retry dispatch| Redis
-    Redis -->|Process| Worker[Celery Worker]
+    Redis -->|Process| Worker[HookWise worker (Rust)]
     Worker -.->|Optional RCA| AI[Ollama / Qwen3.5 4B]
     Worker -->|PSA API| CW[ConnectWise Manage]
     Worker -->|Status + diagnostics| DB
@@ -104,7 +103,7 @@ graph TD
 
 1.  **Ingestion**: The proxy validates the endpoint, source IP, configured authentication, payload size, and rate limit.
 2.  **Durable staging**: A request ID, history row, and delivery intent are committed together in PostgreSQL.
-3.  **Queuing**: The delivery is dispatched to Redis/Celery; an outbox dispatcher recovers a committed intent if the broker was unavailable.
+3.  **Queuing**: The delivery is dispatched to the Redis job queue; an outbox dispatcher recovers a committed intent if the broker was unavailable.
 4.  **Resolution**: The worker applies JSONPath mappings, regex routing rules, maintenance windows, and final company selection.
 5.  **Deduplication**: HookWise checks its endpoint/company/summary cache and revalidates a matching open ticket within the resolved ConnectWise company as needed.
 6.  **Action**: The ticket is created, updated, or closed in ConnectWise.
@@ -146,10 +145,10 @@ flowchart TD
 ```mermaid
 sequenceDiagram
     participant S as Monitoring Source
-    participant P as Flask Proxy
+    participant P as HookWise web
     participant D as PostgreSQL DB / Outbox
     participant R as Redis Broker
-    participant W as Celery Worker
+    participant W as HookWise worker
     participant A as Ollama (Qwen3.5 4B)
     participant C as ConnectWise API
     participant O as Outbox Recovery
@@ -281,7 +280,7 @@ Webhook authentication is configured per endpoint: Bearer and HMAC may be used i
 ### Health and Metrics
 
 - `GET /health` and `GET /readyz` are deliberately unauthenticated container probes.
-- `GET /health/services` reports Redis, PostgreSQL, and Celery state; browser-session access requires `settings:read`.
+- `GET /health/services` reports Redis, PostgreSQL and worker state (the worker heartbeat); browser-session access requires `settings:read`.
 - `GET /health/llm` and `GET /api/health/llm` report Ollama health; browser-session access requires `settings:read`.
 - `GET /metrics` exports Prometheus metrics and requires authentication; for a headless scraper set `GUI_BASIC_AUTH=true` and use an active local account without 2FA.
 
@@ -342,7 +341,7 @@ By default, HookWise uses `qwen3.5:4b`. You can swap this for `phi4-mini`, `llam
    docker exec -it hookwise-llm ollama pull phi4-mini
    ```
 2. **Update Configuration**: Set the `AI_MODEL` environment variable to `phi4-mini`.
-3. **Restart Worker**: The Celery worker will now use the new model for all analysis.
+3. **Restart Worker**: The worker will now use the new model for all analysis.
 
 `AI_MODEL` is read by every LLM request. Set it on both proxy and worker deployments when they do not share the Compose environment block.
 
@@ -399,12 +398,12 @@ The `LLM_MAX_TOKENS` environment variable controls how many tokens Ollama is all
 
 | Variable | Usage |
 |----------|-------|
-| `SECRET_KEY` | Flask session-signing secret. Always set a stable value outside disposable local development. |
-| `DEBUG_MODE` | Development conveniences only: permits a temporary random `SECRET_KEY` when none is configured, shows the red UI badge, and skips the confirmation before replaying a webhook. It does **not** enable Flask's interactive debugger or verbose logging and must remain `false` in production. |
+| `SECRET_KEY` | Session-signing secret (cookies stay compatible with sessions issued by the former Python release). Always set a stable value outside disposable local development. |
+| `DEBUG_MODE` | Development conveniences only: permits a temporary random `SECRET_KEY` when none is configured, shows the red UI badge, and skips the confirmation before replaying a webhook. It does **not** enable an interactive debugger or verbose logging and must remain `false` in production. |
 | `ENCRYPTION_KEY` | 32-byte Fernet key. **DO NOT LOSE.** Keys published in this repository's history are refused at startup; see [Rotating the encryption key](#rotating-the-encryption-key). |
 | `RBAC_ENFORCE` | Role enforcement: `on` (default), `log` (check + log only), `off`. See [Identity & Access](#-identity--access-rbac--entra-id). |
 | `ENTRA_*` | Microsoft Entra ID sign-in — see [Identity & Access](#-identity--access-rbac--entra-id). |
-| `GUI_USERNAME` / `GUI_PASSWORD` | `GUI_PASSWORD` bootstraps the local `admin` account (`BOOTSTRAP_ADMIN=true` or `flask bootstrap-admin`); an existing admin password is only replaced by `flask bootstrap-admin --reset-password`. It is no longer accepted as a Basic Auth secret. |
+| `GUI_USERNAME` / `GUI_PASSWORD` | `GUI_PASSWORD` bootstraps the local `admin` account (`hookwise bootstrap-admin`, run by the `hookwise-migrate` service); an existing admin password is only replaced by `hookwise bootstrap-admin --reset-password`. It is no longer accepted as a Basic Auth secret. |
 | `GUI_BASIC_AUTH` | Enable HTTP Basic Auth for headless clients (Default: `false`). Credentials are checked against the account's current password; accounts with 2FA are refused. Pair with `GUI_TRUSTED_IPS`. |
 | `HOOKWISE_BIND_ADDRESS` | Host address the Compose files publish port 5000 on (Default: `127.0.0.1`). Use `0.0.0.0` only if HookWise must be reachable without a reverse proxy on the same host. |
 | `WEBHOOK_REJECTION_LIMIT` | Rejected webhook requests allowed per source address (Default: `30 per minute`). |
@@ -417,7 +416,7 @@ The `LLM_MAX_TOKENS` environment variable controls how many tokens Ollama is all
 | `USE_PROXY` / `PROXY_FIX_COUNT` | Trust reverse-proxy forwarding headers and set the exact trusted proxy hop count. |
 | `SOCKETIO_ALLOWED_ORIGINS` | Origins allowed to open the live activity connection: comma-separated list or `*`. Default: the console's own origin, also behind a reverse proxy that sends `X-Forwarded-Proto`/`X-Forwarded-Host`. |
 | `ENABLE_HSTS` | Emit the one-year HSTS header (Default: `true`; meaningful only over HTTPS). |
-| `CELERY_TASK_SOFT_TIME_LIMIT` / `CELERY_TASK_TIME_LIMIT` | Worker soft/hard task limits in seconds (Defaults: `120` / `300`). |
+| `CELERY_TASK_TIME_LIMIT` | Worker task time limit in seconds (Default: `300`; LLM tasks use `LLM_TIMEOUT` + 30). The name is kept from the Python release. `CELERY_CONCURRENCY` (or `WORKER_CONCURRENCY`) sets how many jobs the worker runs at once. |
 | `OLLAMA_HOST` | Ollama API base URL (Compose default: local `hookwise-llm`). |
 | `LLM_MAX_TOKENS` | Max tokens for LLM RCA responses (Default: `512`). Increase if output is truncated. |
 | `LLM_CONTEXT_LENGTH` | Ollama context allocation per request (Default: `4096`). Increase only for unusually large payloads. |
@@ -669,7 +668,7 @@ Matching is deliberately conservative: only active configurations from the exact
 - Open the webhook's History diagnostics and inspect its configuration-link status for `no_identifiers`, `no_match`, `ambiguous`, `conflict`, or an API error.
 
 **Q: Metrics at `/metrics` are missing some counters?**
-- If you don't see `hookwise_webhooks_total` or other custom metrics, ensure your **Celery worker** and **Web proxy** can both reach the same Redis instance.
+- If you don't see `hookwise_webhooks_total` or other custom metrics, ensure the **worker** and **web** services can both reach the same Redis instance.
 - HookWise uses Redis to aggregate metrics across process boundaries; if Redis is down or partitioned, counters will restart at zero or appear empty.
 
 **Q: HMAC verification fails on every request?**
@@ -781,11 +780,11 @@ HookWise refuses to start with a Fernet key that is public, including the
 `ENCRYPTION_KEY` that was the `docker-compose.yml` default in early 2026. If
 your deployment ever used it, rotate:
 
-1. Generate a new key: `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`.
+1. Generate a new key: `openssl rand -base64 32 | tr "+/" "-_"` (32 random bytes, URL-safe base64).
 2. Stop `hookwise-proxy`, `hookwise-worker` and `hookwise-beat`.
 3. Run once with the new key in `ENCRYPTION_KEY` and the old key in
    `OLD_ENCRYPTION_KEY`, e.g.
-   `docker compose run --rm -e OLD_ENCRYPTION_KEY=<old> hookwise-migrate flask rotate-encryption-key`.
+   `docker compose run --rm -e OLD_ENCRYPTION_KEY=<old> hookwise-migrate hookwise rotate-encryption-key`.
    Endpoint bearer tokens, HMAC secrets and TOTP seeds are re-encrypted in one
    transaction; nothing changes if any secret matches neither key.
 4. Start the services. Backups created before the rotation remain encrypted
@@ -805,34 +804,37 @@ your deployment ever used it, rotate:
 
 ## 📄 Development & Contributing
 
-### Linting & Formatting
+### Building and testing
 
-We use `ruff` for code quality:
-
-```bash
-ruff check .
-ruff format .
-```
-
-Run the full local quality suite before opening a pull request:
+HookWise is a single Rust binary (`rust/app`, built on the `rust/core` crate). Run the
+quality suite before opening a pull request:
 
 ```bash
-ruff check .
-ruff format --check .
-mypy .
-pytest tests/ -v
-python -m pip_audit -r requirements.txt
-flask db check
+cargo fmt --manifest-path rust/core/Cargo.toml --check
+cargo clippy --manifest-path rust/core/Cargo.toml --all-targets -- -D warnings
+DATABASE_URL=postgresql://... cargo test --manifest-path rust/core/Cargo.toml
+cargo build --manifest-path rust/app/Cargo.toml
 ```
 
-CI runs these checks with stable Python 3.14.8 against PostgreSQL and Redis, matching the digest-pinned container runtime. Dependencies are installed from the hash-pinned `requirements-dev.txt` file.
+CI runs the same checks against PostgreSQL and Redis, plus `cargo audit`. The binary has
+subcommands: `hookwise` or `hookwise serve` (web on `$PORT`, default 5000), `hookwise worker`,
+`hookwise beat`, `hookwise migrate`, `hookwise bootstrap-admin [--reset-password]`,
+`hookwise clear-cw-cache`, `hookwise rotate-encryption-key`, `hookwise check-regexes` and
+`hookwise healthcheck web|worker|beat`.
 
-To run the lint, format and type checks automatically on every commit, install the pre-commit hooks once (with the project virtualenv active):
+`rust/core/PORTING.md` maps the code to the former Python modules and `rust/DECISIONS.md`
+records the port decisions. The browser and stack suite in `tests/integration` runs against
+the real Compose stack.
 
-```bash
-uv tool install pre-commit   # or: pipx install pre-commit
-pre-commit install
-```
+### Migrating from the Python release
+
+Version 3 replaces the Python/Flask implementation with Rust under the same image, service
+names, port, environment variables and volumes. Data, signed-in sessions and stored secrets
+are kept. Run `HOOKWISE_IMAGE=<new image> sh rust/cutover.sh` from the deployment directory:
+it stops intake, drains the Celery queue, backs up PostgreSQL, checks that every stored
+routing regex compiles under PCRE2, migrates and starts the new services. Routing regexes
+that used features only the Python `regex` module had (for example fuzzy matching) must be
+rewritten first; the script lists them.
 
 ### Release images and production approval
 
@@ -882,19 +884,16 @@ and GitHub's [environment protection rules](https://docs.github.com/en/actions/r
 
 ### Database Migrations
 
-Web, worker and Beat startup automatically apply pending database migrations under
-a database lock. Failed migrations stop startup; `AUTO_DB_UPGRADE=false` is available
-for separately managed migration workflows.
-The bundled Compose files still run `flask db upgrade` in the one-shot `hookwise-migrate`
-service (followed by `flask bootstrap-admin`) before the other services start; for
-separately managed migrations, change that command to keep only `flask bootstrap-admin`.
+Web, worker and beat startup apply pending database migrations under a database lock.
+Failed migrations stop startup; with `AUTO_DB_UPGRADE=false` a process refuses to start
+unless the schema is at head. The bundled Compose files run `hookwise migrate` in the
+one-shot `hookwise-migrate` service (followed by `hookwise bootstrap-admin`) before the
+other services start.
 
-When changing `models.py`:
-
-```bash
-flask db migrate -m "Description"
-flask db upgrade
-```
+Migrations are plain SQL files in `rust/core/migrations/` (one per former Alembic
+revision, applied in order and recorded in `alembic_version`), embedded in the binary.
+To change the schema, add the next numbered file and append it to `REVISIONS` in
+`rust/core/src/migrate.rs`.
 
 ---
 

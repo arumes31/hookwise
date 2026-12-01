@@ -23,10 +23,13 @@ pub async fn migrate(app: &App) -> anyhow::Result<()> {
     crate::migrate::upgrade(&app.db).await
 }
 
+/// Worker and beat start like the web app did (create_app): upgrade or require head first.
 pub async fn run_worker() -> anyhow::Result<()> {
+    prepare_database(&crate::port::app().await).await?;
     crate::worker::run_worker().await
 }
 
 pub async fn run_beat() -> anyhow::Result<()> {
+    prepare_database(&crate::port::app().await).await?;
     crate::worker::run_beat().await
 }
