@@ -1,16 +1,11 @@
-mod original;
 mod units;
 
 use std::net::SocketAddr;
 
 use axum::serve::ListenerExt;
-use original::shutdown_signal;
 
 #[tokio::main]
 async fn main() {
-    original::report_fallbacks();
-    let original = original::Original::start().await;
-    let app = units::router().with_state(original.clone());
     let port = std::env::var("PORT")
         .ok()
         .and_then(|p| p.parse().ok())
@@ -21,9 +16,25 @@ async fn main() {
     let listener = listener.tap_io(|tcp| {
         let _ = tcp.set_nodelay(true);
     });
-    axum::serve(listener, app)
+    axum::serve(listener, units::router())
         .with_graceful_shutdown(shutdown_signal())
         .await
         .expect("serving");
-    original.stop();
+}
+
+/// Ctrl-C or SIGTERM: stop taking requests and finish the open ones.
+pub async fn shutdown_signal() {
+    #[cfg(unix)]
+    {
+        let mut term = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+            .expect("a SIGTERM handler");
+        tokio::select! {
+            _ = tokio::signal::ctrl_c() => {}
+            _ = term.recv() => {}
+        }
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = tokio::signal::ctrl_c().await;
+    }
 }

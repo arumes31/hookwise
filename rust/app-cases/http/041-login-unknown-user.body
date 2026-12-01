@@ -20,7 +20,7 @@
     <link href="/static/css/hookwise-console.css?v=5eb33b94e179" rel="stylesheet">
     <meta name="hookwise-logo-url" content="/static/img/logo.png?v=6bac096cb166">
     <meta name="hookwise-ticket-url-template" content="http://127.0.0.1:[..]/v4_6_release/services/system_io/Service/fv_sr100_request.rails?service_recid={ticket_id}">
-    <meta name="csrf-token" content="IjI1MzdlZWE4ZTE2OTZmNzEyODkwNzRlZjc5N2Y0YzM1OGUyOWJhNjgi[..]">
+    <meta name="csrf-token" content="IjkyYTY2OGRmNTA2YzRhMzdlYTUyYjk2NWQ2YzEyMzZkNjdiNDJlMWMi[..]">
     <meta name="hw-account" content="">
     
     <meta name="hw-perms" content="">
@@ -49,7 +49,7 @@
 </head>
 
 <body class="hw-login-body" hx-boost="true"
-    hx-headers='{"X-CSRFToken": "IjI1MzdlZWE4ZTE2OTZmNzEyODkwNzRlZjc5N2Y0YzM1OGUyOWJhNjgi[..]"}'>
+    hx-headers='{"X-CSRFToken": "IjkyYTY2OGRmNTA2YzRhMzdlYTUyYjk2NWQ2YzEyMzZkNjdiNDJlMWMi[..]"}'>
     
     
 <svg xmlns="http://www.w3.org/2000/svg" class="hw-sprite" aria-hidden="true" focusable="false">
@@ -217,7 +217,7 @@
         </div>
 
         <form method="POST" id="login-form" hx-boost="false" class="hw-login-form">
-            <input type="hidden" name="csrf_token" value="IjI1MzdlZWE4ZTE2OTZmNzEyODkwNzRlZjc5N2Y0YzM1OGUyOWJhNjgi[..]" />
+            <input type="hidden" name="csrf_token" value="IjkyYTY2OGRmNTA2YzRhMzdlYTUyYjk2NWQ2YzEyMzZkNjdiNDJlMWMi[..]" />
 
             
             <h1 class="hw-login-titel">Enter the console</h1>

@@ -20,7 +20,7 @@
     <link href="/static/css/hookwise-console.css?v=5eb33b94e179" rel="stylesheet">
     <meta name="hookwise-logo-url" content="/static/img/logo.png?v=6bac096cb166">
     <meta name="hookwise-ticket-url-template" content="http://127.0.0.1:[..]/v4_6_release/services/system_io/Service/fv_sr100_request.rails?service_recid={ticket_id}">
-    <meta name="csrf-token" content="ImFlMzNiN2NiOTFiYzQ5YWUyYzE5YmFhMzIxZmFkZWViMjljNGJmYjEi[..]">
+    <meta name="csrf-token" content="IjJkZjFmOWEzNjkxYTE1NTA3ODcwZjM3NmFmMWI3OTU2YmUzOTcyNjMi[..]">
     <meta name="hw-account" content="[..]">
     
     <meta name="hw-perms" content="dashboard:read endpoint:read history:read settings:read tenantmap:read">
@@ -49,7 +49,7 @@
 </head>
 
 <body class="" hx-boost="true"
-    hx-headers='{"X-CSRFToken": "ImFlMzNiN2NiOTFiYzQ5YWUyYzE5YmFhMzIxZmFkZWViMjljNGJmYjEi[..]"}'>
+    hx-headers='{"X-CSRFToken": "IjJkZjFmOWEzNjkxYTE1NTA3ODcwZjM3NmFmMWI3OTU2YmUzOTcyNjMi[..]"}'>
     
     
 <svg xmlns="http://www.w3.org/2000/svg" class="hw-sprite" aria-hidden="true" focusable="false">
@@ -261,7 +261,7 @@
                 </a>
                 
                 <form action="/logout" method="POST" hx-boost="false" style="display: contents">
-                    <input type="hidden" name="csrf_token" value="ImFlMzNiN2NiOTFiYzQ5YWUyYzE5YmFhMzIxZmFkZWViMjljNGJmYjEi[..]">
+                    <input type="hidden" name="csrf_token" value="IjJkZjFmOWEzNjkxYTE1NTA3ODcwZjM3NmFmMWI3OTU2YmUzOTcyNjMi[..]">
                     <button type="submit" class="nav-link nav-logout">
                         
 <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
@@ -821,10 +821,10 @@
                     
                     <svg class="hw-cardspark" viewBox="0 0 120 34" preserveAspectRatio="none"
                          role="img" aria-label="Events in the last 7 days">
-                        <path d="M0,30.0 L20,30.0 L40,30.0 L60,30.0 L80,17.0 L100,30.0 L120,4.0
+                        <path d="M0,30.0 L20,30.0 L40,30.0 L60,17.0 L80,30.0 L100,4.0 L120,30.0
  L120,34 L0,34 Z"
                               fill="var(--accent)" fill-opacity=".10"/>
-                        <path d="M0,30.0 L20,30.0 L40,30.0 L60,30.0 L80,17.0 L100,30.0 L120,4.0"
+                        <path d="M0,30.0 L20,30.0 L40,30.0 L60,17.0 L80,30.0 L100,4.0 L120,30.0"
                               fill="none" stroke="var(--accent)" stroke-width="1.6"
                               stroke-linejoin="round" stroke-linecap="round"/>
                         
@@ -843,24 +843,24 @@
                             <title>4 days ago: 0 events</title>
                         </circle>
                         
-                        <circle cx="60" cy="30.0"
+                        <circle cx="60" cy="17.0"
                                 r="5" fill="transparent">
-                            <title>3 days ago: 0 events</title>
+                            <title>3 days ago: 1 events</title>
                         </circle>
                         
-                        <circle cx="80" cy="17.0"
+                        <circle cx="80" cy="30.0"
                                 r="5" fill="transparent">
-                            <title>2 days ago: 1 events</title>
+                            <title>2 days ago: 0 events</title>
                         </circle>
                         
-                        <circle cx="100" cy="30.0"
+                        <circle cx="100" cy="4.0"
                                 r="5" fill="transparent">
-                            <title>yesterday: 0 events</title>
+                            <title>yesterday: 2 events</title>
                         </circle>
                         
-                        <circle cx="120" cy="4.0"
+                        <circle cx="120" cy="30.0"
                                 r="2.6" fill="var(--accent)">
-                            <title>today: 2 events</title>
+                            <title>today: 0 events</title>
                         </circle>
                         
                     </svg>
@@ -1085,10 +1085,10 @@
                     
                     <svg class="hw-cardspark" viewBox="0 0 120 34" preserveAspectRatio="none"
                          role="img" aria-label="Events in the last 7 days">
-                        <path d="M0,30.0 L20,30.0 L40,30.0 L60,30.0 L80,30.0 L100,30.0 L120,4.0
+                        <path d="M0,30.0 L20,30.0 L40,30.0 L60,30.0 L80,30.0 L100,24.2 L120,4.0
  L120,34 L0,34 Z"
                               fill="var(--accent)" fill-opacity=".10"/>
-                        <path d="M0,30.0 L20,30.0 L40,30.0 L60,30.0 L80,30.0 L100,30.0 L120,4.0"
+                        <path d="M0,30.0 L20,30.0 L40,30.0 L60,30.0 L80,30.0 L100,24.2 L120,4.0"
                               fill="none" stroke="var(--accent)" stroke-width="1.6"
                               stroke-linejoin="round" stroke-linecap="round"/>
                         
@@ -1117,14 +1117,14 @@
                             <title>2 days ago: 0 events</title>
                         </circle>
                         
-                        <circle cx="100" cy="30.0"
+                        <circle cx="100" cy="24.2"
                                 r="5" fill="transparent">
-                            <title>yesterday: 0 events</title>
+                            <title>yesterday: 2 events</title>
                         </circle>
                         
                         <circle cx="120" cy="4.0"
                                 r="2.6" fill="var(--accent)">
-                            <title>today: 11 events</title>
+                            <title>today: 9 events</title>
                         </circle>
                         
                     </svg>
@@ -1979,18 +1979,18 @@
                 
                 <div class="hw-archivzeile">
                     <span class="fw-bold">Echo archived</span>
-                    <span class="text-secondary hw-t-xs">archived 28.11.2026</span>
+                    <span class="text-secondary hw-t-xs">archived 29.11.2026</span>
                     <form method="POST" action="/endpoint/restore/cfg-echo-archived-00000000000000000000000000000000000000000005" class="ms-auto">
-                        <input type="hidden" name="csrf_token" value="ImFlMzNiN2NiOTFiYzQ5YWUyYzE5YmFhMzIxZmFkZWViMjljNGJmYjEi[..]">
+                        <input type="hidden" name="csrf_token" value="IjJkZjFmOWEzNjkxYTE1NTA3ODcwZjM3NmFmMWI3OTU2YmUzOTcyNjMi[..]">
                         <button type="submit" class="btn btn-sm btn-outline-secondary" data-braucht="endpoint:archive">Restore</button>
                     </form>
                 </div>
                 
                 <div class="hw-archivzeile">
                     <span class="fw-bold">Delta archived</span>
-                    <span class="text-secondary hw-t-xs">archived 29.11.2026</span>
+                    <span class="text-secondary hw-t-xs">archived 30.11.2026</span>
                     <form method="POST" action="/endpoint/restore/cfg-ep-delta-000000000000000000000000000000000000000000000000004" class="ms-auto">
-                        <input type="hidden" name="csrf_token" value="ImFlMzNiN2NiOTFiYzQ5YWUyYzE5YmFhMzIxZmFkZWViMjljNGJmYjEi[..]">
+                        <input type="hidden" name="csrf_token" value="IjJkZjFmOWEzNjkxYTE1NTA3ODcwZjM3NmFmMWI3OTU2YmUzOTcyNjMi[..]">
                         <button type="submit" class="btn btn-sm btn-outline-secondary" data-braucht="endpoint:archive">Restore</button>
                     </form>
                 </div>
@@ -2092,7 +2092,7 @@
             <div class="modal-footer border-warning border-opacity-25">
                 <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
                 <form id="rotate-form" method="POST">
-                    <input type="hidden" name="csrf_token" value="ImFlMzNiN2NiOTFiYzQ5YWUyYzE5YmFhMzIxZmFkZWViMjljNGJmYjEi[..]">
+                    <input type="hidden" name="csrf_token" value="IjJkZjFmOWEzNjkxYTE1NTA3ODcwZjM3NmFmMWI3OTU2YmUzOTcyNjMi[..]">
                     <button type="submit" class="btn btn-sm btn-warning text-dark fw-bold">Rotate Token</button>
                 </form>
             </div>

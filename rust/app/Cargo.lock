@@ -1856,7 +1856,6 @@ version = "0.1.0"
 dependencies = [
  "axum",
  "hookwise-core",
- "reqwest",
  "tokio",
 ]
 

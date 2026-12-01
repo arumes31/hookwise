@@ -20,7 +20,7 @@
     <link href="/static/css/hookwise-console.css?v=5eb33b94e179" rel="stylesheet">
     <meta name="hookwise-logo-url" content="/static/img/logo.png?v=6bac096cb166">
     <meta name="hookwise-ticket-url-template" content="http://127.0.0.1:[..]/v4_6_release/services/system_io/Service/fv_sr100_request.rails?service_recid={ticket_id}">
-    <meta name="csrf-token" content="ImFlMzNiN2NiOTFiYzQ5YWUyYzE5YmFhMzIxZmFkZWViMjljNGJmYjEi[..]">
+    <meta name="csrf-token" content="IjJkZjFmOWEzNjkxYTE1NTA3ODcwZjM3NmFmMWI3OTU2YmUzOTcyNjMi[..]">
     <meta name="hw-account" content="[..]">
     
     <meta name="hw-perms" content="dashboard:read endpoint:read history:read settings:read tenantmap:read">
@@ -49,7 +49,7 @@
 </head>
 
 <body class="" hx-boost="true"
-    hx-headers='{"X-CSRFToken": "ImFlMzNiN2NiOTFiYzQ5YWUyYzE5YmFhMzIxZmFkZWViMjljNGJmYjEi[..]"}'>
+    hx-headers='{"X-CSRFToken": "IjJkZjFmOWEzNjkxYTE1NTA3ODcwZjM3NmFmMWI3OTU2YmUzOTcyNjMi[..]"}'>
     
     
 <svg xmlns="http://www.w3.org/2000/svg" class="hw-sprite" aria-hidden="true" focusable="false">
@@ -265,7 +265,7 @@
                 </a>
                 
                 <form action="/logout" method="POST" hx-boost="false" style="display: contents">
-                    <input type="hidden" name="csrf_token" value="ImFlMzNiN2NiOTFiYzQ5YWUyYzE5YmFhMzIxZmFkZWViMjljNGJmYjEi[..]">
+                    <input type="hidden" name="csrf_token" value="IjJkZjFmOWEzNjkxYTE1NTA3ODcwZjM3NmFmMWI3OTU2YmUzOTcyNjMi[..]">
                     <button type="submit" class="nav-link nav-logout">
                         
 <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
@@ -511,7 +511,7 @@
                         <form action="/tenantmap/delete/map-contoso-0001" method="POST" hx-boost="false"
                             class="d-inline hw-confirm-mapping-delete"
                             data-mapping-label="contoso.com, contoso.onmicrosoft.com">
-                            <input type="hidden" name="csrf_token" value="ImFlMzNiN2NiOTFiYzQ5YWUyYzE5YmFhMzIxZmFkZWViMjljNGJmYjEi[..]">
+                            <input type="hidden" name="csrf_token" value="IjJkZjFmOWEzNjkxYTE1NTA3ODcwZjM3NmFmMWI3OTU2YmUzOTcyNjMi[..]">
                             <button type="button" class="btn btn-sm btn-link text-danger p-0 text-decoration-none" data-braucht="tenantmap:write"
                                 data-tooltip="Delete Mapping" aria-label="Delete mapping" onclick="confirmMappingDelete(this)">
                                 <svg class="hw-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#i-trash-fill"></use></svg>
@@ -549,7 +549,7 @@
                         <form action="/tenantmap/delete/map-legacy-0001" method="POST" hx-boost="false"
                             class="d-inline hw-confirm-mapping-delete"
                             data-mapping-label="Fabrikam.Example">
-                            <input type="hidden" name="csrf_token" value="ImFlMzNiN2NiOTFiYzQ5YWUyYzE5YmFhMzIxZmFkZWViMjljNGJmYjEi[..]">
+                            <input type="hidden" name="csrf_token" value="IjJkZjFmOWEzNjkxYTE1NTA3ODcwZjM3NmFmMWI3OTU2YmUzOTcyNjMi[..]">
                             <button type="button" class="btn btn-sm btn-link text-danger p-0 text-decoration-none" data-braucht="tenantmap:write"
                                 data-tooltip="Delete Mapping" aria-label="Delete mapping" onclick="confirmMappingDelete(this)">
                                 <svg class="hw-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#i-trash-fill"></use></svg>
@@ -587,7 +587,7 @@
                         <form action="/tenantmap/delete/map-restored-0001" method="POST" hx-boost="false"
                             class="d-inline hw-confirm-mapping-delete"
                             data-mapping-label="restored.example">
-                            <input type="hidden" name="csrf_token" value="ImFlMzNiN2NiOTFiYzQ5YWUyYzE5YmFhMzIxZmFkZWViMjljNGJmYjEi[..]">
+                            <input type="hidden" name="csrf_token" value="IjJkZjFmOWEzNjkxYTE1NTA3ODcwZjM3NmFmMWI3OTU2YmUzOTcyNjMi[..]">
                             <button type="button" class="btn btn-sm btn-link text-danger p-0 text-decoration-none" data-braucht="tenantmap:write"
                                 data-tooltip="Delete Mapping" aria-label="Delete mapping" onclick="confirmMappingDelete(this)">
                                 <svg class="hw-icon" width="16" height="16" aria-hidden="true" focusable="false"><use href="#i-trash-fill"></use></svg>
@@ -618,7 +618,7 @@
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close add mapping dialog"></button>
             </div>
             <form action="/tenantmap/add" method="POST" hx-boost="false">
-                    <input type="hidden" name="csrf_token" value="ImFlMzNiN2NiOTFiYzQ5YWUyYzE5YmFhMzIxZmFkZWViMjljNGJmYjEi[..]">
+                    <input type="hidden" name="csrf_token" value="IjJkZjFmOWEzNjkxYTE1NTA3ODcwZjM3NmFmMWI3OTU2YmUzOTcyNjMi[..]">
                     <div class="mb-3">
                         <label for="add_tenant_values" class="small text-secondary fw-bold text-uppercase ls-1 mb-2">Tenant Values</label>
                         <textarea id="add_tenant_values" name="tenant_values" rows="6"
@@ -659,7 +659,7 @@
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close edit mapping dialog"></button>
             </div>
             <form id="editMappingForm" method="POST" action="/tenantmap/edit/0" hx-boost="false">
-                    <input type="hidden" name="csrf_token" value="ImFlMzNiN2NiOTFiYzQ5YWUyYzE5YmFhMzIxZmFkZWViMjljNGJmYjEi[..]">
+                    <input type="hidden" name="csrf_token" value="IjJkZjFmOWEzNjkxYTE1NTA3ODcwZjM3NmFmMWI3OTU2YmUzOTcyNjMi[..]">
                     <div class="mb-3">
                         <label for="edit_tenant_values" class="small text-secondary fw-bold text-uppercase ls-1 mb-2">Tenant Values</label>
                         <textarea id="edit_tenant_values" name="tenant_values" rows="6"

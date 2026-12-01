@@ -129,6 +129,7 @@
       "switch": "RUST_ANYTHING_UNIT_HOOKWISE_CORE"
     }
   ],
+  "lifted": true,
   "kind": "http",
   "routes": [
     "GET /health",
