@@ -411,14 +411,14 @@ The `LLM_MAX_TOKENS` environment variable controls how many tokens Ollama is all
 | `REDIS_HOST` / `REDIS_PORT` / `REDIS_PASSWORD` | Redis for the job queue, caches and live feed (Defaults: `localhost` / `6379` / none). |
 | `LIMITER_STORAGE_URI` | Optional separate Redis URL for rate-limit counters (Default: the Redis above). |
 | `PORT` | Port `hookwise serve` listens on (Default: `5000`). |
-| `AUTO_DB_UPGRADE` | Apply pending migrations when web, worker and beat start (Default: `true`); see [Database Migrations](#database-migrations). |
+| `AUTO_DB_UPGRADE` | Apply pending migrations when web, worker and beat start (Default: `true`; always off with `TESTING=true`); see [Database Migrations](#database-migrations). |
 | `BOOTSTRAP_ADMIN` | `true` creates the local `admin` account from `GUI_PASSWORD` at every process start if it is missing (never resets it). |
 | `SECRET_KEY` | Session-signing secret (cookies stay compatible with sessions issued by the former Python release). Always set a stable value outside disposable local development. |
 | `DEBUG_MODE` | Development conveniences only: permits a temporary random `SECRET_KEY` when none is configured, shows the red UI badge, and skips the confirmation before replaying a webhook. It does **not** enable an interactive debugger or verbose logging and must remain `false` in production. |
 | `ENCRYPTION_KEY` | 32-byte Fernet key. **DO NOT LOSE.** Keys published in this repository's history are refused at startup; see [Rotating the encryption key](#rotating-the-encryption-key). |
 | `RBAC_ENFORCE` | Role enforcement: `on` (default), `log` (check + log only), `off`. See [Identity & Access](#-identity--access-rbac--entra-id). |
 | `ENTRA_*` | Microsoft Entra ID sign-in — see [Identity & Access](#-identity--access-rbac--entra-id). |
-| `GUI_PASSWORD` | Bootstraps the local `admin` account (`hookwise bootstrap-admin`, run by the `hookwise-migrate` service); an existing admin password is only replaced by `hookwise bootstrap-admin --reset-password`. It is no longer accepted as a Basic Auth secret. The account name is always `admin`; the `GUI_USERNAME` entry in the Compose files is not read. |
+| `GUI_PASSWORD` | Bootstraps the local `admin` account (`hookwise bootstrap-admin`, run by the `hookwise-migrate` service); an existing admin password is only replaced by `hookwise bootstrap-admin --reset-password`. It is no longer accepted as a Basic Auth secret. The account name is always `admin`; `GUI_USERNAME` (still in the Compose files and `.env.example`) is not read. |
 | `GUI_BASIC_AUTH` | Enable HTTP Basic Auth for headless clients (Default: `false`). Credentials are checked against the account's current password; accounts with 2FA are refused. Pair with `GUI_TRUSTED_IPS`. |
 | `HOOKWISE_BIND_ADDRESS` | Host address the Compose files publish port 5000 on (Default: `127.0.0.1`). Use `0.0.0.0` only if HookWise must be reachable without a reverse proxy on the same host. |
 | `WEBHOOK_REJECTION_LIMIT` | Rejected webhook requests allowed per source address (Default: `30 per minute`). |
@@ -838,30 +838,37 @@ opening a pull request:
 ```bash
 rustup toolchain install 1.100 --component rustfmt,clippy
 for c in core app; do
-  cargo fmt --manifest-path rust/$c/Cargo.toml --check
-  cargo clippy --manifest-path rust/$c/Cargo.toml --all-targets --locked -- -D warnings
+  cargo +1.100 fmt --manifest-path rust/$c/Cargo.toml --check
+  cargo +1.100 clippy --manifest-path rust/$c/Cargo.toml --all-targets --locked -- -D warnings
 done
 DATABASE_URL=postgresql://hookwise:hookwise_pass@localhost:5432/hookwise_test \
 REDIS_HOST=localhost TESTING=true \
 ENCRYPTION_KEY=$(openssl rand -base64 32 | tr "+/" "-_") \
-  cargo test --manifest-path rust/core/Cargo.toml --locked
-cargo build --manifest-path rust/app/Cargo.toml --locked
+  cargo +1.100 test --manifest-path rust/core/Cargo.toml --locked
+cargo +1.100 build --manifest-path rust/app/Cargo.toml --locked
 ```
 
 Tests that need PostgreSQL (migrations, backups) are skipped without `DATABASE_URL`; the
-Redis queue test needs `REDIS_URL`. CI also runs `cargo audit` on both lock files. To run
+Redis queue test needs `REDIS_URL`. CI also runs `cargo deny check` (advisories, licences,
+sources; policy in `deny.toml`) and `cargo machete` (unused dependencies). To run
 the app locally, start PostgreSQL and Redis, set the variables from `.env.example`, and run
 the binary from the repository root (or set `HOOKWISE_ROOT`) so it finds `templates/` and
 `static/`, e.g. `rust/app/target/debug/hookwise serve`.
 
-**Docker only:** `docker compose up -d --build` builds the image and runs the full stack. To
-run the checks without a local toolchain:
+**Docker only:** `docker compose up -d --build` builds the image and runs the full stack. A
+quick partial check without a local toolchain (lint and the tests that need no database; the
+build output goes to a Docker volume, not the working tree):
 
 ```bash
-docker run --rm -v "$PWD:/src" -w /src rust:1.100-slim-bookworm sh -c \
+docker run --rm -v "$PWD:/src" -v hookwise-target:/target -e CARGO_TARGET_DIR=/target \
+  -w /src rust:1.100-slim-bookworm sh -c \
   'apt-get update -qq && apt-get install -y -qq pkg-config zlib1g-dev libpcre2-dev >/dev/null &&
-   cargo clippy --manifest-path rust/core/Cargo.toml --all-targets --locked -- -D warnings &&
-   cargo test --manifest-path rust/core/Cargo.toml --locked'
+   rustup component add rustfmt clippy &&
+   for c in core app; do
+     cargo fmt --manifest-path rust/$c/Cargo.toml --check &&
+     cargo clippy --manifest-path rust/$c/Cargo.toml --all-targets --locked -- -D warnings || exit 1
+   done &&
+   TESTING=true cargo test --manifest-path rust/core/Cargo.toml --locked'
 ```
 
 The browser and stack suite in `tests/integration` (Python, Playwright) runs against the real
