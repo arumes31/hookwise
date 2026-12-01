@@ -27,7 +27,7 @@ hex = "0.4"
 indexmap = "2"
 hmac = "0.12"
 minijinja = { version = "2", features = ["loader", "json", "urlencode", "preserve_order", "builtins"] }
-minijinja-contrib = { version = "2", features = ["pycompat"] }
+minijinja-contrib = { version = "3", features = ["pycompat"] }
 rand = "0.9"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
 redis = { version = "0.32", features = ["tokio-comp", "connection-manager"] }
