@@ -37,13 +37,57 @@ pub fn fernet() -> Result<&'static fernet::Fernet> {
             let key = std::env::var("ENCRYPTION_KEY")
                 .map_err(|_| "ENCRYPTION_KEY environment variable is not set.".to_string())?;
             reject_published_encryption_key(&key).map_err(|e| e.to_string())?;
-            fernet::Fernet::new(&key).ok_or_else(|| {
+            fernet_from_key(&key).ok_or_else(|| {
                 "Invalid ENCRYPTION_KEY: Fernet key must be 32 url-safe base64-encoded bytes."
                     .to_string()
             })
         })
         .as_ref()
-        .map_err(|e| anyhow!("{e}"))
+        .map_err(|e| {
+            // Logged on every use: without a key every stored secret is unreadable.
+            tracing::error!("{e}");
+            anyhow!("{e}")
+        })
+}
+
+/// `base64.urlsafe_b64decode` as `cryptography` uses it: characters outside the alphabet (whitespace, a
+/// trailing `\r` from a CRLF .env file, quotes) are skipped and `+/` count as `-_`. Returns the canonical
+/// padded url-safe form the `fernet` crate accepts, or None when the rest is not valid base64.
+pub fn python_b64_canonical(raw: &[u8]) -> Option<String> {
+    use base64::Engine;
+    let cleaned: String = raw
+        .iter()
+        .filter_map(|&b| match b {
+            b'+' => Some('-'),
+            b'/' => Some('_'),
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' => Some(b as char),
+            _ => None,
+        })
+        .collect();
+    let bytes = base64::engine::general_purpose::URL_SAFE_NO_PAD
+        .decode(cleaned.as_bytes())
+        .ok()?;
+    Some(base64::engine::general_purpose::URL_SAFE.encode(bytes))
+}
+
+/// `Fernet(key)`: accepts every key Python accepted (the crate alone refuses `+/`, whitespace and quotes).
+pub fn fernet_from_key(key: &str) -> Option<fernet::Fernet> {
+    fernet::Fernet::new(&python_b64_canonical(key.as_bytes())?)
+}
+
+/// `Fernet.decrypt(token)` without a TTL. The crate always refuses tokens dated more than 60 s ahead;
+/// Python checks that only when a TTL is given, so tokens written while a clock ran ahead stay readable.
+pub fn fernet_decrypt(f: &fernet::Fernet, token: &str) -> Option<Vec<u8>> {
+    use base64::Engine;
+    let token = python_b64_canonical(token.as_bytes())?;
+    let raw = base64::engine::general_purpose::URL_SAFE
+        .decode(&token)
+        .ok()?;
+    let stamped = u64::from_be_bytes(raw.get(1..9)?.try_into().ok()?);
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
+    f.decrypt_at_time(&token, None, now.max(stamped)).ok()
 }
 
 /// `encrypt_string`: empty stays empty.
@@ -59,9 +103,8 @@ pub fn decrypt_string(token: &str) -> Result<String> {
     if token.is_empty() {
         return Ok(String::new());
     }
-    let raw = fernet()?
-        .decrypt(token)
-        .map_err(|_| anyhow!("Encrypted secret could not be decrypted"))?;
+    let raw = fernet_decrypt(fernet()?, token)
+        .ok_or_else(|| anyhow!("Encrypted secret could not be decrypted"))?;
     String::from_utf8(raw).map_err(|_| anyhow!("Encrypted secret could not be decrypted"))
 }
 
@@ -70,7 +113,7 @@ pub fn ensure_encrypted(value: &str) -> Result<String> {
     if value.is_empty() {
         return Ok(String::new());
     }
-    if fernet()?.decrypt(value).is_ok() {
+    if fernet_decrypt(fernet()?, value).is_some() {
         return Ok(value.to_string());
     }
     encrypt_string(value)
@@ -214,6 +257,40 @@ pub fn totp_provisioning_uri(secret: &str, name: &str, issuer: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn keys_and_tokens_decode_like_cryptography() {
+        // A key from `openssl rand -base64 32` (`+/`), with a CRLF .env's `\r` or quotes: Python accepted all.
+        let key = fernet::Fernet::generate_key();
+        let std_alphabet = key.replace('-', "+").replace('_', "/");
+        for variant in [
+            key.clone(),
+            std_alphabet.clone(),
+            format!("{key}\r"),
+            format!("\"{key}\""),
+            format!(" {std_alphabet}\n"),
+        ] {
+            let f = fernet_from_key(&variant).expect("Python accepts this key");
+            let token = fernet::Fernet::new(&key).unwrap().encrypt(b"secret");
+            assert_eq!(fernet_decrypt(&f, &token).as_deref(), Some(&b"secret"[..]));
+        }
+        assert!(fernet_from_key("too-short").is_none());
+
+        // A token dated an hour ahead (a clock that ran fast): the crate refuses it, Python does not.
+        let f = fernet::Fernet::new(&key).unwrap();
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs();
+        let ahead = f.encrypt_at_time(b"later", now + 3600);
+        assert!(f.decrypt(&ahead).is_err());
+        assert_eq!(fernet_decrypt(&f, &ahead).as_deref(), Some(&b"later"[..]));
+        // Tampering still fails.
+        let mut bad = ahead.clone().into_bytes();
+        let i = bad.len() - 5;
+        bad[i] = if bad[i] == b'A' { b'B' } else { b'A' };
+        assert!(fernet_decrypt(&f, std::str::from_utf8(&bad).unwrap()).is_none());
+    }
 
     #[test]
     fn werkzeug_hashes_verify() {

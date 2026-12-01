@@ -128,7 +128,7 @@ pub async fn clear_cw_cache(app: &App) -> Outcome {
 
 fn token_timestamp(token: &str) -> Option<u64> {
     let raw = base64::engine::general_purpose::URL_SAFE
-        .decode(token)
+        .decode(crate::crypto::python_b64_canonical(token.as_bytes())?)
         .ok()?;
     if raw.len() < 9 {
         return None;
@@ -140,10 +140,9 @@ fn token_timestamp(token: &str) -> Option<u64> {
 /// keeping the original timestamp.
 fn rotate_token(new: &fernet::Fernet, old: &fernet::Fernet, token: &str) -> Result<String> {
     let ts = token_timestamp(token).ok_or_else(|| anyhow!("InvalidToken"))?;
-    let plain = new
-        .decrypt(token)
-        .or_else(|_| old.decrypt(token))
-        .map_err(|_| anyhow!("InvalidToken"))?;
+    let plain = crate::crypto::fernet_decrypt(new, token)
+        .or_else(|| crate::crypto::fernet_decrypt(old, token))
+        .ok_or_else(|| anyhow!("InvalidToken"))?;
     Ok(new.encrypt_at_time(&plain, ts))
 }
 
@@ -164,7 +163,7 @@ pub async fn rotate_encryption_key(app: &App) -> Outcome {
             "Set OLD_ENCRYPTION_KEY to the key the stored secrets were encrypted with.".into(),
         );
     };
-    let Some(old) = fernet::Fernet::new(old_key.trim()) else {
+    let Some(old) = crate::crypto::fernet_from_key(&old_key) else {
         return usage("OLD_ENCRYPTION_KEY is not a valid Fernet key: Fernet key must be 32 url-safe base64-encoded bytes.".into());
     };
     let new = match crate::crypto::fernet() {
