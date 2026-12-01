@@ -109,10 +109,9 @@ pub fn parse_limit(s: &str) -> Option<Limit> {
 
 fn rejection_limit() -> Limit {
     let raw = std::env::var("WEBHOOK_REJECTION_LIMIT").unwrap_or_default();
-    let raw = if raw.trim().is_empty() {
-        "30 per minute".to_string()
-    } else {
-        raw.trim().to_string()
+    let raw = match crate::pystr::strip(&raw) {
+        "" => "30 per minute".to_string(),
+        r => r.to_string(),
     };
     parse_limit(&raw).unwrap_or(Limit::per(30, "minute"))
 }

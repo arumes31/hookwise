@@ -203,7 +203,7 @@ async fn import_endpoint(cx: &mut Ctx) -> Result<Resp> {
         .filter(|v| crate::pyjson::truthy(v))
         .map(py_str)
         .unwrap_or_default();
-    let name = raw_name.trim().to_string();
+    let name = crate::pystr::strip(&raw_name).to_string();
     if name.is_empty() || name.chars().count() > 100 {
         return Ok(error("Invalid name in the file."));
     }
@@ -220,7 +220,7 @@ async fn import_endpoint(cx: &mut Ctx) -> Result<Resp> {
                 _ => return Ok(error(&format!("Invalid value for {key}."))),
             },
             Kind::Int => match value {
-                Json::Number(n) if !n.to_string().contains(['.', 'e', 'E']) => {
+                Json::Number(n) if !crate::pyjson::is_float(n) => {
                     // A Python int beyond int8 fails at the INSERT as well (500).
                     V::I(Some(
                         n.to_string()

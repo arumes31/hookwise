@@ -145,6 +145,12 @@ pub(super) async fn insert_config(tx: &mut PgConnection, f: &Fields) -> Result<(
     Ok(())
 }
 
+fn changed_fields(f: Fields, rec: &Rec) -> Fields {
+    f.into_iter()
+        .filter(|(k, v)| !v.same_as(rec.get(k)))
+        .collect()
+}
+
 async fn update_config(tx: &mut PgConnection, id: &str, f: &Fields) -> Result<()> {
     let sets: Vec<String> = f
         .keys()
@@ -246,7 +252,7 @@ const TAG_ERROR: &str =
 fn tag_names(raw: Option<&str>) -> std::result::Result<Vec<String>, &'static str> {
     let mut names: Vec<String> = Vec::new();
     for part in raw.unwrap_or("").split(',') {
-        let p = part.trim();
+        let p = crate::pystr::strip(part);
         if !p.is_empty() && !names.iter().any(|n| n == p) {
             names.push(p.to_string());
         }
@@ -266,7 +272,7 @@ fn tag_names(raw: Option<&str>) -> std::result::Result<Vec<String>, &'static str
 /// `_get_int_form_value`.
 fn form_int(cx: &mut Ctx, key: &str, default: i64, min: i64, max: i64) -> i64 {
     match cx.form_get(key) {
-        Some(v) if !v.trim().is_empty() => {
+        Some(v) if !crate::pystr::strip(&v).is_empty() => {
             crate::pyint::parse_i64(&v).map_or(default, |n| n.clamp(min, max))
         }
         _ => default,
@@ -545,9 +551,10 @@ async fn edit_endpoint(cx: &mut Ctx) -> Result<Resp> {
         Err(e) => return form_page(cx, 400, Some(&rec), Some(e.into())).await,
     };
     let mut tx = cx.app.db.begin().await?;
-    // SQLAlchemy only writes the row when an attribute changed.
-    if f.iter().any(|(k, v)| !v.same_as(rec.get(k))) {
-        update_config(&mut tx, &id, &f).await?;
+    // SQLAlchemy writes only the attributes that changed, and no UPDATE when none did.
+    let changed = changed_fields(f, &rec);
+    if !changed.is_empty() {
+        update_config(&mut tx, &id, &changed).await?;
     }
     let current = tags_of(&mut *tx, &id).await?;
     save_tags(&mut tx, &id, &names, &current).await?;
@@ -594,8 +601,7 @@ pub(super) fn request_json(cx: &Ctx) -> Result<std::result::Result<Json, Resp>> 
             "Did not attempt to load JSON data because the request Content-Type was not &#39;application/json&#39;.",
         )));
     }
-    let text = std::str::from_utf8(&cx.body).map_err(|_| Fail::Abort(400))?;
-    crate::pyjson::loads(text)
+    crate::pyjson::loads_bytes(&cx.body)
         .map(Ok)
         .map_err(|_| Fail::Abort(400))
 }
@@ -615,7 +621,7 @@ fn py_type(v: &Json) -> &'static str {
     match v {
         Json::Null => "NoneType",
         Json::Bool(_) => "bool",
-        Json::Number(n) if n.to_string().contains(['.', 'e', 'E']) => "float",
+        Json::Number(n) if crate::pyjson::is_float(n) => "float",
         Json::Number(_) => "int",
         Json::String(_) => "str",
         Json::Array(_) => "list",
@@ -812,7 +818,7 @@ async fn quick_update_endpoint(cx: &mut Ctx) -> Result<Resp> {
     if field_name == "name" {
         let text = match &value {
             v if !crate::pyjson::truthy(v) => String::new(),
-            Json::String(s) => s.trim().to_string(),
+            Json::String(s) => crate::pystr::strip(s).to_string(),
             v => {
                 return Err(Fail::Error(anyhow::anyhow!(
                     "'{}' object has no attribute 'strip'",
@@ -1018,6 +1024,33 @@ async fn get_endpoint_token(cx: &mut Ctx) -> Result<Resp> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn edit_writes_only_changed_columns() {
+        let rec = Rec(IndexMap::from([
+            ("name".to_string(), Cell::Str("a".into())),
+            ("board".to_string(), Cell::Null),
+            ("timeout_hours".to_string(), Cell::Int(24)),
+            ("is_enabled".to_string(), Cell::Bool(true)),
+        ]));
+        let f: Fields = IndexMap::from([
+            ("name", V::S(Some("b".into()))),
+            ("board", V::S(None)),
+            ("timeout_hours", V::I(Some(24))),
+            ("is_enabled", V::B(false)),
+        ]);
+        let keys: Vec<&str> = changed_fields(f, &rec).keys().copied().collect();
+        assert_eq!(keys, ["name", "is_enabled"]);
+    }
+
+    #[test]
+    fn tags_strip_like_python() {
+        // Python's str.strip() also removes \x1c-\x1f, which Rust's trim() keeps.
+        assert_eq!(
+            tag_names(Some("\x1fa ,a, b\x1c")),
+            Ok(vec!["a".to_string(), "b".to_string()])
+        );
+    }
 
     #[test]
     fn python_int_parsing() {
