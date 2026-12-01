@@ -388,10 +388,7 @@ pub async fn submit_feedback(cx: &mut Ctx) -> Result<Resp> {
             "Did not attempt to load JSON data because the request Content-Type was not &#39;application/json&#39;.",
         ));
     }
-    let data = std::str::from_utf8(&cx.body)
-        .ok()
-        .and_then(|t| crate::pyjson::loads(t).ok())
-        .ok_or(Fail::Abort(400))?;
+    let data = crate::pyjson::loads_bytes(&cx.body).map_err(|_| Fail::Abort(400))?;
     let Json::Object(data) = data else {
         return Err(Fail::Error(anyhow::anyhow!(
             "feedback body has no attribute 'get'"

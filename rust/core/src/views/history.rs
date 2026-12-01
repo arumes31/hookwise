@@ -733,8 +733,9 @@ fn request_json(cx: &Ctx) -> Result<std::result::Result<Json, Resp>> {
             "Did not attempt to load JSON data because the request Content-Type was not &#39;application/json&#39;.",
         )));
     }
-    let text = std::str::from_utf8(&cx.body).map_err(|_| Fail::Abort(400))?;
-    pyjson::loads(text).map(Ok).map_err(|_| Fail::Abort(400))
+    pyjson::loads_bytes(&cx.body)
+        .map(Ok)
+        .map_err(|_| Fail::Abort(400))
 }
 
 pub async fn bulk_delete_logs(cx: &mut Ctx) -> Result<Resp> {

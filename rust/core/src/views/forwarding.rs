@@ -572,7 +572,7 @@ async fn sample_payload(cx: &Ctx, hook: &Hook) -> Result<Json> {
 
 /// `json.loads(raw, parse_constant=reject)`: NaN/Infinity are refused like invalid JSON.
 fn load_json(raw: &str) -> Option<Json> {
-    pyjson::loads(raw).ok()
+    pyjson::loads_without_constants(raw).ok()
 }
 
 enum History {

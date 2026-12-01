@@ -218,9 +218,187 @@ pub fn float_repr(f: f64) -> String {
     format!("{sign}{s}")
 }
 
-/// `json.loads` for text Python would accept (NaN/Infinity are rare enough to refuse).
+/// Deepest nesting `loads` accepts. Python's json is bounded by its C stack (20000 levels pass on
+/// 3.14, 100000 raise RecursionError); the recursive helpers here (dumps, masking, jsonpath, Drop)
+/// run on 2 MiB tokio stacks: a debug build overflowed there between 500 and 700 levels (parse,
+/// dumps, mask_secrets, jsonpath `$..`, minijinja), so the cap keeps 2x headroom and is still far
+/// above real payloads (serde's own default is 128).
+pub const MAX_DEPTH: usize = 256;
+
+const SPECIALS: [&str; 3] = ["-Infinity", "Infinity", "NaN"];
+
+fn custom(msg: &str) -> serde_json::Error {
+    <serde_json::Error as serde::de::Error>::custom(msg)
+}
+
+/// `json.loads(str)`: also NaN, Infinity and -Infinity outside strings (kept as numbers with that
+/// text, which `number` writes back as Python does). Lone surrogate escapes ("\ud800") cannot live
+/// in a Rust String and stay refused, as does nesting deeper than MAX_DEPTH.
 pub fn loads(text: &str) -> Result<Value, serde_json::Error> {
-    serde_json::from_str(text)
+    let (depth, specials) = scan(text);
+    if depth > MAX_DEPTH {
+        return Err(custom("JSON nested too deeply"));
+    }
+    if specials.is_empty() {
+        return parse(text);
+    }
+    // Swap each bare token for a string no document contains, parse, and swap back.
+    let nonce = format!("\u{0}{}", uuid::Uuid::new_v4().simple());
+    let mut rewritten = String::with_capacity(text.len() + specials.len() * 48);
+    let mut last = 0;
+    for (at, tok) in &specials {
+        rewritten.push_str(&text[last..*at]);
+        rewritten.push_str(&format!("\"\\u0000{}{tok}\"", &nonce[1..]));
+        last = at + tok.len();
+    }
+    rewritten.push_str(&text[last..]);
+    let Ok(mut v) = parse(&rewritten) else {
+        return parse(text); // the error (and its position) of the original text
+    };
+    restore_specials(&mut v, &nonce);
+    Ok(v)
+}
+
+/// `json.loads(text, parse_constant=reject)`: NaN, Infinity and -Infinity refused like invalid JSON
+/// (1e400 still loads: it is a float literal, not a constant).
+pub fn loads_without_constants(text: &str) -> Result<Value, serde_json::Error> {
+    let (depth, specials) = scan(text);
+    if depth > MAX_DEPTH || !specials.is_empty() {
+        return Err(custom("JSON constant or nesting refused"));
+    }
+    parse(text)
+}
+
+/// The deepest `[`/`{` nesting and the bare NaN/Infinity tokens (byte offset, token) outside strings.
+fn scan(text: &str) -> (usize, Vec<(usize, &'static str)>) {
+    let b = text.as_bytes();
+    let (mut i, mut depth, mut max) = (0, 0usize, 0usize);
+    let mut specials = Vec::new();
+    while i < b.len() {
+        match b[i] {
+            b'"' => {
+                i += 1;
+                while i < b.len() && b[i] != b'"' {
+                    i += if b[i] == b'\\' { 2 } else { 1 };
+                }
+            }
+            b'[' | b'{' => {
+                depth += 1;
+                max = max.max(depth);
+            }
+            b']' | b'}' => depth = depth.saturating_sub(1),
+            b'-' | b'I' | b'N' => {
+                if let Some(tok) = SPECIALS
+                    .into_iter()
+                    .find(|t| b[i..].starts_with(t.as_bytes()))
+                {
+                    specials.push((i, tok));
+                    i += tok.len() - 1;
+                }
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    (max, specials)
+}
+
+fn parse(text: &str) -> Result<Value, serde_json::Error> {
+    let mut de = serde_json::Deserializer::from_str(text);
+    de.disable_recursion_limit(); // scan() already bounded the depth
+    let v = serde::Deserialize::deserialize(&mut de)?;
+    de.end()?;
+    Ok(v)
+}
+
+fn restore_specials(v: &mut Value, nonce: &str) {
+    match v {
+        Value::String(s) => {
+            if let Some(tok) = s.strip_prefix(nonce).filter(|t| SPECIALS.contains(t)) {
+                *v = Value::Number(Number::from_string_unchecked(tok.to_string()));
+            }
+        }
+        Value::Array(items) => items.iter_mut().for_each(|i| restore_specials(i, nonce)),
+        Value::Object(m) => m.values_mut().for_each(|i| restore_specials(i, nonce)),
+        _ => {}
+    }
+}
+
+/// `json.loads(bytes)` (what Flask's `request.get_json` runs): the encoding `json.detect_encoding`
+/// picks (UTF-8/16/32 BOMs, else UTF-16/32 by the NUL pattern of the first bytes, else UTF-8).
+pub fn loads_bytes(b: &[u8]) -> Result<Value, serde_json::Error> {
+    let text = decode_json_bytes(b).ok_or_else(|| custom("JSON bytes are not valid text"))?;
+    loads(&text)
+}
+
+fn decode_json_bytes(b: &[u8]) -> Option<std::borrow::Cow<'_, str>> {
+    fn utf16(b: &[u8], be: bool) -> Option<String> {
+        let (pairs, rest) = b.as_chunks::<2>();
+        if !rest.is_empty() {
+            return None; // "truncated data"
+        }
+        let units = pairs.iter().map(|&p| {
+            if be {
+                u16::from_be_bytes(p)
+            } else {
+                u16::from_le_bytes(p)
+            }
+        });
+        char::decode_utf16(units).collect::<Result<_, _>>().ok()
+    }
+    fn utf32(b: &[u8], be: bool) -> Option<String> {
+        let (quads, rest) = b.as_chunks::<4>();
+        if !rest.is_empty() {
+            return None;
+        }
+        quads
+            .iter()
+            .map(|&q| {
+                char::from_u32(if be {
+                    u32::from_be_bytes(q)
+                } else {
+                    u32::from_le_bytes(q)
+                })
+            })
+            .collect()
+    }
+    fn utf8(b: &[u8]) -> Option<std::borrow::Cow<'_, str>> {
+        std::str::from_utf8(b).ok().map(std::borrow::Cow::Borrowed)
+    }
+    match b {
+        [0, 0, 0xFE, 0xFF, rest @ ..] => utf32(rest, true).map(Into::into),
+        [0xFF, 0xFE, 0, 0, rest @ ..] => utf32(rest, false).map(Into::into),
+        [0xFE, 0xFF, rest @ ..] => utf16(rest, true).map(Into::into),
+        [0xFF, 0xFE, rest @ ..] => utf16(rest, false).map(Into::into),
+        [0xEF, 0xBB, 0xBF, rest @ ..] => utf8(rest),
+        [0, b1, _, _, ..] if *b1 != 0 => utf16(b, true).map(Into::into),
+        [0, _, _, _, ..] => utf32(b, true).map(Into::into),
+        [_, 0, b2, b3, ..] if *b2 != 0 || *b3 != 0 => utf16(b, false).map(Into::into),
+        [_, 0, _, _, ..] => utf32(b, false).map(Into::into),
+        [0, _] => utf16(b, true).map(Into::into),
+        [_, 0] => utf16(b, false).map(Into::into),
+        _ => utf8(b),
+    }
+}
+
+/// Whether Python's `json.loads` made this number a float (NaN and the infinities included).
+pub fn is_float(n: &Number) -> bool {
+    n.to_string().contains(['.', 'e', 'E', 'I', 'N'])
+}
+
+/// The first NaN or infinity in `v` as Python reprs it (`nan`, `inf`, `-inf`): what makes
+/// `json.dumps(v, allow_nan=False)` (requests' `json=`) raise.
+pub fn first_non_finite(v: &Value) -> Option<String> {
+    match v {
+        Value::Number(n) => n
+            .to_string()
+            .parse::<f64>()
+            .is_ok_and(|f| !f.is_finite())
+            .then(|| py_repr(v)),
+        Value::Array(items) => items.iter().find_map(first_non_finite),
+        Value::Object(m) => m.values().find_map(first_non_finite),
+        _ => None,
+    }
 }
 
 /// Python `str()` of a value `json.loads` produced.
@@ -263,7 +441,8 @@ pub fn truthy(v: &Value) -> bool {
     match v {
         Value::Null => false,
         Value::Bool(b) => *b,
-        Value::Number(n) => n.as_f64().is_some_and(|f| f != 0.0),
+        // Python floats: NaN and 1e400 (inf) are truthy, 1e-400 is 0.0.
+        Value::Number(n) => n.to_string().parse::<f64>() != Ok(0.0),
         Value::String(s) => !s.is_empty(),
         Value::Array(a) => !a.is_empty(),
         Value::Object(m) => !m.is_empty(),
@@ -291,6 +470,108 @@ mod tests {
         ] {
             assert_eq!(float_repr(f), want, "{f}");
         }
+    }
+
+    #[test]
+    fn loads_accepts_python_constants() {
+        // Python: json.dumps(json.loads(src))
+        for (src, want) in [
+            ("[NaN, Infinity, -Infinity]", "[NaN, Infinity, -Infinity]"),
+            (" NaN ", "NaN"),
+            (
+                r#"{"k": "NaN", "v": NaN, "s": "a\"NaN"}"#,
+                r#"{"k": "NaN", "v": NaN, "s": "a\"NaN"}"#,
+            ),
+            ("[-Infinity,NaN]", "[-Infinity, NaN]"),
+            ("1e400", "Infinity"),
+        ] {
+            assert_eq!(dumps(&loads(src).unwrap(), DUMPS), want, "{src}");
+        }
+        for bad in [
+            "-NaN",
+            "[NaN1]",
+            "NaNx",
+            "nan",
+            "[Infinity",
+            "- Infinity",
+            "\u{feff}[1]",
+        ] {
+            assert!(loads(bad).is_err(), "{bad}");
+        }
+        let v = loads("[NaN, -Infinity, 1e-400, 0]").unwrap();
+        assert_eq!(py_repr(&v), "[nan, -inf, 0.0, 0]");
+        let flags: Vec<bool> = v.as_array().unwrap().iter().map(truthy).collect();
+        assert_eq!(flags, [true, true, false, false]);
+        assert_eq!(first_non_finite(&v).as_deref(), Some("nan"));
+        assert_eq!(first_non_finite(&json!({"a": [1, 2.5]})), None);
+        let Value::Number(n) = &v[0] else { panic!() };
+        assert!(is_float(n));
+        assert!(loads_without_constants("[NaN]").is_err());
+        assert_eq!(
+            loads_without_constants(r#"{"a": "NaN", "b": 1e400}"#)
+                .map(|v| dumps(&v, DUMPS))
+                .ok(),
+            Some(r#"{"a": "NaN", "b": Infinity}"#.into())
+        );
+        // Lone surrogates cannot be held by a Rust String (Python keeps them): still refused.
+        assert!(loads(r#""\ud800""#).is_err());
+    }
+
+    #[test]
+    fn loads_depth_and_bytes_like_python() {
+        let nest = |d: usize| format!("{}{}", "[".repeat(d), "]".repeat(d));
+        let deep = loads(&nest(MAX_DEPTH)).expect("well past serde's 128");
+        assert_eq!(dumps(&deep, COMPACT).len(), 2 * MAX_DEPTH);
+        assert!(loads(&nest(MAX_DEPTH + 1)).is_err());
+        let enc16 = |s: &str, be: bool| -> Vec<u8> {
+            s.encode_utf16()
+                .flat_map(|u| if be { u.to_be_bytes() } else { u.to_le_bytes() })
+                .collect()
+        };
+        let enc32 = |s: &str, be: bool| -> Vec<u8> {
+            s.chars()
+                .flat_map(|c| {
+                    if be {
+                        (c as u32).to_be_bytes()
+                    } else {
+                        (c as u32).to_le_bytes()
+                    }
+                })
+                .collect()
+        };
+        let doc = r#"["é", NaN]"#;
+        let cat = |a: &[u8], b: Vec<u8>| [a, &b[..]].concat();
+        // Python: json.loads(bytes) for each encoding json.detect_encoding recognises.
+        for (bytes, ok) in [
+            (doc.as_bytes().to_vec(), true),
+            (cat(b"\xef\xbb\xbf", doc.as_bytes().to_vec()), true),
+            (cat(b"\xfe\xff", enc16(doc, true)), true),
+            (cat(b"\xff\xfe", enc16(doc, false)), true),
+            (enc16(doc, true), true),
+            (enc16(doc, false), true),
+            (cat(b"\x00\x00\xfe\xff", enc32(doc, true)), true),
+            (cat(b"\xff\xfe\x00\x00", enc32(doc, false)), true),
+            (enc32(doc, true), true),
+            (enc32(doc, false), true),
+            (b"\x001".to_vec(), true),
+            (b"1\x00".to_vec(), true),
+            (b"\xef\xbb\xbf\xef\xbb\xbf[1]".to_vec(), false),
+            (b"\xff".to_vec(), false),
+            (cat(b"\xff\xfe", b"1\x00\x00".to_vec()), false), // truncated UTF-16
+            (b"\"\xed\xa0\x80\"".to_vec(), false),            // surrogatepass in Python
+            (b"".to_vec(), false),
+        ] {
+            let got = loads_bytes(&bytes);
+            assert_eq!(got.is_ok(), ok, "{bytes:?}");
+            if ok && bytes.len() > 2 {
+                assert_eq!(
+                    dumps(&got.unwrap(), DUMPS),
+                    "[\"\\u00e9\", NaN]",
+                    "{bytes:?}"
+                );
+            }
+        }
+        assert_eq!(loads_bytes(b"\x001").unwrap(), json!(1));
     }
 
     #[test]
