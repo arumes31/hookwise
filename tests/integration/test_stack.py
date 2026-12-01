@@ -74,7 +74,9 @@ def test_stale_alert_outcomes_are_recorded_across_the_stack() -> None:
         f"DELETE FROM webhook_config WHERE name IN ({names});"
     )
     token = secrets.token_urlsafe(32)
-    ids = {name: _create_endpoint(name, company, token) for name, company in ((rejected, "UNKNOWN-CO"), (accepted, "ACME"))}
+    ids = {
+        name: _create_endpoint(name, company, token) for name, company in ((rejected, "UNKNOWN-CO"), (accepted, "ACME"))
+    }
 
     # A real heartbeat through ingress, the outbox and the worker.
     request = urllib.request.Request(
@@ -117,7 +119,11 @@ def test_stale_alert_outcomes_are_recorded_across_the_stack() -> None:
 
     sent = json.loads(
         compose(
-            "exec", "-T", "cw-mock", "python", "-c",
+            "exec",
+            "-T",
+            "cw-mock",
+            "python",
+            "-c",
             "import urllib.request; print(urllib.request.urlopen('http://localhost:8080/__requests').read().decode())",
         )
     )

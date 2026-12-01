@@ -50,8 +50,19 @@ def compose(*args: str, stdin: str | None = None) -> str:
 def sql(statement: str) -> Any:
     """Run SQL in the postgres service; a final SELECT's single value is returned JSON-decoded."""
     out = compose(
-        "exec", "-T", "postgres", "psql", "-U", "hookwise", "-d", "hookwise",
-        "-v", "ON_ERROR_STOP=1", "-q", "-At", stdin=statement,
+        "exec",
+        "-T",
+        "postgres",
+        "psql",
+        "-U",
+        "hookwise",
+        "-d",
+        "hookwise",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q",
+        "-At",
+        stdin=statement,
     ).strip()
     last = out.splitlines()[-1] if out else ""
     return json.loads(last) if last else None
@@ -103,7 +114,11 @@ def task_backend() -> str:
     if backend == "auto":
         probe = subprocess.run(
             [*COMPOSE, "exec", "-T", "hookwise-worker", "sh", "-c", "command -v celery"],
-            capture_output=True, text=True, cwd=ROOT, check=False, timeout=60,
+            capture_output=True,
+            text=True,
+            cwd=ROOT,
+            check=False,
+            timeout=60,
         )
         backend = "celery" if probe.returncode == 0 else "rust"
     assert backend in {"celery", "rust"}, f"unknown HOOKWISE_IT_TASK_BACKEND {backend!r}"
