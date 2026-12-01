@@ -1,7 +1,7 @@
 # HookWise itself is a Rust binary (rust/app, rust/core). Python remains only for the browser and
 # full-stack suite in tests/integration and the image smoke script in .github/scripts; this file
-# pins their tools. tests/integration/requirements.txt is the hash-locked install set (it still
-# carries pins of the former Python app until it is next recompiled with the command in its header).
+# pins their tools. tests/integration/requirements.txt is the hash-locked install set, compiled from
+# the `integration` group with the command in its header.
 
 [project]
 name = "hookwise-integration-tests"
