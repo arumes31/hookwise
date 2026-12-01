@@ -36,6 +36,7 @@ $COMPOSE run --rm -T --no-deps hookwise-migrate hookwise check-regexes \
   || { say "some stored regexes do not compile under PCRE2; rewrite them (listed above) and run again. Nothing changed."; exit 1; }
 OLD_IMAGE=$(docker inspect -f '{{.Config.Image}}' "$($COMPOSE ps -aq hookwise-proxy | head -n1)")
 sample=$(mktemp)
+trap 'rm -f "$sample"' EXIT  # holds patterns and payload values
 HOOKWISE_IMAGE="$OLD_IMAGE" $COMPOSE run --rm -T --no-deps hookwise-migrate python - \
   < "$(dirname "$0")/cutover_regex_sample.py" > "$sample" \
   || { say "could not evaluate the rules with the Python release ($OLD_IMAGE). Nothing changed."; exit 1; }
