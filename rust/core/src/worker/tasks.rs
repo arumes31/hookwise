@@ -11,10 +11,12 @@ use super::{Outcome, TaskErr};
 use crate::app::App;
 use crate::cw;
 use crate::db::Cell;
-use crate::jsonpath::{self, py_str, truthy};
+use crate::jsonpath;
 use crate::live::{log_to_web, mask_secrets};
 use crate::metrics::{log_psa_task, log_webhook_processed};
-use crate::processing::{self, cipp, configuration, defender, routing};
+use crate::processing::{self, cipp, configuration, defender};
+use crate::pyjson::{py_str, truthy};
+use crate::routing;
 
 pub const CACHE_PREFIX: &str = "hookwise_ticket:";
 pub const CACHE_TTL: u64 = 3600 * 24;
@@ -61,18 +63,18 @@ pub fn sanitize_error(message: &str) -> String {
                         j += 3;
                     }
                     let label_end = j;
-                    while j < cs.len() && processing::py_isspace(cs[j]) {
+                    while j < cs.len() && crate::pystr::isspace(cs[j]) {
                         j += 1;
                     }
                     if j < cs.len() && matches!(cs[j], ':' | '=') {
                         let sep = cs[j];
                         let mut k = j + 1;
-                        while k < cs.len() && processing::py_isspace(cs[k]) {
+                        while k < cs.len() && crate::pystr::isspace(cs[k]) {
                             k += 1;
                         }
                         let vstart = k;
                         while k < cs.len()
-                            && !processing::py_isspace(cs[k])
+                            && !crate::pystr::isspace(cs[k])
                             && !matches!(cs[k], ',' | ';')
                         {
                             k += 1;
@@ -724,7 +726,7 @@ fn global_mapping_for_tenant(
         return None;
     }
     let wild = |t: &str| t.contains('*') || t.contains('?');
-    let company = |c: &Option<String>| processing::py_strip(c.as_deref().unwrap_or(""));
+    let company = |c: &Option<String>| crate::pystr::strip(c.as_deref().unwrap_or("")).to_string();
     let exact: Vec<&(Option<String>, Option<String>)> = mappings
         .iter()
         .filter(|(t, _)| {
@@ -1194,12 +1196,14 @@ async fn handle_body(
         trigger_field: s.str(c, "trigger_field"),
         open_value: s.str(c, "open_value"),
         close_value: s.str(c, "close_value"),
-        ticket_prefix: ticket_prefix
-            .clone()
-            .filter(|p| !p.is_empty())
-            .unwrap_or_else(|| {
-                std::env::var("CW_TICKET_PREFIX").unwrap_or_else(|_| "Alert:".into())
-            }),
+        ticket_prefix: Some(
+            ticket_prefix
+                .clone()
+                .filter(|p| !p.is_empty())
+                .unwrap_or_else(|| {
+                    std::env::var("CW_TICKET_PREFIX").unwrap_or_else(|_| "Alert:".into())
+                }),
+        ),
     };
 
     resolve_timeout_alert(s, app, client, c).await?;
@@ -1246,7 +1250,7 @@ async fn handle_body(
         }
     }
 
-    let decision = routing::evaluate(data, &routing_config);
+    let decision = routing::evaluate_routing(data, &routing_config);
     let mapped = decision.values.clone();
     let mapped_description = mapped.get("description").cloned();
     let mapped_customer = mapped.get("customer_id").cloned();
@@ -1296,14 +1300,14 @@ async fn handle_body(
         }
     }
 
-    let monitor_name = processing::resolve_monitor_name(data);
+    let monitor_name = crate::routing::resolve_monitor_name(data);
     let msg = processing::get(data, "msg").cloned().unwrap_or_else(|| {
         processing::get(data, "message")
             .cloned()
             .unwrap_or(json!("No message"))
     });
     let alert_type = decision.alert_type;
-    let prefix = routing_config.ticket_prefix.clone();
+    let prefix = routing_config.ticket_prefix.clone().unwrap_or_default();
     let mut summary = decision.summary.clone();
     if let Some(rm) = summary_remove.filter(|r| !r.is_empty()) {
         for part in rm.split(',') {
@@ -1347,7 +1351,7 @@ async fn handle_body(
     if summary.chars().count() > 99 {
         summary = format!("{}...", summary.chars().take(96).collect::<String>());
     }
-    if processing::py_strip(&summary).is_empty() {
+    if crate::pystr::strip(&summary).is_empty() {
         summary = if prefix.is_empty() {
             "Summary unavailable".into()
         } else {
@@ -1406,7 +1410,7 @@ async fn handle_body(
             .map(Json::String);
     }
     let company: Option<String> = company
-        .map(|c| processing::py_strip(&py_str(&c)))
+        .map(|c| crate::pystr::strip(&py_str(&c)).to_string())
         .filter(|c| !c.is_empty());
 
     if let Some(d) = delta {

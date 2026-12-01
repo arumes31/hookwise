@@ -1,63 +1,19 @@
 //! Webhook processing services shared by the worker and the diagnostics views:
-//! routing (services/routing.py), CIPP formatting and filtering (utils.py), configuration
+//! CIPP formatting and filtering (utils.py), configuration
 //! matching, CIPP Defender correlation, stale-monitor rules, maintenance windows, the LLM call.
 
 pub mod cipp;
 pub mod configuration;
 pub mod defender;
-pub mod routing;
 
 use chrono::{DateTime, Datelike, NaiveTime, Utc};
 use serde_json::{Value as Json, json};
 
-use crate::jsonpath::py_str;
-
-/// Python `str.isspace()` for one character.
-pub fn py_isspace(c: char) -> bool {
-    matches!(c, '\t'..='\r' | '\x1c'..='\x1f' | ' ' | '\u{85}' | '\u{a0}' | '\u{1680}' | '\u{2000}'..='\u{200a}' | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}')
-}
-
-/// Python `str.strip()`.
-pub fn py_strip(s: &str) -> String {
-    s.trim_matches(py_isspace).to_string()
-}
-
-/// Python `str.split()` (no argument).
-pub fn py_split_ws(s: &str) -> Vec<&str> {
-    s.split(py_isspace).filter(|t| !t.is_empty()).collect()
-}
-
-/// Python `str.casefold()` (lowercase plus the common full foldings).
-pub fn casefold(s: &str) -> String {
-    s.chars()
-        .flat_map(|c| match c {
-            'ß' => "ss".chars().collect::<Vec<_>>(),
-            'ς' => vec!['σ'],
-            c => c.to_lowercase().collect(),
-        })
-        .collect()
-}
+use crate::pystr::{casefold, isspace, strip};
 
 /// `dict.get(key, default)` on a JSON object.
 pub fn get<'a>(v: &'a Json, k: &str) -> Option<&'a Json> {
     v.as_object().and_then(|m| m.get(k))
-}
-
-/// `resolve_monitor_name(data)`.
-pub fn resolve_monitor_name(data: &Json) -> String {
-    match get(data, "monitor") {
-        Some(Json::Object(m)) => {
-            if let Some(n) = m.get("name").filter(|n| crate::jsonpath::truthy(n)) {
-                return py_str(n);
-            }
-        }
-        Some(Json::String(s)) if !s.is_empty() => return s.clone(),
-        _ => {}
-    }
-    match get(data, "title") {
-        Some(t) => py_str(t),
-        None => get(data, "name").map_or_else(|| "Unknown Source".to_string(), py_str),
-    }
 }
 
 /// `is_in_maintenance(config)` for the stored `maintenance_windows` JSON.
@@ -93,8 +49,8 @@ pub fn is_in_maintenance_at(raw: Option<&str>, now: DateTime<Utc>) -> bool {
 fn window_active(w: &Json, now: DateTime<Utc>) -> Option<bool> {
     let m = w.as_object()?;
     let w_type = m.get("type").cloned().unwrap_or(json!("once"));
-    let start = m.get("start").filter(|v| crate::jsonpath::truthy(v));
-    let end = m.get("end").filter(|v| crate::jsonpath::truthy(v));
+    let start = m.get("start").filter(|v| crate::pyjson::truthy(v));
+    let end = m.get("end").filter(|v| crate::pyjson::truthy(v));
     let (Some(start), Some(end)) = (start, end) else {
         return Some(false);
     };
@@ -247,7 +203,7 @@ pub async fn call_llm(prompt: &str, system_prompt: Option<&str>) -> Option<Strin
     // `.get("response", "").strip()`: a non-string response raises (logged, None).
     match v.as_object()?.get("response") {
         None => Some(String::new()),
-        Some(Json::String(s)) => Some(py_strip(s)),
+        Some(Json::String(s)) => Some(strip(s).to_string()),
         Some(_) => None,
     }
 }
@@ -255,7 +211,7 @@ pub async fn call_llm(prompt: &str, system_prompt: Option<&str>) -> Option<Strin
 /// `normalize_tenant_match_value(value)` (services/tenant_mappings.py).
 pub fn normalize_tenant(value: &str) -> String {
     use unicode_normalization::UnicodeNormalization;
-    let normalized = py_strip(&value.nfkc().collect::<String>());
+    let normalized = strip(&value.nfkc().collect::<String>()).to_string();
     if normalized.is_empty() {
         return String::new();
     }
@@ -264,7 +220,7 @@ pub fn normalize_tenant(value: &str) -> String {
         if let Some(h) = crate::pyurl::urlsplit(&n).hostname() {
             n = h;
         }
-    } else if n.matches('@').count() == 1 && !n.chars().any(py_isspace) {
+    } else if n.matches('@').count() == 1 && !n.chars().any(isspace) {
         let (local, domain) = n.rsplit_once('@').expect("one @");
         if !local.is_empty() && !domain.is_empty() && !domain.contains(['/', '?', '#']) {
             n = domain.to_string();
@@ -315,6 +271,7 @@ pub fn fnmatchcase(name: &str, pattern: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::routing::resolve_monitor_name;
 
     #[test]
     fn helpers_match_python() {

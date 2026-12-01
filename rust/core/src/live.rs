@@ -54,7 +54,7 @@ pub async fn log_to_web(
             Ok(v) => mask_secrets(&v),
             Err(_) => json!({"raw": "[Redacted] Data could not be parsed safely."}),
         },
-        Some(v) if crate::rbac::truthy(v) => mask_secrets(v),
+        Some(v) if crate::pyjson::truthy(v) => mask_secrets(v),
         Some(_) => Json::Null,
     };
     let event = json!({

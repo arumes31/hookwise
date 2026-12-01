@@ -2,8 +2,9 @@
 
 use serde_json::{Map, Value as Json};
 
-use super::{casefold, fnmatchcase, get, py_strip};
-use crate::jsonpath::py_str;
+use super::{fnmatchcase, get};
+use crate::pyjson::py_str;
+use crate::pystr::{casefold, splitlines, strip};
 
 pub const APP_CERTIFICATE_EXCLUDE_REDIS_KEY: &str = "hookwise_cipp_app_certificate_exclude_names";
 const APP_CERTIFICATE_EXPIRY_COMMAND: &str = "Get-CIPPAlertAppCertificateExpiry";
@@ -71,36 +72,12 @@ const APPLICATION_FIELDS: [&str; 9] = [
     "Tenant",
 ];
 
-/// Python `str.splitlines()`.
-pub fn splitlines(s: &str) -> Vec<String> {
-    let mut out = Vec::new();
-    let mut cur = String::new();
-    let mut chars = s.chars().peekable();
-    while let Some(c) = chars.next() {
-        match c {
-            '\r' => {
-                if chars.peek() == Some(&'\n') {
-                    chars.next();
-                }
-                out.push(std::mem::take(&mut cur));
-            }
-            '\n' | '\x0b' | '\x0c' | '\x1c' | '\x1d' | '\x1e' | '\u{85}' | '\u{2028}'
-            | '\u{2029}' => out.push(std::mem::take(&mut cur)),
-            c => cur.push(c),
-        }
-    }
-    if !cur.is_empty() {
-        out.push(cur);
-    }
-    out
-}
-
 /// `parse_cipp_app_certificate_exclude_patterns(raw)`.
 pub fn parse_exclude_patterns(raw: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     let mut seen: Vec<String> = Vec::new();
     for line in splitlines(raw) {
-        let p = py_strip(&line);
+        let p = strip(&line).to_string();
         let n = casefold(&p);
         if !p.is_empty() && !seen.contains(&n) {
             out.push(p);
@@ -130,12 +107,12 @@ pub fn filter_app_certificate_results(data: &Json, patterns: &[String]) -> (Json
     for item in results {
         let raw = item.as_object().and_then(|m| {
             m.get("DisplayName")
-                .filter(|v| crate::jsonpath::truthy(v))
+                .filter(|v| crate::pyjson::truthy(v))
                 .or_else(|| m.get("AppName"))
         });
         let name = match raw {
             Some(Json::Null) | None => String::new(),
-            Some(v) => py_strip(&py_str(v)),
+            Some(v) => strip(&py_str(v)).to_string(),
         };
         if !name.is_empty() && normalized.iter().any(|p| fnmatchcase(&casefold(&name), p)) {
             excluded.push(name);
@@ -159,7 +136,7 @@ fn normalize_escapes(s: &str) -> String {
 
 fn has_value(v: &Json) -> bool {
     match v {
-        Json::String(s) => !py_strip(&normalize_escapes(s)).is_empty(),
+        Json::String(s) => !strip(&normalize_escapes(s)).is_empty(),
         Json::Array(a) => a.iter().any(has_value),
         Json::Object(m) => m.values().any(has_value),
         Json::Null => false,
@@ -180,7 +157,7 @@ fn pretty(v: &Json) -> String {
 
 fn format_value(v: &Json) -> String {
     match v {
-        Json::String(s) => py_strip(&normalize_escapes(s)),
+        Json::String(s) => strip(&normalize_escapes(s)).to_string(),
         Json::Array(a) => {
             let populated: Vec<Json> = a.iter().filter(|i| has_value(i)).cloned().collect();
             if populated.iter().all(|i| !i.is_object() && !i.is_array()) {
@@ -209,7 +186,7 @@ fn humanize_key(key: &str) -> String {
         }
         spaced.push(*c);
     }
-    crate::views::ingest::title_case(&py_strip(&spaced.replace('_', " ")))
+    crate::views::ingest::title_case(&strip(&spaced.replace('_', " ")))
 }
 
 fn labeled(key: &str, v: &Json) -> Vec<String> {
@@ -262,7 +239,7 @@ fn body_section(
     if bullets {
         let lines: Vec<String> = splitlines(&body)
             .iter()
-            .map(|l| py_strip(l))
+            .map(|l| strip(l).to_string())
             .filter(|l| !l.is_empty())
             .collect();
         body = lines
@@ -288,7 +265,7 @@ fn body_section(
 /// `re.match(r"^(?:[-*]|\d+[.)])\s", line)`.
 fn is_bullet(l: &str) -> bool {
     let cs: Vec<char> = l.chars().collect();
-    let ws = |c: Option<&char>| c.is_some_and(|c| super::py_isspace(*c));
+    let ws = |c: Option<&char>| c.is_some_and(|c| crate::pystr::isspace(*c));
     if matches!(cs.first(), Some('-' | '*')) {
         return ws(cs.get(1));
     }

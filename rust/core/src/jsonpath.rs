@@ -505,54 +505,7 @@ pub fn resolve_bounded<'a>(data: &'a Json, path: &str) -> Option<&'a Json> {
 
 /// `str(resolve_jsonpath(data, path))` ("None" when unresolved).
 pub fn resolve_str(data: &Json, path: &str) -> String {
-    resolve(data, path).map_or_else(|| "None".to_string(), py_str)
-}
-
-/// Python `str()` of a value `json.loads` produced.
-pub fn py_str(v: &Json) -> String {
-    match v {
-        Json::String(s) => s.clone(),
-        _ => py_repr(v),
-    }
-}
-
-/// Python `repr()` of a value `json.loads` produced.
-pub fn py_repr(v: &Json) -> String {
-    match v {
-        Json::Null => "None".into(),
-        Json::Bool(true) => "True".into(),
-        Json::Bool(false) => "False".into(),
-        Json::Number(n) => {
-            let t = crate::pyjson::number(n);
-            match t.as_str() {
-                "Infinity" => "inf".into(),
-                "-Infinity" => "-inf".into(),
-                "NaN" => "nan".into(),
-                _ => t,
-            }
-        }
-        Json::String(s) => crate::pyrepr::repr_str(s),
-        Json::Array(a) => format!("[{}]", a.iter().map(py_repr).collect::<Vec<_>>().join(", ")),
-        Json::Object(m) => format!(
-            "{{{}}}",
-            m.iter()
-                .map(|(k, v)| format!("{}: {}", crate::pyrepr::repr_str(k), py_repr(v)))
-                .collect::<Vec<_>>()
-                .join(", ")
-        ),
-    }
-}
-
-/// Python truthiness of a JSON value.
-pub fn truthy(v: &Json) -> bool {
-    match v {
-        Json::Null => false,
-        Json::Bool(b) => *b,
-        Json::Number(n) => n.as_f64().is_some_and(|f| f != 0.0),
-        Json::String(s) => !s.is_empty(),
-        Json::Array(a) => !a.is_empty(),
-        Json::Object(m) => !m.is_empty(),
-    }
+    resolve(data, path).map_or_else(|| "None".to_string(), crate::pyjson::py_str)
 }
 
 #[cfg(test)]

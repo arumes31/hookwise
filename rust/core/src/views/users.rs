@@ -9,7 +9,9 @@ use sqlx::PgConnection;
 
 use crate::auth::audit;
 use crate::models::{USER_COLUMNS, User, insert_audit, new_id, now_naive};
-use crate::rbac::{self, truthy};
+use crate::pyjson::truthy;
+use crate::pystr::strip;
+use crate::rbac;
 use crate::routes::url;
 use crate::templates::isoformat;
 use crate::web::{Ctx, Fail, Resp, Result, render_page};
@@ -98,11 +100,6 @@ fn crash(what: &str) -> Stop {
 
 fn env_or(name: &str, default: &str) -> String {
     std::env::var(name).unwrap_or_else(|_| default.to_string())
-}
-
-/// Python `str.strip()`.
-fn py_strip(s: &str) -> &str {
-    s.trim_matches(|c: char| c.is_whitespace() || ('\x1c'..='\x1f').contains(&c))
 }
 
 /// `request.get_json(silent=True) or {}`; a truthy non-object breaks on `.get` (500).
@@ -197,13 +194,13 @@ async fn auto_provision_active(cx: &Ctx) -> bool {
                 .to_lowercase()
                 == "true"
         }
-        Some(v) => py_strip(&v).to_lowercase() == "true",
+        Some(v) => strip(&v).to_lowercase() == "true",
     }
 }
 
 fn redis_text(v: Option<String>, env: &str, default: &str) -> String {
     let raw = v.unwrap_or_else(|| env_or(env, default));
-    let s = py_strip(&raw);
+    let s = strip(&raw);
     if s.is_empty() {
         default.to_string()
     } else {
@@ -369,7 +366,7 @@ fn granted_by(cx: &mut Ctx) -> String {
     match cx.session.get("username") {
         None => "system".into(),
         Some(Json::String(s)) => s.clone(),
-        Some(other) => entra::py_str(other),
+        Some(other) => crate::pyjson::py_str(other),
     }
 }
 
@@ -488,9 +485,9 @@ async fn users_list(cx: &mut Ctx) -> R<Resp> {
 async fn user_create(cx: &mut Ctx) -> R<Resp> {
     auth_required!(cx);
     let d = body(cx)?;
-    let username = py_strip(&text(&d, "username")?).to_string();
+    let username = strip(&text(&d, "username")?).to_string();
     let raw_source = text(&d, "auth_source")?;
-    let source = py_strip(if raw_source.is_empty() {
+    let source = strip(if raw_source.is_empty() {
         "local"
     } else {
         &raw_source
@@ -511,7 +508,7 @@ async fn user_create(cx: &mut Ctx) -> R<Resp> {
             "Entra ID is not configured. Set up the connection before creating Entra accounts.",
         ));
     }
-    let upn = py_strip(&text(&d, "upn")?).to_string();
+    let upn = strip(&text(&d, "upn")?).to_string();
     let upn = (!upn.is_empty()).then_some(upn);
     if source == "entra" && upn.is_none() {
         return Ok(error(400, "upn is required for Entra users"));
@@ -579,7 +576,7 @@ async fn user_update(cx: &mut Ctx) -> R<Resp> {
             .await?;
     }
     if d.contains_key("username") {
-        let name = py_strip(&text(&d, "username")?).to_string();
+        let name = strip(&text(&d, "username")?).to_string();
         if name.is_empty() {
             return Ok(error(400, "username must not be empty"));
         }
@@ -605,7 +602,7 @@ async fn user_update(cx: &mut Ctx) -> R<Resp> {
                 "This account is bound to Entra; clear the binding to edit the UPN.",
             ));
         }
-        let upn = py_strip(&text(&d, "upn")?).to_string();
+        let upn = strip(&text(&d, "upn")?).to_string();
         sqlx::query("UPDATE \"user\" SET upn = $1 WHERE id = $2")
             .bind((!upn.is_empty()).then_some(upn))
             .bind(&user_id)
@@ -822,7 +819,7 @@ async fn user_authorization_override(cx: &mut Ctx) -> R<Resp> {
     } else {
         user.override_role.clone().unwrap_or_default()
     };
-    let key = py_strip(&raw).to_lowercase();
+    let key = strip(&raw).to_lowercase();
     let allowed = ["viewer", "operator"];
     if active && !allowed.contains(&key.as_str()) {
         return Ok(error(400, "Override role must be viewer or operator."));
@@ -968,7 +965,7 @@ async fn role_create(cx: &mut Ctx) -> R<Resp> {
         return Ok(error(503, "RBAC schema not ready"));
     }
     let d = body(cx)?;
-    let key = py_strip(&text(&d, "key")?).to_lowercase();
+    let key = strip(&text(&d, "key")?).to_lowercase();
     if key.is_empty() {
         return Ok(error(400, "key is required"));
     }
@@ -985,8 +982,8 @@ async fn role_create(cx: &mut Ctx) -> R<Resp> {
         return Ok(error(400, &msg));
     }
     let name = text(&d, "name")?;
-    let name = py_strip(if name.is_empty() { &key } else { &name }).to_string();
-    let description = py_strip(&text(&d, "description")?).to_string();
+    let name = strip(if name.is_empty() { &key } else { &name }).to_string();
+    let description = strip(&text(&d, "description")?).to_string();
     let id = new_id();
     let mut tx = cx.app.db.begin().await?;
     sqlx::query("INSERT INTO rbac_role (id, key, name, description, is_builtin, created_at) VALUES ($1, $2, $3, $4, false, $5)")
@@ -1030,7 +1027,7 @@ async fn role_update(cx: &mut Ctx) -> R<Resp> {
     let d = body(cx)?;
     if d.contains_key("name") {
         let name = text(&d, "name")?;
-        let name = py_strip(if name.is_empty() { &key } else { &name }).to_string();
+        let name = strip(if name.is_empty() { &key } else { &name }).to_string();
         sqlx::query("UPDATE rbac_role SET name = $1 WHERE id = $2")
             .bind(name)
             .bind(&role_id)
@@ -1038,7 +1035,7 @@ async fn role_update(cx: &mut Ctx) -> R<Resp> {
             .await?;
     }
     if d.contains_key("description") {
-        let description = py_strip(&text(&d, "description")?).to_string();
+        let description = strip(&text(&d, "description")?).to_string();
         sqlx::query("UPDATE rbac_role SET description = $1 WHERE id = $2")
             .bind((!description.is_empty()).then_some(description))
             .bind(&role_id)
@@ -1150,8 +1147,8 @@ async fn entra_settings_update(cx: &mut Ctx) -> R<Resp> {
     auth_required!(cx);
     let d = body(cx)?;
     let auto = d.get("auto_provision").is_some_and(truthy);
-    let viewer = py_strip(&text(&d, "viewer_app_role")?).to_string();
-    let operator = py_strip(&text(&d, "operator_app_role")?).to_string();
+    let viewer = strip(&text(&d, "viewer_app_role")?).to_string();
+    let operator = strip(&text(&d, "operator_app_role")?).to_string();
     if viewer.is_empty() || operator.is_empty() {
         return Ok(error(400, "Both App Role values are required."));
     }
@@ -1217,7 +1214,7 @@ fn claim_text(claims: &Map<String, Json>, key: &str) -> String {
     claims
         .get(key)
         .filter(|v| truthy(v))
-        .map(entra::py_str)
+        .map(crate::pyjson::py_str)
         .unwrap_or_default()
 }
 
@@ -1263,7 +1260,7 @@ async fn sign_in(
     if token_upn.is_empty() {
         token_upn = claim_text(claims, "upn");
     }
-    let token_upn = py_strip(&token_upn).to_string();
+    let token_upn = strip(&token_upn).to_string();
     let upn = if token_upn.is_empty() {
         "?".to_string()
     } else {
@@ -1375,7 +1372,7 @@ async fn find_user(
     if upn.is_empty() {
         upn = claim_text(claims, "upn");
     }
-    let upn = py_strip(&upn).to_string();
+    let upn = strip(&upn).to_string();
     if !tid.is_empty() && !oid.is_empty() {
         let bound = sqlx::query_as::<_, User>(&format!(
             "SELECT {USER_COLUMNS} FROM \"user\" WHERE entra_tid = $1 AND entra_oid = $2 LIMIT 1"
@@ -1462,7 +1459,7 @@ mod tests {
         assert_eq!(legacy_role(&[]), "viewer");
         assert_eq!(legacy_role(&["x".into()]), "user");
         assert_eq!(legacy_role(&["viewer".into(), "admin".into()]), "admin");
-        assert_eq!(py_strip(" \x1fa b\t\n"), "a b");
+        assert_eq!(strip(" \x1fa b\t\n"), "a b");
         let set: BTreeSet<String> = ["x:y", "a'b", "dashboard:read"]
             .map(String::from)
             .into_iter()

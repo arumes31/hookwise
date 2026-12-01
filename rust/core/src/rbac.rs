@@ -8,6 +8,7 @@ use serde_json::{Value as Json, json};
 use sqlx::Row;
 
 use crate::models::{User, insert_audit};
+use crate::pyjson::truthy;
 use crate::web::{Ctx, Resp, Result, render_page};
 
 pub const PERMISSION_GROUPS: &[(&str, &[(&str, &str)])] = &[
@@ -634,17 +635,6 @@ pub async fn current_permissions(cx: &mut Ctx) -> Result<Perms> {
     }
     let role = cx.session.get_str("role");
     Ok(legacy_role(role.as_deref()))
-}
-
-pub fn truthy(v: &Json) -> bool {
-    match v {
-        Json::Null => false,
-        Json::Bool(b) => *b,
-        Json::Number(n) => n.as_f64().is_some_and(|f| f != 0.0),
-        Json::String(s) => !s.is_empty(),
-        Json::Array(a) => !a.is_empty(),
-        Json::Object(o) => !o.is_empty(),
-    }
 }
 
 pub async fn has_permission(cx: &mut Ctx, permission: &str) -> Result<bool> {

@@ -15,6 +15,7 @@ use sqlx::PgConnection;
 
 use crate::db::{self, Rec};
 use crate::models::{new_id, now_naive};
+use crate::pyjson::py_str;
 use crate::pystr::strip;
 use crate::{crypto, pyint, pyjson, pyurl, templates};
 
@@ -141,31 +142,6 @@ fn invalid<T>(msg: &str) -> R<T> {
 /// Python `len()` of a str.
 fn plen(s: &str) -> usize {
     s.chars().count()
-}
-
-/// A JSON value as a template value (numbers as int/float: arbitrary_precision serialises them as maps).
-fn to_value(v: &Json) -> minijinja::Value {
-    use minijinja::Value;
-    match v {
-        Json::Null => Value::from(()),
-        Json::Bool(b) => Value::from(*b),
-        Json::Number(n) => n
-            .as_i64()
-            .map(Value::from)
-            .or_else(|| n.as_u64().map(Value::from))
-            .unwrap_or_else(|| Value::from(n.as_f64().unwrap_or(f64::NAN))),
-        Json::String(s) => Value::from(s.clone()),
-        Json::Array(a) => Value::from(a.iter().map(to_value).collect::<Vec<_>>()),
-        Json::Object(o) => Value::from_iter(o.iter().map(|(k, v)| (k.clone(), to_value(v)))),
-    }
-}
-
-/// Python `str()` of a JSON value.
-pub fn py_str(v: &Json) -> String {
-    match v {
-        Json::String(s) => s.clone(),
-        other => templates::py_str(&to_value(other)),
-    }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -608,10 +584,6 @@ fn new_config_defaults() -> anyhow::Result<IndexMap<String, Json>> {
     Ok(d)
 }
 
-fn truthy(v: Option<&Json>) -> bool {
-    v.is_some_and(crate::rbac::truthy)
-}
-
 /// `restore_backup` inside one transaction; the caller commits.
 pub async fn restore_backup(
     tx: &mut PgConnection,
@@ -711,7 +683,7 @@ pub async fn restore_backup(
                 return invalid(&format!("{field} exceeds the maximum length"));
             }
             // @validates("bearer_token", "hmac_secret"): stored encrypted.
-            if matches!(*field, "bearer_token" | "hmac_secret") && crate::rbac::truthy(&value) {
+            if matches!(*field, "bearer_token" | "hmac_secret") && crate::pyjson::truthy(&value) {
                 // A non-string reaches `value.encode()` in ensure_encrypted: AttributeError.
                 let s = value.as_str().ok_or_else(|| {
                     RestoreErr::Other(anyhow::anyhow!("{field} must be a string"))
@@ -741,8 +713,10 @@ pub async fn restore_backup(
         }
         let bearer_enabled = state.get("bearer_auth_enabled") != Some(&Json::Bool(false));
         if !bearer_enabled
-            && !truthy(state.get("hmac_secret"))
-            && !truthy(state.get("allow_unauthenticated"))
+            && !state.get("hmac_secret").is_some_and(pyjson::truthy)
+            && !state
+                .get("allow_unauthenticated")
+                .is_some_and(pyjson::truthy)
         {
             return invalid(&format!(
                 "Endpoint {} has no approved authentication mode",
@@ -857,7 +831,7 @@ pub async fn restore_backup(
         };
         let description = m
             .get("description")
-            .filter(|d| crate::rbac::truthy(d))
+            .filter(|d| crate::pyjson::truthy(d))
             .map(py_str)
             .unwrap_or_default();
         let description: String = description.chars().take(255).collect();
@@ -976,7 +950,7 @@ pub async fn restore_backup(
 /// `int(config.x or default)` on the attribute state.
 fn int_or(v: Option<&Json>, default: i64) -> i64 {
     match v {
-        Some(j) if crate::rbac::truthy(j) => j.as_i64().unwrap_or(default),
+        Some(j) if crate::pyjson::truthy(j) => j.as_i64().unwrap_or(default),
         _ => default,
     }
 }

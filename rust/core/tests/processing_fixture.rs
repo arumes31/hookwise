@@ -1,6 +1,7 @@
 //! The pure processing helpers against Python's answers (rust/harness/gen_processing_fixture.py).
 
-use hookwise_core::processing::{cipp, configuration, routing};
+use hookwise_core::processing::{cipp, configuration};
+use hookwise_core::routing;
 use hookwise_core::{jsonpath, pyjson};
 use serde_json::{Map, Value as Json};
 
@@ -17,7 +18,7 @@ fn jsonpath_matches_jsonpath_ng() {
         let want = case[1].as_str().map(str::to_string);
         let got = jsonpath::resolve(data, path)
             .filter(|v| !v.is_null() || want.as_deref() == Some("None"))
-            .map(jsonpath::py_str);
+            .map(pyjson::py_str);
         assert_eq!(got, want, "path {path:?}");
     }
 }
@@ -41,7 +42,7 @@ fn routing_matches_python() {
     }
     for case in f["regex"].as_array().unwrap() {
         assert_eq!(
-            routing::regex_matches(case[0].as_str().unwrap(), case[1].as_str().unwrap()),
+            routing::routing_regex_matches(case[0].as_str().unwrap(), case[1].as_str().unwrap()),
             case[2].as_bool().unwrap(),
             "regex {case}"
         );

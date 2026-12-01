@@ -111,7 +111,7 @@ async fn sync_from_redis(cx: &Ctx) {
         }
         let values: Vec<(&'static str, String)> = names
             .iter()
-            .map(|n| (*n, super::dashboard_api::py_str_json(&labels[*n])))
+            .map(|n| (*n, crate::pyjson::py_str(&labels[*n])))
             .collect();
         let mut children = CHILDREN.lock().expect("metrics registry");
         match children

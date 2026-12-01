@@ -17,7 +17,9 @@ use crate::crypto::{decrypt_string, ensure_encrypted};
 use crate::db::{self, Rec};
 use crate::models::{new_id, now_naive};
 use crate::pyjson::{self, Opts};
-use crate::routing::{self, py_str, py_strip, truthy};
+use crate::pyjson::{py_str, truthy};
+use crate::pystr::strip;
+use crate::routing;
 use crate::{jsonpath, pyurl};
 
 pub const MAX_ATTEMPTS: i64 = 5;
@@ -411,7 +413,7 @@ pub fn normalize_severity(value: Option<&Json>) -> Option<&'static str> {
     let Some(Json::String(s)) = value else {
         return None;
     };
-    let n = py_strip(s).to_lowercase();
+    let n = strip(s).to_lowercase();
     let n = if n == "info" {
         "informational".to_string()
     } else {
@@ -427,7 +429,7 @@ pub fn validate_severity_filter(path: &str, minimum: &str) -> FwResult<(String, 
             "Mindest-Schweregrad: informational, low, medium, high oder critical auswählen.",
         );
     };
-    let path = py_strip(path).to_string();
+    let path = strip(path).to_string();
     if !path.is_empty() && validate_score_path(&path).is_err() {
         return verr(
             "Schweregrad-Feld als JSONPath angeben, z. B. $.Results[*].Severity oder $.severity.",
@@ -441,7 +443,7 @@ pub fn normalize_incident_status(value: Option<&Json>) -> Option<&'static str> {
     let Some(Json::String(s)) = value else {
         return None;
     };
-    let n = py_strip(s).to_lowercase();
+    let n = strip(s).to_lowercase();
     OPEN_INCIDENT_STATUSES
         .iter()
         .chain(CLOSED_INCIDENT_STATUSES.iter())
@@ -451,7 +453,7 @@ pub fn normalize_incident_status(value: Option<&Json>) -> Option<&'static str> {
 
 /// `validate_status_filter(path)`.
 pub fn validate_status_filter(path: &str) -> FwResult<String> {
-    let path = py_strip(path).to_string();
+    let path = strip(path).to_string();
     if !path.is_empty() && validate_score_path(&path).is_err() {
         return verr("Status-Feld als JSONPath angeben, z. B. $.Results[*].Status oder $.status.");
     }
@@ -1202,7 +1204,7 @@ pub fn global_mapping_for_tenant(tenant: &str, mappings: &[(String, String)]) ->
     let wild = |v: &str| v.contains(['*', '?']);
     let unique = |ms: &[&(String, String)]| {
         ms.iter()
-            .map(|(_, c)| py_strip(c).to_string())
+            .map(|(_, c)| strip(c).to_string())
             .collect::<HashSet<_>>()
             .len()
             == 1
@@ -1343,7 +1345,7 @@ async fn company_resolution(
     }
     Ok(match company {
         Some(c) => (
-            Some(py_strip(&c).to_string()).filter(|c| !c.is_empty()),
+            Some(strip(&c).to_string()).filter(|c| !c.is_empty()),
             "resolved",
         ),
         None => (None, "tenant_unmapped"),
@@ -1888,7 +1890,7 @@ fn pd_rank(s: &str) -> u8 {
 /// `_text(value)`.
 fn text(v: Option<&Json>) -> Option<String> {
     match v {
-        Some(Json::String(s)) => Some(py_strip(s).to_string()).filter(|s| !s.is_empty()),
+        Some(Json::String(s)) => Some(strip(s).to_string()).filter(|s| !s.is_empty()),
         _ => None,
     }
 }
@@ -1999,7 +2001,7 @@ fn pd_timestamp(v: Option<&Json>) -> Option<String> {
     let Some(Json::String(s)) = v else {
         return None;
     };
-    if !s.contains('T') || py_strip(s) != s {
+    if !s.contains('T') || strip(s) != s {
         return None;
     }
     match fromisoformat(&s.replace('Z', "+00:00")) {

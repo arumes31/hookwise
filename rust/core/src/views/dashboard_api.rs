@@ -8,6 +8,7 @@ use chrono::{DateTime, Datelike, Duration, NaiveDate, NaiveDateTime, NaiveTime, 
 use serde_json::{Map, Value as Json, json};
 
 use crate::db::{self, Cell, Rec};
+use crate::pyjson::{py_str, truthy};
 use crate::templates::{isoformat, py_round};
 use crate::user_sessions::float_json;
 use crate::web::{Ctx, Fail, Resp, Result};
@@ -159,56 +160,6 @@ pub fn py_int(s: &str) -> Option<i64> {
     Some(if neg { -v } else { v })
 }
 
-/// Python `str()` of a decoded JSON value.
-pub fn py_str_json(v: &Json) -> String {
-    match v {
-        Json::String(s) => s.clone(),
-        other => py_repr_json(other),
-    }
-}
-
-fn py_repr_json(v: &Json) -> String {
-    match v {
-        Json::Null => "None".into(),
-        Json::Bool(b) => {
-            if *b {
-                "True".into()
-            } else {
-                "False".into()
-            }
-        }
-        Json::Number(n) => crate::pyjson::number(n),
-        Json::String(s) => crate::pyrepr::repr_str(s),
-        Json::Array(items) => format!(
-            "[{}]",
-            items
-                .iter()
-                .map(py_repr_json)
-                .collect::<Vec<_>>()
-                .join(", ")
-        ),
-        Json::Object(m) => format!(
-            "{{{}}}",
-            m.iter()
-                .map(|(k, v)| format!("{}: {}", crate::pyrepr::repr_str(k), py_repr_json(v)))
-                .collect::<Vec<_>>()
-                .join(", ")
-        ),
-    }
-}
-
-/// Python truthiness of a JSON value.
-fn truthy(v: &Json) -> bool {
-    match v {
-        Json::Null => false,
-        Json::Bool(b) => *b,
-        Json::Number(n) => n.as_f64().is_some_and(|f| f != 0.0),
-        Json::String(s) => !s.is_empty(),
-        Json::Array(a) => !a.is_empty(),
-        Json::Object(o) => !o.is_empty(),
-    }
-}
-
 /// `request.get_json(silent=True) or {}`; a truthy non-object body makes `.get` raise (500).
 fn json_body(cx: &Ctx) -> Result<Map<String, Json>> {
     match cx.json_silent() {
@@ -236,7 +187,7 @@ fn json_type(v: &Json) -> &'static str {
 fn session_user_id(cx: &mut Ctx) -> String {
     cx.session
         .get("user_id")
-        .map(py_str_json)
+        .map(py_str)
         .unwrap_or_else(|| "None".into())
 }
 
@@ -1088,7 +1039,7 @@ pub async fn activity_annotation(cx: &mut Ctx) -> Result<Resp> {
         return Ok(Resp::json(200, &json!({"status": "deleted"})));
     }
     let body = json_body(cx)?;
-    let text = py_str_json(body.get("text").unwrap_or(&json!("")))
+    let text = py_str(body.get("text").unwrap_or(&json!("")))
         .trim()
         .to_string();
     let pinned = body.get("is_pinned").cloned().unwrap_or(json!(false));
@@ -1622,9 +1573,9 @@ mod tests {
 
     #[test]
     fn json_semantics() {
-        assert_eq!(py_str_json(&json!(42)), "42");
+        assert_eq!(py_str(&json!(42)), "42");
         assert_eq!(
-            py_str_json(&json!({"a": [true, null, "x"]})),
+            py_str(&json!({"a": [true, null, "x"]})),
             "{'a': [True, None, 'x']}"
         );
         let masked =

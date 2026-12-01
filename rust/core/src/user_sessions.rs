@@ -161,7 +161,7 @@ pub async fn ensure(cx: &mut Ctx) -> bool {
     let Some(user_id) = cx
         .session
         .get("user_id")
-        .filter(|v| crate::rbac::truthy(v))
+        .filter(|v| crate::pyjson::truthy(v))
         .cloned()
     else {
         return false;
@@ -170,7 +170,7 @@ pub async fn ensure(cx: &mut Ctx) -> bool {
     let session_id = cx
         .session
         .get("session_id")
-        .filter(|v| crate::rbac::truthy(v))
+        .filter(|v| crate::pyjson::truthy(v))
         .map(as_id);
     let user = User::get(&cx.app.db, &user_id).await.ok().flatten();
     match &user {
@@ -254,7 +254,7 @@ pub async fn list(cx: &mut Ctx, user_id: &str) -> Vec<Map<String, Json>> {
     let current = cx
         .session
         .get("session_id")
-        .filter(|v| crate::rbac::truthy(v))
+        .filter(|v| crate::pyjson::truthy(v))
         .map(as_id)
         .unwrap_or_default();
     let mut records: Vec<Map<String, Json>> = Vec::new();
@@ -293,13 +293,13 @@ pub async fn list(cx: &mut Ctx, user_id: &str) -> Vec<Map<String, Json>> {
         let username = cx
             .session
             .get("username")
-            .filter(|v| crate::rbac::truthy(v))
+            .filter(|v| crate::pyjson::truthy(v))
             .map(as_id)
             .unwrap_or_default();
         let source = cx
             .session
             .get("auth_source")
-            .filter(|v| crate::rbac::truthy(v))
+            .filter(|v| crate::pyjson::truthy(v))
             .map(as_id)
             .unwrap_or_else(|| "local".into());
         let mut rec = Map::new();
@@ -467,12 +467,12 @@ pub async fn revoke_current(cx: &mut Ctx) {
     let uid = cx
         .session
         .get("user_id")
-        .filter(|v| crate::rbac::truthy(v))
+        .filter(|v| crate::pyjson::truthy(v))
         .map(as_id);
     let sid = cx
         .session
         .get("session_id")
-        .filter(|v| crate::rbac::truthy(v))
+        .filter(|v| crate::pyjson::truthy(v))
         .map(as_id);
     if let (Some(u), Some(s)) = (uid, sid) {
         revoke(cx, &u, &s).await;

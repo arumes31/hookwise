@@ -10,6 +10,8 @@ use base64::engine::general_purpose::{URL_SAFE, URL_SAFE_NO_PAD};
 use serde_json::{Map, Value as Json, json};
 use sha2::{Digest, Sha256};
 
+use crate::pyjson::py_str;
+
 /// `AUTORITAET` without the tenant.
 pub const AUTHORITY_HOST: &str = "https://login.microsoftonline.com";
 pub const SESSION_FLOW: &str = "entra_flow";
@@ -155,16 +157,6 @@ pub enum Exchange {
     Claims(Map<String, Json>),
 }
 
-/// Python `str()` of a JSON value from a response.
-pub fn py_str(v: &Json) -> String {
-    match v {
-        Json::String(s) => s.clone(),
-        Json::Null => "None".into(),
-        Json::Bool(b) => if *b { "True" } else { "False" }.into(),
-        other => crate::pyjson::dumps(other, crate::pyjson::DUMPS),
-    }
-}
-
 fn decode_part(raw: &str) -> anyhow::Result<Vec<u8>> {
     let padded = format!("{raw}{}", "=".repeat((4 - raw.len() % 4) % 4));
     Ok(URL_SAFE.decode(padded)?)
@@ -185,7 +177,7 @@ pub async fn exchange(
     };
     let state = flow
         .get("state")
-        .filter(|v| crate::rbac::truthy(v))
+        .filter(|v| crate::pyjson::truthy(v))
         .ok_or_else(|| anyhow::anyhow!("state missing from auth_code_flow"))?;
     if state.as_str() != arg("state") {
         anyhow::bail!("state mismatch");
@@ -251,7 +243,7 @@ pub async fn exchange(
         if result.contains_key("error") {
             let text = result
                 .get("error_description")
-                .filter(|v| crate::rbac::truthy(v))
+                .filter(|v| crate::pyjson::truthy(v))
                 .or(result.get("error"))
                 .map(py_str)
                 .unwrap_or_default();

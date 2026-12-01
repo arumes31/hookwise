@@ -10,6 +10,7 @@ use sqlx::PgConnection;
 use crate::crypto::{decrypt_string, encrypt_string, ensure_encrypted};
 use crate::db::{self, Cell, Rec};
 use crate::models::{new_id, now_naive};
+use crate::pyjson::py_repr;
 use crate::routes::url;
 use crate::user_sessions::token_urlsafe;
 use crate::web::{Ctx, Fail, Resp, Result, render_page, werkzeug_error};
@@ -684,7 +685,7 @@ async fn reorder_endpoints(cx: &mut Ctx) -> Result<Resp> {
         Json::Object(ref m) => m.get("order").cloned().unwrap_or(json!([])),
         _ => json_get(&data, "order")?,
     };
-    if !rbac::truthy(&order) {
+    if !crate::pyjson::truthy(&order) {
         return Ok(Resp::json(200, &json!({"status": "success"})));
     }
     // `len(set(order)) != len(order)`: Python hashing, so 1, 1.0 and true are one element.
@@ -849,29 +850,6 @@ fn stored_text(v: &Json) -> Result<Option<String>> {
     })
 }
 
-/// Python `repr()` of a parsed JSON value.
-pub(super) fn py_repr(v: &Json) -> String {
-    match v {
-        Json::Null => "None".into(),
-        Json::Bool(true) => "True".into(),
-        Json::Bool(false) => "False".into(),
-        Json::Number(n) => crate::pyjson::number(n)
-            .replace("Infinity", "inf")
-            .replace("NaN", "nan"),
-        Json::String(s) => crate::pyrepr::repr_str(s),
-        Json::Array(a) => format!("[{}]", a.iter().map(py_repr).collect::<Vec<_>>().join(", ")),
-        Json::Object(m) => {
-            format!(
-                "{{{}}}",
-                m.iter()
-                    .map(|(k, v)| format!("{}: {}", crate::pyrepr::repr_str(k), py_repr(v)))
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            )
-        }
-    }
-}
-
 async fn quick_update_endpoint(cx: &mut Ctx) -> Result<Resp> {
     crate::auth_required!(cx);
     let id = cx.view_arg("config_id").to_string();
@@ -885,7 +863,7 @@ async fn quick_update_endpoint(cx: &mut Ctx) -> Result<Resp> {
     let field_name = field.as_str().unwrap_or("");
     if field_name == "name" {
         let text = match &value {
-            v if !rbac::truthy(v) => String::new(),
+            v if !crate::pyjson::truthy(v) => String::new(),
             Json::String(s) => s.trim().to_string(),
             v => {
                 return Err(Fail::Error(anyhow::anyhow!(

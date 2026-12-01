@@ -6,7 +6,7 @@ use std::net::IpAddr;
 
 use serde_json::Value as Json;
 
-use super::{casefold, py_isspace, py_strip};
+use crate::pystr::{casefold, isspace, strip};
 
 const MAX_TEXT_LENGTH: usize = 100_000;
 const MAX_TEXT_TOKENS: usize = 2_000;
@@ -135,7 +135,7 @@ fn canonical_ip(value: &Json) -> Option<String> {
     if v.is_empty() || chars(v) > MAX_TEXT_LENGTH {
         return None;
     }
-    let stripped = py_strip(v);
+    let stripped = strip(v);
     let mut cand = rstrip_punct(&stripped).to_string();
     if cand.is_empty() {
         return None;
@@ -214,7 +214,7 @@ fn bracketed(s: &str) -> Option<(String, Option<String>)> {
 
 /// `_TEXT_TOKEN_RE.findall`: runs of characters other than whitespace, `<`, `>`, quotes.
 fn text_tokens(s: &str) -> Vec<&str> {
-    s.split(|c: char| py_isspace(c) || matches!(c, '<' | '>' | '\'' | '"'))
+    s.split(|c: char| isspace(c) || matches!(c, '<' | '>' | '\'' | '"'))
         .filter(|t| !t.is_empty())
         .collect()
 }
@@ -253,7 +253,7 @@ fn positive_id(v: &Json) -> Option<i64> {
             n.to_string().parse().ok()?
         }
         Json::String(s) => {
-            let t = py_strip(s);
+            let t = strip(s);
             if !is_decimal(&t) {
                 return None;
             }
@@ -284,7 +284,7 @@ fn mac_shape(s: &str) -> bool {
 
 fn canonical_mac(v: &Json) -> Option<String> {
     let Json::String(s) = v else { return None };
-    let c = casefold(&py_strip(s));
+    let c = casefold(&strip(s));
     if !mac_shape(&c) {
         return None;
     }
@@ -304,7 +304,7 @@ fn canonical_identity(v: &Json, is_name: bool) -> Option<String> {
         Json::Number(n) if !n.to_string().contains(['.', 'e', 'E']) => crate::pyjson::number(n),
         _ => return None,
     };
-    let c = casefold(&py_strip(&raw));
+    let c = casefold(&strip(&raw));
     if c.is_empty()
         || chars(&c) > MAX_IDENTITY_LENGTH
         || !c
@@ -417,20 +417,20 @@ fn parse_text_label(line: &str) -> Option<(&'static str, String)> {
     if chars(line) > MAX_TEXT_LINE_LENGTH {
         return None;
     }
-    let mut text = py_strip(line);
+    let mut text = strip(line).to_string();
     if text.starts_with(['-', '*']) {
-        text = text[1..].trim_start_matches(py_isspace).to_string();
+        text = text[1..].trim_start_matches(isspace).to_string();
     }
     let sep = [text.find(':'), text.find('=')]
         .into_iter()
         .flatten()
         .min()?;
-    let label = py_strip(&text[..sep]).to_lowercase();
+    let label = strip(&text[..sep]).to_lowercase();
     if chars(&label) > MAX_TEXT_LABEL_LENGTH {
         return None;
     }
     let field = TEXT_LABELS.iter().find(|(l, _)| *l == label)?.1;
-    let value = py_strip(&text[sep + 1..]);
+    let value = strip(&text[sep + 1..]).to_string();
     if value.is_empty() || chars(&value) > MAX_IDENTITY_LENGTH {
         return None;
     }
@@ -439,7 +439,7 @@ fn parse_text_label(line: &str) -> Option<(&'static str, String)> {
 
 fn discover_text(text: &str) -> Vec<(&'static str, Vec<Cand>)> {
     let mut d: Vec<(&'static str, Vec<Cand>)> = Vec::new();
-    for line in super::cipp::splitlines(truncate_chars(text, MAX_TEXT_LENGTH))
+    for line in crate::pystr::splitlines(truncate_chars(text, MAX_TEXT_LENGTH))
         .into_iter()
         .take(MAX_TEXT_TOKENS)
     {

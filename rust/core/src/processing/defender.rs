@@ -4,9 +4,10 @@ use chrono::{DateTime, Duration, NaiveDate, NaiveDateTime, Utc};
 use serde_json::{Map, Value as Json, json};
 use sha2::{Digest, Sha256};
 
-use super::{casefold, get, py_strip};
+use super::get;
 use crate::db::Cell;
-use crate::jsonpath::{py_str, truthy};
+use crate::pyjson::{py_str, truthy};
+use crate::pystr::{casefold, isspace, split_ws, strip};
 use crate::worker::orm::{self, Session};
 
 const DEFAULT_BASELINE_HOURS: i64 = 48;
@@ -100,7 +101,7 @@ fn tenant_key(data: &Json) -> String {
         .iter()
         .flatten()
         .filter(|c| !c.is_null())
-        .map(|c| py_strip(&py_str(c)))
+        .map(|c| strip(&py_str(c)).to_string())
         .find(|s| !s.is_empty())
         .unwrap_or_else(|| "unknown".into());
     casefold(&v).chars().take(255).collect()
@@ -111,7 +112,7 @@ fn field_value(item: &Json, fields: &[&str]) -> Option<String> {
         .iter()
         .filter_map(|f| get(item, f))
         .filter(|v| !v.is_null())
-        .map(|v| py_strip(&py_str(v)))
+        .map(|v| strip(&py_str(v)).to_string())
         .find(|s| !s.is_empty())
 }
 
@@ -234,7 +235,7 @@ fn payload_hash(items: &[Json]) -> String {
 
 /// `datetime.fromisoformat` for the ISO forms CIPP sends; naive values count as UTC.
 pub fn parse_created(raw: &str) -> Option<DateTime<Utc>> {
-    let mut s = py_strip(raw).replace('Z', "+00:00");
+    let mut s = strip(raw).replace('Z', "+00:00");
     // Trim fraction digits beyond six before an offset.
     if let Some(dot) = s.find('.') {
         let digits = s[dot + 1..]
@@ -426,8 +427,8 @@ pub fn summary(tenant_key: &str, inc: &Incident) -> String {
     let tenant = cands
         .iter()
         .flatten()
-        .filter(|c| truthy(c) && !py_strip(&py_str(c)).is_empty())
-        .map(|c| py_strip(&super::py_split_ws(&py_str(c)).join(" ")))
+        .filter(|c| truthy(c) && !strip(&py_str(c)).is_empty())
+        .map(|c| strip(&split_ws(&py_str(c)).join(" ")).to_string())
         .next()
         .unwrap_or_else(|| "unknown".into());
     let prefix = "CIPP Defender: ";
@@ -435,7 +436,7 @@ pub fn summary(tenant_key: &str, inc: &Incident) -> String {
     let tenant_limit =
         30usize.min(limit.saturating_sub(prefix.chars().count() + suffix.chars().count()));
     let t: String = tenant.chars().take(tenant_limit).collect();
-    format!("{prefix}{}{suffix}", t.trim_end_matches(super::py_isspace))
+    format!("{prefix}{}{suffix}", t.trim_end_matches(isspace))
         .chars()
         .take(limit)
         .collect()

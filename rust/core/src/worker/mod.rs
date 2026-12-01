@@ -125,7 +125,7 @@ fn opt_str(v: Json) -> Option<String> {
     match v {
         Json::Null => None,
         Json::String(s) => Some(s),
-        other => Some(crate::jsonpath::py_str(&other)),
+        other => Some(crate::pyjson::py_str(&other)),
     }
 }
 

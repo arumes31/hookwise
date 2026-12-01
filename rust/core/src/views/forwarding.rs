@@ -9,8 +9,8 @@ use serde_json::{Map, Value as Json, json};
 use crate::db::{self, Rec};
 use crate::forwarding::{self as fw, FwError, Hook};
 use crate::models::insert_audit;
+use crate::pystr::strip;
 use crate::routes::url;
-use crate::routing::py_strip;
 use crate::web::{Ctx, Fail, Resp, Result, render_page, werkzeug_error};
 use crate::{pyjson, rbac};
 
@@ -218,12 +218,12 @@ async fn save(cx: &mut Ctx, rec: Option<Rec>) -> Result<Resp> {
         .iter()
         .any(|f| has(f));
     let result: std::result::Result<(), FwError> = async {
-        let name = py_strip(&get("name").unwrap_or_default()).to_string();
-        let comment = py_strip(&get("comment").unwrap_or_default()).to_string();
-        let company_id = py_strip(&get("company_id").unwrap_or_default()).to_string();
+        let name = strip(&get("name").unwrap_or_default()).to_string();
+        let comment = strip(&get("comment").unwrap_or_default()).to_string();
+        let company_id = strip(&get("company_id").unwrap_or_default()).to_string();
         let config = fw::load_config(&mut *tx, &get("config_id").unwrap_or_default()).await?;
-        let path = py_strip(&get("score_path").unwrap_or_default()).to_string();
-        let payload_format = py_strip(&get("payload_format").unwrap_or_else(|| hook.payload_format.clone().filter(|f| !f.is_empty()).unwrap_or_else(|| "hookwise".into()))).to_string();
+        let path = strip(&get("score_path").unwrap_or_default()).to_string();
+        let payload_format = strip(&get("payload_format").unwrap_or_else(|| hook.payload_format.clone().filter(|f| !f.is_empty()).unwrap_or_else(|| "hookwise".into()))).to_string();
         let threshold = if path.is_empty() { Some(0.0) } else { get("minimum_score").and_then(|s| fw::numeric_score(&Json::String(s))) };
         let previous = if creating { Vec::new() } else { fw::destination_urls(&hook)? };
         let submitted = form_list_from(&form, "target_url");
@@ -245,11 +245,11 @@ async fn save(cx: &mut Ctx, rec: Option<Rec>) -> Result<Resp> {
                         _ => return Err(FwError::Value("Ungültige Zielauswahl.".into())),
                     }
                 };
-                let value = py_strip(value).to_string();
+                let value = strip(value).to_string();
                 urls.push(if !value.is_empty() { value } else { index.map_or(String::new(), |i| previous[i].clone()) });
             }
         } else {
-            urls = submitted.iter().map(|v| py_strip(v).to_string()).filter(|v| !v.is_empty()).collect();
+            urls = submitted.iter().map(|v| strip(v).to_string()).filter(|v| !v.is_empty()).collect();
             if urls.is_empty() {
                 urls = previous.clone();
             }
@@ -274,7 +274,7 @@ async fn save(cx: &mut Ctx, rec: Option<Rec>) -> Result<Resp> {
             return Err(FwError::Value("Kunde und Quelle sind fest zugeordnet. Dafür bitte einen neuen Webhook anlegen.".into()));
         }
         for field in ["bearer_token", "signing_secret"] {
-            let v = py_strip(&get(field).unwrap_or_default()).to_string();
+            let v = strip(&get(field).unwrap_or_default()).to_string();
             if v.chars().count() > 2048 || v.contains(['\r', '\n']) {
                 return Err(FwError::Value("Zugangsdaten dürfen höchstens 2048 Zeichen und keine Zeilenumbrüche enthalten.".into()));
             }
@@ -287,15 +287,15 @@ async fn save(cx: &mut Ctx, rec: Option<Rec>) -> Result<Resp> {
         hook.minimum_score = Some(threshold);
         if severity_submitted {
             let minimum = get("minimum_severity").unwrap_or_else(|| hook.minimum_severity.clone().filter(|m| !m.is_empty()).unwrap_or_else(|| "high".into()));
-            fw::set_severity_filter(&mut tx, &mut hook, py_strip(&get("severity_path").unwrap_or_default()), py_strip(&minimum)).await?;
+            fw::set_severity_filter(&mut tx, &mut hook, strip(&get("severity_path").unwrap_or_default()), strip(&minimum)).await?;
         }
         if status_submitted {
-            fw::set_status_filter(&mut tx, &mut hook, py_strip(&get("status_path").unwrap_or_default())).await?;
+            fw::set_status_filter(&mut tx, &mut hook, strip(&get("status_path").unwrap_or_default())).await?;
         }
         hook.is_enabled = Some(get("is_enabled").as_deref() == Some("on"));
         let mut credentials = Vec::new();
         for field in ["bearer_token", "signing_secret"] {
-            let v = py_strip(&get(field).unwrap_or_default()).to_string();
+            let v = strip(&get(field).unwrap_or_default()).to_string();
             if !v.is_empty() {
                 credentials.push((field, Some(v)));
             } else if get(&format!("clear_{field}")).as_deref() == Some("on") {
@@ -303,7 +303,7 @@ async fn save(cx: &mut Ctx, rec: Option<Rec>) -> Result<Resp> {
             }
         }
         fw::set_destination(&mut tx, &mut hook, &urls, credentials, false).await?;
-        let routing_key = get("pagerduty_routing_key").map(|k| py_strip(&k).to_string()).filter(|k| !k.is_empty());
+        let routing_key = get("pagerduty_routing_key").map(|k| strip(&k).to_string()).filter(|k| !k.is_empty());
         fw::set_payload_format(&mut tx, &mut hook, &payload_format, routing_key.as_deref(), get("clear_pagerduty_routing_key").as_deref() == Some("on")).await?;
         fw::save_hook(&mut tx, &mut hook).await?;
         Ok(())

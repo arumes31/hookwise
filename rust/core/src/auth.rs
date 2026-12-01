@@ -335,7 +335,7 @@ pub async fn login(cx: &mut Ctx) -> Result<Resp> {
     let pending = cx
         .session
         .get("pending_user_id")
-        .filter(|v| rbac::truthy(v))
+        .filter(|v| crate::pyjson::truthy(v))
         .cloned();
     let entra_ready = entra_active();
     if cx.method == axum::http::Method::POST {
@@ -739,7 +739,7 @@ pub async fn change_own_password(cx: &mut Ctx) -> Result<Resp> {
     let current_sid = cx
         .session
         .get("session_id")
-        .filter(|v| rbac::truthy(v))
+        .filter(|v| crate::pyjson::truthy(v))
         .and_then(|v| v.as_str().map(str::to_string))
         .unwrap_or_default();
     let revoked = match user_sessions::revoke_others(cx, &user.id, &current_sid).await {
@@ -786,7 +786,7 @@ pub async fn revoke_own_session(cx: &mut Ctx) -> Result<Resp> {
     let current = cx
         .session
         .get("session_id")
-        .filter(|v| rbac::truthy(v))
+        .filter(|v| crate::pyjson::truthy(v))
         .and_then(|v| v.as_str().map(str::to_string))
         .unwrap_or_default();
     if session_id == current {
@@ -829,7 +829,7 @@ pub async fn revoke_other_own_sessions(cx: &mut Ctx) -> Result<Resp> {
     let current = cx
         .session
         .get("session_id")
-        .filter(|v| rbac::truthy(v))
+        .filter(|v| crate::pyjson::truthy(v))
         .and_then(|v| v.as_str().map(str::to_string))
         .unwrap_or_default();
     let account = url("main.account_settings", &[]);

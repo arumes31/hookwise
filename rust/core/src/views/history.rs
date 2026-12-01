@@ -731,7 +731,7 @@ pub async fn bulk_delete_logs(cx: &mut Ctx) -> Result<Resp> {
         )));
     };
     let ids = body.get("ids").cloned().unwrap_or_else(|| json!([]));
-    if !crate::rbac::truthy(&ids) {
+    if !crate::pyjson::truthy(&ids) {
         return Ok(Resp::json(
             400,
             &json!({"status": "error", "message": "No IDs provided"}),
