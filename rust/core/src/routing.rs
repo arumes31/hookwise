@@ -88,16 +88,73 @@ pub fn routing_regex_matches(pattern: &str, value: &str) -> bool {
     if pattern.chars().count() > 1_000 || value.chars().count() > 100_000 {
         return false;
     }
+    match cached_regex(pattern) {
+        Some(re) => re.is_match(value.as_bytes()).unwrap_or(false),
+        None => false,
+    }
+}
+
+/// PCRE2's match and depth limits (ADR-005), standing in for the `regex` module's 50 ms
+/// timeout. The crate has no builder option for them, so they go in as pattern start items,
+/// after the pattern's own ones (the last setting wins, so a stored `(*LIMIT_MATCH=...)` cannot
+/// raise them). Calibrated so `(a+)+$` on 100 000 characters gives up after ~35 ms, in line
+/// with the 50 ms timeout (test `catastrophic_pattern_gives_up`; 1M steps took 11 ms).
+const MATCH_LIMIT: u32 = 3_000_000;
+const DEPTH_LIMIT: u32 = 10_000;
+const CACHE_SIZE: usize = 64;
+
+type Cached = std::sync::Arc<pcre2::bytes::Regex>;
+
+/// Compiled routing regexes, most recently used first (`None`: does not compile).
+static CACHE: std::sync::Mutex<Vec<(String, Option<Cached>)>> = std::sync::Mutex::new(Vec::new());
+
+/// Our limits right after the pattern's leading `(*NAME)` / `(*NAME=digits)` start items.
+fn with_limits(p: &str) -> String {
+    let mut head = 0;
+    while let Some(rest) = p[head..].strip_prefix("(*") {
+        let len = rest
+            .find(')')
+            .filter(|&n| {
+                let item = &rest[..n];
+                // Backtracking verbs are pattern items, not start options.
+                let verb = ["ACCEPT", "FAIL", "F", "COMMIT", "PRUNE", "SKIP", "THEN"];
+                !verb.contains(&item)
+                    && item
+                        .bytes()
+                        .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b"_=".contains(&b))
+            })
+            .map(|n| n + 3);
+        match len {
+            Some(n) => head += n,
+            None => break,
+        }
+    }
+    format!(
+        "{}(*LIMIT_MATCH={MATCH_LIMIT})(*LIMIT_DEPTH={DEPTH_LIMIT}){}",
+        &p[..head],
+        &p[head..]
+    )
+}
+
+fn cached_regex(pattern: &str) -> Option<Cached> {
+    let mut cache = CACHE.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(i) = cache.iter().position(|(p, _)| p == pattern) {
+        let hit = cache.remove(i);
+        let re = hit.1.clone();
+        cache.insert(0, hit);
+        return re;
+    }
     let re = pcre2::bytes::RegexBuilder::new()
         .caseless(true)
         .utf(true)
         .ucp(true)
         .jit_if_available(true)
-        .build(&pcre_pattern(pattern));
-    match re {
-        Ok(re) => re.is_match(value.as_bytes()).unwrap_or(false),
-        Err(_) => false,
-    }
+        .build(&with_limits(&pcre_pattern(pattern)))
+        .ok()
+        .map(std::sync::Arc::new);
+    cache.truncate(CACHE_SIZE - 1);
+    cache.insert(0, (pattern.to_string(), re.clone()));
+    re
 }
 
 fn json_object(raw: Option<&str>) -> Map<String, Json> {
@@ -312,6 +369,36 @@ mod tests {
         assert!(routing_regex_matches("(?<=db)-", "db-prod"));
         assert!(!routing_regex_matches("(", "x"));
         assert!(routing_regex_matches("a\\Z", "a"));
+        // Cached compile errors stay no match.
+        assert!(!routing_regex_matches("(", "("));
+    }
+
+    #[test]
+    fn catastrophic_pattern_gives_up() {
+        use std::time::{Duration, Instant};
+        let value = format!("{}b", "a".repeat(99_999));
+        for pattern in ["(a+)+$", "(*LIMIT_MATCH=4000000000)(a+)+$", "(?:a|a)*$"] {
+            let start = Instant::now();
+            assert!(!routing_regex_matches(pattern, &value), "{pattern}");
+            let took = start.elapsed();
+            eprintln!("{pattern}: {took:?}");
+            assert!(took < Duration::from_millis(500), "{pattern}: {took:?}");
+        }
+        assert_eq!(
+            with_limits("(*UCP)(*LIMIT_MATCH=9)(*SKIP)a"),
+            "(*UCP)(*LIMIT_MATCH=9)(*LIMIT_MATCH=3000000)(*LIMIT_DEPTH=10000)(*SKIP)a"
+        );
+        assert!(routing_regex_matches("(*SKIP)a", "A"));
+        // Ordinary patterns over long values still match.
+        let text = format!(
+            "{}error: disk full{}",
+            "x".repeat(60_000),
+            "y".repeat(39_000)
+        );
+        for _ in 0..2 {
+            assert!(routing_regex_matches(".*ERROR:.*full", &text));
+            assert!(routing_regex_matches("^x+error", &text));
+        }
         assert!(!routing_regex_matches("a\\Z", "a\n"));
     }
 

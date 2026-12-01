@@ -1,5 +1,5 @@
 //! The background job queue that replaces Celery (ADR-003): JSON jobs in the Redis list
-//! `hookwise:jobs` (LPUSH, the worker BRPOPs), delayed jobs in the sorted set
+//! `hookwise:jobs` (LPUSH; the worker BLMOVEs from the right into its processing list), delayed jobs in the sorted set
 //! `hookwise:jobs:scheduled` (score = due time), results in `hookwise:job-result:<id>`.
 //! Task names stay Celery's (`hookwise.process_webhook`, ...).
 

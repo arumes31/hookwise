@@ -1,5 +1,5 @@
-//! The worker and beat that replace Celery (tasks.py, ADR-003): the worker BRPOPs
-//! `jobs::QUEUE`, promotes due jobs from `jobs::SCHEDULED`, runs each task by its Celery name
+//! The worker and beat that replace Celery (tasks.py, ADR-003): the worker BLMOVEs from
+//! `jobs::QUEUE` into its processing list, promotes due jobs from `jobs::SCHEDULED`, runs each task by its Celery name
 //! and keeps `hookwise:worker:heartbeat` fresh; beat enqueues the periodic tasks on the Celery
 //! schedule intervals.
 
@@ -246,6 +246,15 @@ tokio::task_local! {
     static SOFT_DEADLINE: std::cell::Cell<Option<tokio::time::Instant>>;
 }
 
+/// Time left until the running task's soft limit (`None` outside a task or when it is off).
+pub fn soft_remaining() -> Option<Duration> {
+    SOFT_DEADLINE
+        .try_with(|d| d.get())
+        .ok()
+        .flatten()
+        .map(|d| d.saturating_duration_since(tokio::time::Instant::now()))
+}
+
 /// Await one of a task's blocking calls (ConnectWise, LLM). `None` when the soft limit passes
 /// first: the call is dropped where billiard would have raised SoftTimeLimitExceeded inside it.
 /// Outside a task (web requests) the call just runs.
@@ -332,7 +341,24 @@ pub async fn promote_due(redis: &redis::aio::ConnectionManager) -> redis::RedisR
         .await
 }
 
-async fn heartbeat(redis: redis::aio::ConnectionManager) {
+/// Per-worker liveness key (`<prefix><host>:<pid>`): another worker recovers a processing list
+/// only once its owner's key has expired.
+const ALIVE_PREFIX: &str = "hookwise:worker:alive:";
+/// Jobs a worker has taken but not finished, one list per worker (`<prefix><host>:<pid>`). The
+/// pop moves a job here atomically and the worker removes it when the job is done, so a crash
+/// never loses a job; entries keep the queue's job format.
+pub const PROCESSING_PREFIX: &str = "hookwise:jobs:processing:";
+/// How long BLMOVE blocks; the queue connection's response timeout stays above it.
+const BLOCK_SECS: f64 = 1.0;
+const RECOVER_EVERY: Duration = Duration::from_secs(60);
+const RECONNECT_MAX: Duration = Duration::from_secs(30);
+
+fn worker_id() -> String {
+    let host = std::env::var("HOSTNAME").unwrap_or_else(|_| "worker".into());
+    format!("{host}:{}", std::process::id())
+}
+
+async fn heartbeat(redis: redis::aio::ConnectionManager, id: String) {
     let host = std::env::var("HOSTNAME").unwrap_or_else(|_| "worker".into());
     loop {
         let value = crate::pyjson::dumps(
@@ -346,56 +372,229 @@ async fn heartbeat(redis: redis::aio::ConnectionManager) {
         {
             tracing::warn!("worker heartbeat not written: {e}");
         }
+        let _ = r
+            .set_ex::<_, _, ()>(format!("{ALIVE_PREFIX}{id}"), "1", HEARTBEAT_TTL)
+            .await;
         tokio::time::sleep(HEARTBEAT_EVERY).await;
     }
 }
 
-/// `celery worker`: run queued jobs until the process stops (WORKER_CONCURRENCY at a time).
+/// Move a processing list's jobs back to the queue, the oldest ending up next to be popped.
+async fn requeue_list(
+    r: &mut redis::aio::ConnectionManager,
+    list: &str,
+) -> redis::RedisResult<usize> {
+    let mut n = 0;
+    loop {
+        let moved: Option<String> = redis::cmd("LMOVE")
+            .arg(list)
+            .arg(jobs::QUEUE)
+            .arg("LEFT")
+            .arg("RIGHT")
+            .query_async(r)
+            .await?;
+        if moved.is_none() {
+            return Ok(n);
+        }
+        n += 1;
+    }
+}
+
+/// Re-queue the unfinished jobs of workers that are gone (liveness key expired). With
+/// `include_own`, also this worker's own list: at start it can only hold jobs of an earlier
+/// process with the same host and pid (a restarted container), never running ones.
+pub async fn recover_orphans(
+    redis: &redis::aio::ConnectionManager,
+    me: &str,
+    include_own: bool,
+) -> redis::RedisResult<usize> {
+    let mut r = redis.clone();
+    let mut lists: Vec<String> = Vec::new();
+    let mut cursor = 0u64;
+    loop {
+        let (next, keys): (u64, Vec<String>) = redis::cmd("SCAN")
+            .arg(cursor)
+            .arg("MATCH")
+            .arg(format!("{PROCESSING_PREFIX}*"))
+            .arg("COUNT")
+            .arg(100)
+            .query_async(&mut r)
+            .await?;
+        lists.extend(keys);
+        if next == 0 {
+            break;
+        }
+        cursor = next;
+    }
+    let mut total = 0;
+    for list in lists {
+        let owner = &list[PROCESSING_PREFIX.len()..];
+        let take = if owner == me {
+            include_own
+        } else {
+            !r.exists::<_, bool>(format!("{ALIVE_PREFIX}{owner}"))
+                .await?
+        };
+        if !take {
+            continue;
+        }
+        let moved = requeue_list(&mut r, &list).await?;
+        if moved > 0 {
+            tracing::warn!("re-queued {moved} unfinished job(s) of worker {owner}");
+        }
+        total += moved;
+    }
+    Ok(total)
+}
+
+/// The queue connection. BLMOVE blocks it for BLOCK_SECS, so it is a connection of its own
+/// with a response timeout well above that.
+async fn queue_connection(
+    client: &redis::Client,
+) -> redis::RedisResult<redis::aio::MultiplexedConnection> {
+    let cfg = redis::AsyncConnectionConfig::new()
+        .set_connection_timeout(Duration::from_secs(5))
+        .set_response_timeout(Duration::from_secs_f64(BLOCK_SECS + 10.0));
+    client
+        .get_multiplexed_async_connection_with_config(&cfg)
+        .await
+}
+
+/// WORKER_CONCURRENCY, else CELERY_CONCURRENCY; 20 (the Celery compose default) when neither is
+/// set or the value is not a positive number.
+fn concurrency(worker: Option<String>, celery: Option<String>) -> usize {
+    worker
+        .or(celery)
+        .and_then(|v| v.parse::<usize>().ok())
+        .filter(|n| *n > 0)
+        .unwrap_or(20)
+}
+
+/// Wait until no job holds a slot, at most `bound`. True when every job finished.
+async fn drain(slots: &tokio::sync::Semaphore, total: usize, bound: Duration) -> bool {
+    let total = u32::try_from(total).unwrap_or(u32::MAX);
+    matches!(
+        tokio::time::timeout(bound, slots.acquire_many(total)).await,
+        Ok(Ok(_))
+    )
+}
+
+/// Sleep, cut short by the shutdown signal (true when it fired).
+async fn sleep_or<F: Future<Output = ()>>(d: Duration, shutdown: std::pin::Pin<&mut F>) -> bool {
+    tokio::select! {
+        biased;
+        () = shutdown => true,
+        () = tokio::time::sleep(d) => false,
+    }
+}
+
+/// `celery worker`: run queued jobs (WORKER_CONCURRENCY at a time) until SIGTERM/Ctrl-C, then
+/// stop taking jobs and wait for the running ones, as Celery's warm shutdown does.
 pub async fn run_worker() -> anyhow::Result<()> {
     let app = App::start().await?;
     LazyLock::force(&LIMITS); // the limit validation warning at startup, as at import
-    let concurrency = std::env::var("WORKER_CONCURRENCY")
-        .or_else(|_| std::env::var("CELERY_CONCURRENCY"))
-        .ok()
-        .and_then(|v| v.parse::<usize>().ok())
-        .filter(|n| *n > 0)
-        .unwrap_or_else(|| std::thread::available_parallelism().map_or(2, |n| n.get()));
+    let concurrency = concurrency(
+        std::env::var("WORKER_CONCURRENCY").ok(),
+        std::env::var("CELERY_CONCURRENCY").ok(),
+    );
     let slots = Arc::new(tokio::sync::Semaphore::new(concurrency));
-    tokio::spawn(heartbeat(app.redis.clone()));
-    // BRPOP blocks its connection, so it gets one of its own.
+    let me = worker_id();
+    let processing = format!("{PROCESSING_PREFIX}{me}");
+    if let Err(e) = recover_orphans(&app.redis, &me, true).await {
+        tracing::warn!("unfinished jobs not recovered: {e}");
+    }
+    let hb = tokio::spawn(heartbeat(app.redis.clone(), me.clone()));
     let client = redis::Client::open(app.config.redis_url.as_str())?;
-    let mut blocking = client.get_multiplexed_async_connection().await?;
+    let mut blocking: Option<redis::aio::MultiplexedConnection> = None;
+    let mut reconnect = Duration::from_secs(1);
+    let mut recovered_at = tokio::time::Instant::now();
+    let shutdown = crate::server::shutdown_signal();
+    tokio::pin!(shutdown);
     tracing::info!("worker ready ({concurrency} slots)");
     loop {
+        if recovered_at.elapsed() >= RECOVER_EVERY {
+            recovered_at = tokio::time::Instant::now();
+            if let Err(e) = recover_orphans(&app.redis, &me, false).await {
+                tracing::warn!("unfinished jobs not recovered: {e}");
+            }
+        }
         if let Err(e) = promote_due(&app.redis).await {
             tracing::warn!("scheduled jobs not promoted: {e}");
         }
-        let permit = slots.clone().acquire_owned().await?;
-        let popped: redis::RedisResult<Option<(String, String)>> =
-            blocking.brpop(jobs::QUEUE, 1.0).await;
+        let permit = tokio::select! {
+            biased;
+            () = &mut shutdown => break,
+            p = slots.clone().acquire_owned() => p?,
+        };
+        let conn = match blocking.as_mut() {
+            Some(c) => c,
+            None => match queue_connection(&client).await {
+                Ok(c) => {
+                    reconnect = Duration::from_secs(1);
+                    blocking.insert(c)
+                }
+                Err(e) => {
+                    tracing::warn!("queue connection failed: {e}; retrying in {reconnect:?}");
+                    if sleep_or(reconnect, shutdown.as_mut()).await {
+                        break;
+                    }
+                    reconnect = (reconnect * 2).min(RECONNECT_MAX);
+                    continue;
+                }
+            },
+        };
+        // A pop cut short by the signal may still have moved a job: it stays in the processing
+        // list and is handed back below.
+        let popped: redis::RedisResult<Option<String>> = tokio::select! {
+            biased;
+            () = &mut shutdown => break,
+            r = conn.blmove(
+                jobs::QUEUE,
+                &processing,
+                redis::Direction::Right,
+                redis::Direction::Left,
+                BLOCK_SECS,
+            ) => r,
+        };
         let raw = match popped {
-            Ok(Some((_, raw))) => raw,
+            Ok(Some(raw)) => raw,
             Ok(None) => continue,
             Err(e) => {
                 tracing::warn!("queue read failed: {e}");
-                tokio::time::sleep(Duration::from_secs(1)).await;
-                blocking = client.get_multiplexed_async_connection().await?;
-                continue;
-            }
-        };
-        let job: Json = match crate::pyjson::loads(&raw) {
-            Ok(j) => j,
-            Err(e) => {
-                tracing::error!("dropping unreadable job: {e}");
+                blocking = None;
+                if sleep_or(Duration::from_secs(1), shutdown.as_mut()).await {
+                    break;
+                }
                 continue;
             }
         };
         let app = app.clone();
+        let processing = processing.clone();
         tokio::spawn(async move {
-            execute(&app, &job).await;
+            match crate::pyjson::loads(&raw) {
+                Ok(job) => execute(&app, &job).await,
+                Err(e) => tracing::error!("dropping unreadable job: {e}"),
+            }
+            let mut r = app.redis.clone();
+            if let Err(e) = r.lrem::<_, _, ()>(&processing, 1, &raw).await {
+                tracing::warn!("finished job not removed from {processing}: {e}");
+            }
             drop(permit);
         });
     }
+    tracing::info!("worker: Warm shutdown (MainProcess)");
+    // Every job ends by its hard time limit, so the longest one bounds the wait.
+    let bound = LIMITS.1.max(env_secs("LLM_TIMEOUT", 900) + 30) + 1;
+    if !drain(&slots, concurrency, Duration::from_secs(bound)).await {
+        tracing::warn!("worker: jobs still running after {bound}s; they are re-queued");
+    }
+    hb.abort();
+    let mut r = app.redis.clone();
+    if let Err(e) = requeue_list(&mut r, &processing).await {
+        tracing::warn!("unfinished jobs left in {processing}: {e}");
+    }
+    let _ = r.del::<_, ()>(format!("{ALIVE_PREFIX}{me}")).await;
+    Ok(())
 }
 
 /// The beat schedule (tasks.py `beat_schedule`): task name and interval in seconds.
@@ -410,15 +609,27 @@ pub const BEAT_SCHEDULE: [(&str, f64); 5] = [
     ("hookwise.dispatch_customer_webhooks", 10.0),
 ];
 
-/// `celery beat`: enqueue each periodic task once per interval (first run one interval after
-/// start, as a fresh Celery beat schedule does).
+/// Last send time (epoch seconds) per periodic task, as Celery beat's schedule file kept it, so
+/// a restarted beat keeps the schedule (a daily task still runs when beat restarts more often).
+pub const BEAT_LAST_RUN: &str = "hookwise:beat:last-run";
+
+/// When a periodic task is due (epoch seconds): one interval after its last run. A task never
+/// run counts from now (a fresh Celery beat entry); a last run in the future (clock change) too.
+fn next_due(last_run: Option<f64>, now: f64, every: f64) -> f64 {
+    last_run
+        .filter(|t| t.is_finite() && *t <= now)
+        .unwrap_or(now)
+        + every
+}
+
+/// `celery beat`: enqueue each periodic task once per interval until SIGTERM/Ctrl-C.
 pub async fn run_beat() -> anyhow::Result<()> {
     let app = App::start().await?;
     // Liveness for the container healthcheck (`hookwise healthcheck beat`), as the schedule file mtime was.
-    let hb = app.redis.clone();
-    tokio::spawn(async move {
+    let hb_redis = app.redis.clone();
+    let hb = tokio::spawn(async move {
         loop {
-            let mut r = hb.clone();
+            let mut r = hb_redis.clone();
             let _ = redis::AsyncCommands::set_ex::<_, _, ()>(
                 &mut r,
                 "hookwise:beat:heartbeat",
@@ -429,26 +640,45 @@ pub async fn run_beat() -> anyhow::Result<()> {
             tokio::time::sleep(Duration::from_secs(10)).await;
         }
     });
-    let start = tokio::time::Instant::now();
-    let mut next: Vec<tokio::time::Instant> = BEAT_SCHEDULE
-        .iter()
-        .map(|(_, every)| start + Duration::from_secs_f64(*every))
-        .collect();
+    let mut r = app.redis.clone();
+    let stored: std::collections::HashMap<String, String> =
+        r.hgetall(BEAT_LAST_RUN).await.unwrap_or_default();
+    let now = jobs::now_f64();
+    let mut next = Vec::with_capacity(BEAT_SCHEDULE.len());
+    for (task, every) in BEAT_SCHEDULE {
+        let last = stored.get(task).and_then(|v| v.parse::<f64>().ok());
+        if last.is_none() {
+            let _ = r.hset::<_, _, _, ()>(BEAT_LAST_RUN, task, now).await;
+        }
+        next.push(next_due(last, now, every));
+    }
+    let shutdown = crate::server::shutdown_signal();
+    tokio::pin!(shutdown);
     loop {
         let (i, due) = next
             .iter()
+            .copied()
             .enumerate()
-            .min_by_key(|(_, t)| **t)
-            .map(|(i, t)| (i, *t))
+            .min_by(|a, b| a.1.total_cmp(&b.1))
             .expect("schedule");
-        tokio::time::sleep_until(due).await;
+        let wait = Duration::from_secs_f64((due - jobs::now_f64()).max(0.0));
+        if sleep_or(wait, shutdown.as_mut()).await {
+            break;
+        }
         let (task, every) = BEAT_SCHEDULE[i];
+        let sent = jobs::now_f64();
         match jobs::enqueue(&app.redis, task, vec![], Map::new()).await {
             Ok(id) => tracing::info!("Scheduler: Sending due task {task} ({id})"),
             Err(e) => tracing::error!("Scheduler: could not send {task}: {e}"),
         }
-        next[i] = due + Duration::from_secs_f64(every);
+        if let Err(e) = r.hset::<_, _, _, ()>(BEAT_LAST_RUN, task, sent).await {
+            tracing::warn!("beat: last run of {task} not stored: {e}");
+        }
+        next[i] = sent + every;
     }
+    hb.abort();
+    tracing::info!("beat: Shutting down");
+    Ok(())
 }
 
 #[cfg(test)]
@@ -477,5 +707,82 @@ mod tests {
                 assert!(soft_limited(slow()).await.is_some());
             })
             .await;
+    }
+
+    #[test]
+    fn concurrency_defaults_to_celerys_20() {
+        assert_eq!(concurrency(None, None), 20);
+        assert_eq!(concurrency(None, Some("4".into())), 4);
+        assert_eq!(concurrency(Some("8".into()), Some("4".into())), 8);
+        assert_eq!(concurrency(Some("0".into()), None), 20);
+        assert_eq!(concurrency(Some("x".into()), None), 20);
+    }
+
+    #[test]
+    fn beat_keeps_the_schedule_across_restarts() {
+        // Never run: one interval from now, like a fresh Celery beat entry.
+        assert_eq!(next_due(None, 1000.0, 10.0), 1010.0);
+        // Run 23 h ago: the daily task is due in one hour, not a day after the restart.
+        assert_eq!(next_due(Some(0.0), 82800.0, 86400.0), 86400.0);
+        // Overdue: due at once (in the past).
+        assert!(next_due(Some(0.0), 200000.0, 86400.0) < 200000.0);
+        // A last run in the future (clock change) counts as now.
+        assert_eq!(next_due(Some(5000.0), 1000.0, 10.0), 1010.0);
+        assert_eq!(next_due(Some(f64::NAN), 1000.0, 10.0), 1010.0);
+    }
+
+    #[tokio::test]
+    async fn shutdown_waits_for_running_jobs_up_to_the_bound() {
+        let slots = Arc::new(tokio::sync::Semaphore::new(3));
+        let job = slots.clone().acquire_owned().await.unwrap();
+        let release = tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            drop(job);
+        });
+        assert!(drain(&slots, 3, Duration::from_secs(5)).await);
+        release.await.unwrap();
+        let _stuck = slots.clone().acquire_owned().await.unwrap();
+        let start = std::time::Instant::now();
+        assert!(!drain(&slots, 3, Duration::from_millis(100)).await);
+        assert!(start.elapsed() < Duration::from_secs(2));
+    }
+
+    /// Needs a Redis (`REDIS_URL`); skipped without one.
+    #[tokio::test]
+    async fn orphaned_jobs_are_requeued_in_order() {
+        let Ok(url) = std::env::var("REDIS_URL") else {
+            return;
+        };
+        let client = redis::Client::open(url).unwrap();
+        let mut r = redis::aio::ConnectionManager::new(client).await.unwrap();
+        let tag = uuid::Uuid::new_v4().to_string();
+        let dead = format!("{PROCESSING_PREFIX}dead-{tag}");
+        let alive = format!("{PROCESSING_PREFIX}alive-{tag}");
+        let mine = format!("{PROCESSING_PREFIX}me-{tag}");
+        let _: () = r.del(jobs::QUEUE).await.unwrap();
+        // Processing lists hold the newest job on the left (BLMOVE ... RIGHT LEFT).
+        let _: () = r.lpush(&dead, &["d1", "d2"]).await.unwrap();
+        let _: () = r.lpush(&alive, "a1").await.unwrap();
+        let _: () = r.lpush(&mine, "m1").await.unwrap();
+        let _: () = r
+            .set_ex(format!("{ALIVE_PREFIX}alive-{tag}"), "1", 30)
+            .await
+            .unwrap();
+        let me = format!("me-{tag}");
+        assert_eq!(recover_orphans(&r, &me, false).await.unwrap(), 2);
+        assert_eq!(recover_orphans(&r, &me, true).await.unwrap(), 1);
+        // Re-queued at the pop (right) end, the oldest orphan of a list popped first.
+        let queue: Vec<String> = r.lrange(jobs::QUEUE, 0, -1).await.unwrap();
+        assert_eq!(queue, vec!["d2", "d1", "m1"]);
+        let left: usize = r.llen(&alive).await.unwrap();
+        assert_eq!(left, 1);
+        let _: () = r
+            .del(&[
+                jobs::QUEUE.to_string(),
+                alive,
+                format!("{ALIVE_PREFIX}alive-{tag}"),
+            ])
+            .await
+            .unwrap();
     }
 }
