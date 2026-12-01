@@ -93,8 +93,24 @@ jobs:
     - name: Build the binary
       run: cargo build --manifest-path rust/app/Cargo.toml --locked
 
-    - name: Audit dependencies for known vulnerabilities
+  supply-chain:
+    name: Rust supply chain
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+
+    - name: Install cargo-deny and cargo-machete
+      uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
+      with:
+        tool: cargo-deny@0.22.2,cargo-machete@0.10.1
+
+    - name: RustSec advisories, licences, banned crates and sources (deny.toml)
       run: |
-        cargo install cargo-audit --locked --version 0.23.0
-        cargo audit --file rust/core/Cargo.lock
-        cargo audit --file rust/app/Cargo.lock
+        cargo deny --manifest-path rust/core/Cargo.toml --locked check
+        cargo deny --manifest-path rust/app/Cargo.toml --locked check
+
+    - name: No unused dependencies
+      run: cargo machete rust
