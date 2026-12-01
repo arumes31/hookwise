@@ -279,7 +279,7 @@ async fn add_ticket_note_once(
             op,
         ));
     }
-    let ok = client.add_ticket_note(ticket_id, text, is_internal).await;
+    let ok = cw::soft_ok(client.add_ticket_note(ticket_id, text, is_internal)).await?;
     if ok {
         complete(s, op, ticket_id).await?;
     } else {
@@ -495,16 +495,14 @@ async fn link_configuration(s: &mut Session, client: &cw::Client, log: H, a: Lin
     let looked_up: Result<Option<(i64, Vec<Json>)>, cw::CwError> = async {
         let mut company = ticket_company_id(a.ticket);
         if company.is_none() {
-            company = ticket_company_id(Some(&client.get_ticket(a.ticket_id).await?));
+            company = ticket_company_id(Some(&cw::soft(client.get_ticket(a.ticket_id)).await?));
         }
         let Some(company) = company else {
             return Ok(None);
         };
         Ok(Some((
             company,
-            client
-                .find_matching_configurations(company, &searches)
-                .await?,
+            cw::soft(client.find_matching_configurations(company, &searches)).await?,
         )))
     }
     .await;
@@ -531,13 +529,13 @@ async fn link_configuration(s: &mut Session, client: &cw::Client, log: H, a: Lin
     };
     set_link(s, log, "attach_error", Some(cid));
     let attached: Result<&str, cw::CwError> = async {
-        if client.is_configuration_attached(a.ticket_id, cid).await? {
+        if cw::soft(client.is_configuration_attached(a.ticket_id, cid)).await? {
             return Ok("already_attached");
         }
-        if let Err(e) = client.attach_configuration(a.ticket_id, cid).await {
+        if let Err(e) = cw::soft(client.attach_configuration(a.ticket_id, cid)).await {
             let recovered = e.type_name == "ConfigurationRequestError"
                 && e.outcome_unknown
-                && client.is_configuration_attached(a.ticket_id, cid).await?;
+                && cw::soft(client.is_configuration_attached(a.ticket_id, cid)).await?;
             if !recovered {
                 return Err(e);
             }
@@ -597,9 +595,12 @@ async fn resolve_timeout_alert(
         let resolution = format!(
             "Webhook data received again for endpoint '{name}'. Automatically closing timeout alert."
         );
-        match client
-            .close_ticket(ticket_id, &resolution, s.str(c, "close_status").as_deref())
-            .await
+        match cw::soft(client.close_ticket(
+            ticket_id,
+            &resolution,
+            s.str(c, "close_status").as_deref(),
+        ))
+        .await
         {
             Ok(true) => {
                 log_to_web(
@@ -1475,7 +1476,7 @@ async fn handle_body(
             if viable.is_some_and(|v| !v.is_empty()) {
                 usable = true;
             } else {
-                match client.get_ticket(tid).await {
+                match cw::soft(client.get_ticket(tid)).await {
                     Err(e) if e.is_not_found() => tracing::info!(
                         "Cached ticket {tid} no longer exists in ConnectWise; dropping the cache entry"
                     ),
@@ -1546,8 +1547,7 @@ async fn handle_body(
         }
         let existing = match &company {
             Some(co) => {
-                client
-                    .find_open_ticket(&summary, ep.close_status.as_deref(), Some(co))
+                cw::soft(client.find_open_ticket(&summary, ep.close_status.as_deref(), Some(co)))
                     .await?
             }
             None => None,
@@ -1606,9 +1606,12 @@ async fn handle_body(
         } else if !acquired {
             let recovered = match &company {
                 Some(co) => {
-                    client
-                        .find_open_ticket(&summary, ep.close_status.as_deref(), Some(co))
-                        .await?
+                    cw::soft(client.find_open_ticket(
+                        &summary,
+                        ep.close_status.as_deref(),
+                        Some(co),
+                    ))
+                    .await?
                 }
                 None => None,
             };
@@ -1640,7 +1643,7 @@ async fn handle_body(
                 mapped.get("severity"),
                 mapped.get("impact"),
             );
-            match client.create_ticket(payload, &monitor_name).await {
+            match cw::soft(client.create_ticket(payload, &monitor_name)).await {
                 Ok(t) => new_ticket = Some(t),
                 Err(e) if e.type_name == "TicketCreationRejected" => {
                     release(s, op).await?;
@@ -1727,7 +1730,8 @@ async fn handle_body(
                 )
             })? as i64);
         } else if let Some(co) = &company
-            && let Some(t) = client.find_open_ticket(&summary, None, Some(co)).await?
+            && let Some(t) =
+                cw::soft(cw::soft(client.find_open_ticket(&summary, None, Some(co)))).await?
         {
             ticket_id = t.get("id").and_then(json_int);
         }
@@ -1749,9 +1753,9 @@ async fn handle_body(
                         op,
                     ));
                 }
-                let ok = client
-                    .close_ticket(tid, &resolution, ep.close_status.as_deref())
-                    .await?;
+                let ok =
+                    cw::soft(client.close_ticket(tid, &resolution, ep.close_status.as_deref()))
+                        .await?;
                 if ok {
                     complete(s, op, tid).await?;
                 } else {
@@ -1893,7 +1897,7 @@ async fn process_defender(
         let mut ticket_id = inc.ticket_id;
         let mut ticket_data: Option<Json> = None;
         if let Some(tid) = ticket_id {
-            let cand = match client.get_ticket(tid).await {
+            let cand = match cw::soft(client.get_ticket(tid)).await {
                 Err(e) if e.is_not_found() => None,
                 Err(e) => return Err(e.into()),
                 Ok(t) => Some(t),
@@ -1909,9 +1913,12 @@ async fn process_defender(
         }
         if ticket_id.is_none()
             && let Some(co) = company
-            && let Some(t) = client
-                .find_open_ticket(&inc_summary, ep.close_status.as_deref(), Some(co))
-                .await?
+            && let Some(t) = cw::soft(client.find_open_ticket(
+                &inc_summary,
+                ep.close_status.as_deref(),
+                Some(co),
+            ))
+            .await?
         {
             ticket_id = Some(ticket_id_of(&t)?);
             ticket_data = Some(t);
@@ -1960,9 +1967,12 @@ async fn process_defender(
             } else if !acquired {
                 let recovered = match company {
                     Some(co) => {
-                        client
-                            .find_open_ticket(&inc_summary, ep.close_status.as_deref(), Some(co))
-                            .await?
+                        cw::soft(client.find_open_ticket(
+                            &inc_summary,
+                            ep.close_status.as_deref(),
+                            Some(co),
+                        ))
+                        .await?
                     }
                     None => None,
                 };
@@ -1996,7 +2006,7 @@ async fn process_defender(
                     mapped.get("severity"),
                     mapped.get("impact"),
                 );
-                match client.create_ticket(payload, monitor_name).await {
+                match cw::soft(client.create_ticket(payload, monitor_name)).await {
                     Ok(t) => new_ticket = Some(t),
                     Err(e) if e.type_name == "TicketCreationRejected" => {
                         release(s, op).await?;

@@ -1,7 +1,8 @@
 """Worker-check scenarios: a fixture overlay on the seeded database and one task call each.
 
 `python3 worker_scenarios.py list` prints the scenario names; `setup <name>` applies the overlay;
-`call <name>` prints the task call as JSON: {"task", "args", "kwargs", "retries"}.
+`call <name>` prints the task call as JSON: {"task", "args", "kwargs", "retries"}; `env <name>`
+the extra environment (K=V ...); `expect <name>` the required (or "!"-prefixed forbidden) dump text.
 """
 
 import json
@@ -52,6 +53,29 @@ SCENARIOS = {
     "llm-rca": {"task": "hookwise.run_llm_rca", "args": [A, {"a": 1}, None], "kwargs": {}, "retries": 0},
     "fwd-dispatch-unresolvable": {"task": "hookwise.dispatch_customer_webhooks", "args": [], "kwargs": {}, "retries": 0},
     "fwd-dispatch-rejected": {"task": "hookwise.dispatch_customer_webhooks", "args": [], "kwargs": {}, "retries": 0},
+    # Soft time limit (worker_stub.py answers these slowly): SoftTimeLimitExceeded in the ticket
+    # POST is retried; in the RCA call it is swallowed by call_llm; the clamped soft limit
+    # (9 >= 3 becomes 2) behaves the same; run_llm_rca's own limit is LLM_TIMEOUT + 15.
+    "pw-soft-limit": pw(11, A, payload("cw-slow-1", 0)),
+    "pw-soft-clamp": pw(12, A, payload("cw-slow-2", 0)),
+    "pw-soft-rca": pw(13, A, payload("llm-slow-1", 0)),
+    "llm-soft-limit": {"task": "hookwise.run_llm_rca", "args": [A, {"a": "llm-trickle"}, None], "kwargs": {}, "retries": 0},
+}
+
+# Extra environment per scenario (both sides), and text the dump must (or, with "!", must not)
+# contain, so a PASS means the limit fired on both sides rather than on neither.
+SOFT = {"CELERY_TASK_SOFT_TIME_LIMIT": "2", "CELERY_TASK_TIME_LIMIT": "6"}
+ENV = {
+    "pw-soft-limit": SOFT,
+    "pw-soft-clamp": {"CELERY_TASK_SOFT_TIME_LIMIT": "9", "CELERY_TASK_TIME_LIMIT": "3"},
+    "pw-soft-rca": SOFT,
+    "llm-soft-limit": {"LLM_TIMEOUT": "2"},
+}
+EXPECT = {
+    "pw-soft-limit": ["SoftTimeLimitExceeded()", "retrying"],
+    "pw-soft-clamp": ["SoftTimeLimitExceeded()", "retrying"],
+    "pw-soft-rca": ["/api/generate", "!/notes", "!SoftTimeLimitExceeded"],
+    "llm-soft-limit": ["LLM returned no response"],
 }
 
 FWD = [f"00000000-0000-4000-8000-0000000006{i:02d}" for i in range(1, 5)]  # seed.py FWD_IDS
@@ -99,6 +123,8 @@ def setup(name: str) -> None:
         cur.execute("UPDATE webhook_config SET is_enabled = true, auto_link_configuration_enabled = true WHERE id = %s", (B,))
     if name == "pw-rca-resolve":
         cur.execute("UPDATE webhook_config SET ai_rca_enabled = true, timeout_ticket_id = 7100, description_template = %s WHERE id = %s", ("{{ msg }} / {$.monitor.name} / {$.x}", A))
+    if name == "pw-soft-rca":
+        cur.execute("UPDATE webhook_config SET ai_rca_enabled = true WHERE id = %s", (A,))
     if name == "pw-retry-cap":
         cur.execute("UPDATE webhook_config SET retry_max_attempts = 10 WHERE id = %s", (A,))
     if name == "cleanup-logs":
@@ -144,6 +170,10 @@ if __name__ == "__main__":
         print("\n".join(SCENARIOS))
     elif cmd == "setup":
         setup(sys.argv[2])
+    elif cmd == "env":
+        print(" ".join(f"{k}={v}" for k, v in ENV.get(sys.argv[2], {}).items()))
+    elif cmd == "expect":
+        print("\n".join(EXPECT.get(sys.argv[2], [])))
     elif cmd == "call":
         sc = {k: v for k, v in SCENARIOS[sys.argv[2]].items() if k != "log"}
         print(json.dumps(sc))

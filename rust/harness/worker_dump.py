@@ -24,6 +24,16 @@ class _ShapeTS:
 db_state.TS = _ShapeTS()
 
 VOLATILE_COLUMNS = {"processing_time", "connectwise_duration_ms"}
+
+
+def cell(column: str, value: object) -> str:
+    if column in VOLATILE_COLUMNS and value is not None:
+        return "<v>"
+    # A jittered retry countdown (x0.8-1.2, random.uniform vs rand) is never a round number; a
+    # countdown set by Retry-After or the delay cap is, and stays compared exactly.
+    if column == "retry_interval_seconds" and isinstance(value, float) and value != round(value, 3):
+        return "<jitter>"
+    return db_state.show(value)
 HEX_RUN_ID = re.compile(r"\b[0-9a-f]{32}\b")
 EPOCH_SUFFIX = re.compile(r"timeout-resolved-\d+")
 HOURS = re.compile(r'("hours_stale": )[0-9.]+|(over )[0-9.]+( hours)')
@@ -45,7 +55,7 @@ def tables() -> None:
         cols = [d[0] for d in cur.description]
         rows = []
         for r in cur.fetchall():
-            cells = ["<v>" if c in VOLATILE_COLUMNS and v is not None else db_state.show(v) for c, v in zip(cols, r)]
+            cells = [cell(c, v) for c, v in zip(cols, r)]
             rows.append(norm("\t".join(cells)))
         for row in sorted(rows):
             print(row)

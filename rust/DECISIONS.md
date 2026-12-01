@@ -87,7 +87,7 @@ Consequences: Users stay logged in at cutover. The Celery-queue drain from ADR-0
 Context: rust-anything's per-function gate does not apply to a Flask app, but `app lift` accepts a hand-written unit crate
 (fmt, clippy, tests, no `todo!`). The Python app is the specification and is deleted last (ADR-001).
 Decision: done means: every endpoint answered by `rust/core` (fallback 0), `app lift` passed (591/591 recorded cases
-against the pure Rust binary with the original hidden), the worker check (15 task scenarios, Python vs Rust DB/Redis/outbound
+against the pure Rust binary with the original hidden), the worker check (20 task scenarios, Python vs Rust DB/Redis/outbound
 diff), migrate-check (fresh and 13 intermediate revisions, schema and data identical to Alembic), the Socket.IO check, the
 end-to-end stack smoke test, a cutover rehearsal on Python-written data, extra environment profiles, and the browser suite
 against both stacks. The last Python version is kept as git tag `python-oracle` (image built from it) for re-recording.
@@ -103,8 +103,9 @@ Deviations accepted (all are either random per request or have no Rust counterpa
 - jsonpath-ng's rarely used `parent` operator in processing paths and urllib3's exact network-error texts are
   approximations (documented in `rust/core/src/jsonpath.rs` and `cw.rs`).
 - Werkzeug's `Allow` header order came from a Python set (random per process); Rust sorts it.
-- Celery's soft task limit (`CELERY_TASK_SOFT_TIME_LIMIT`, default 120 s) raised an exception inside a task that the
-  task's own error handling recorded; the Rust worker enforces only the hard limit (`CELERY_TASK_TIME_LIMIT`, 300 s), so a
-  task that runs between the two limits completes in Rust where Python recorded a failure or retry.
+- Celery's soft task limit (`CELERY_TASK_SOFT_TIME_LIMIT`, 120 s, clamped below `CELERY_TASK_TIME_LIMIT`; LLM tasks
+  `LLM_TIMEOUT` + 15) is cooperative in Rust: it surfaces as `SoftTimeLimitExceeded()` at the ConnectWise, LLM and
+  forwarding calls (`worker::soft_limited`), where tasks block on the network, and the task's own error handling
+  records it as Python's did. Only short database and Redis waits are not interrupted (the signal could land there).
 Consequences: re-recording needs the `python-oracle` tag; CI checks the Rust code (fmt, clippy, tests, migrations
 against Postgres) and the image, not replay, because recordings depend on time-relative fixtures.

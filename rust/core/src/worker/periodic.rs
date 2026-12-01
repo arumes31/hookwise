@@ -145,7 +145,7 @@ pub async fn verify_endpoint_health(app: &App) {
 
 async fn verify_health(app: &App) -> Result<(), TaskErr> {
     let client = cw::Client::new(&app.redis);
-    let boards = client.get_boards().await;
+    let boards = cw::soft_ok(client.get_boards()).await?;
     if !truthy(&boards) {
         tracing::warn!("Skipping health check: Unable to fetch boards from CW.");
         return Ok(());
@@ -166,7 +166,7 @@ async fn verify_health(app: &App) -> Result<(), TaskErr> {
             None => board_map.push((name, id)),
         }
     }
-    let priority_names = names(&client.get_priorities().await)?;
+    let priority_names = names(&cw::soft_ok(client.get_priorities()).await?)?;
     let mut s = Session::new(&app.db);
     let ids: Vec<String> =
         sqlx::query_scalar("SELECT id FROM webhook_config WHERE webhook_config.is_enabled = true")
@@ -222,7 +222,7 @@ async fn verify_health(app: &App) -> Result<(), TaskErr> {
             }
             if !status_cache.iter().any(|(b, _)| b == bid) {
                 let id = bid.as_i64().unwrap_or_default();
-                let statuses = client.get_board_statuses(id).await;
+                let statuses = cw::soft_ok(client.get_board_statuses(id)).await?;
                 if truthy(&statuses) {
                     status_cache.push((bid.clone(), names(&statuses)?));
                     let _: redis::RedisResult<()> = r
@@ -563,7 +563,7 @@ async fn check_one(
         }
         if first || repeat {
             if let Some(tid) = s.int(c, "timeout_ticket_id").filter(|t| *t != 0) {
-                match client.get_ticket(tid).await {
+                match cw::soft(client.get_ticket(tid)).await {
                     Ok(t) => {
                         if truthy(&t) && t.get("closedFlag").is_some_and(truthy) {
                             tracing::info!(
@@ -612,7 +612,7 @@ async fn check_one(
                     None,
                     None,
                 );
-                let created = client.create_ticket(payload, &name).await;
+                let created = cw::soft(client.create_ticket(payload, &name)).await;
                 let (new_ticket, create_error) = match created {
                     Ok(t) => (Some(t).filter(truthy), None),
                     Err(e) => (None, Some(TaskErr::from(e))),
@@ -689,7 +689,12 @@ async fn check_one(
                     "[REPEAT ALERT] Endpoint '{name}' is still stale.\nNo data received for over {:.1} hours.\nThreshold: {timeout_hours}h",
                     *hours
                 );
-                if client.add_ticket_note(tid, &note, false).await {
+                let (noted, note_error) =
+                    match cw::soft_ok(client.add_ticket_note(tid, &note, false)).await {
+                        Ok(ok) => (ok, None),
+                        Err(e) => (false, Some(TaskErr::from(e))),
+                    };
+                if noted {
                     s.set(c, "last_stale_alert_at", Cell::Tstz(now));
                     *result = "repeat_noted".into();
                     bump(summary, "repeated");
@@ -758,7 +763,7 @@ async fn check_one(
                             Some("update"),
                             result,
                             &msg,
-                            None,
+                            note_error.as_ref(),
                             *hours,
                             now,
                         )

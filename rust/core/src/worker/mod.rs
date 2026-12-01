@@ -7,7 +7,7 @@ pub mod orm;
 pub mod periodic;
 pub mod tasks;
 
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
 use redis::AsyncCommands;
@@ -90,7 +90,10 @@ impl From<anyhow::Error> for TaskErr {
     fn from(e: anyhow::Error) -> TaskErr {
         match e.downcast::<sqlx::Error>() {
             Ok(s) => s.into(),
-            Err(e) => TaskErr::new("Exception", format!("{e:#}")),
+            Err(e) => match e.downcast::<CwError>() {
+                Ok(c) => c.into(),
+                Err(e) => TaskErr::new("Exception", format!("{e:#}")),
+            },
         }
     }
 }
@@ -192,19 +195,71 @@ pub async fn run_task(
     }
 }
 
-/// Celery's task time limits (CELERY_TASK_TIME_LIMIT, LLM_TIMEOUT + 30 for the LLM tasks).
-fn time_limit(name: &str) -> Duration {
-    let env_int = |k: &str, d: u64| {
-        std::env::var(k)
-            .ok()
-            .filter(|v| !v.is_empty() && v.bytes().all(|b| b.is_ascii_digit()))
-            .and_then(|v| v.parse::<u64>().ok())
-            .map_or(d, |v| v.max(1))
-    };
-    if RESULT_TASKS.contains(&name) {
-        Duration::from_secs(env_int("LLM_TIMEOUT", 900) + 30)
+/// tasks.py's defensive env parsing: digits only, at least 1, else the default.
+fn env_secs(key: &str, default: u64) -> u64 {
+    std::env::var(key)
+        .ok()
+        .filter(|v| !v.is_empty() && v.bytes().all(|b| b.is_ascii_digit()))
+        .and_then(|v| v.parse::<u64>().ok())
+        .map_or(default, |v| v.max(1))
+}
+
+/// tasks.py keeps the soft limit strictly below the hard one (warning, not an error).
+fn clamp_soft(soft: u64, hard: u64) -> u64 {
+    if soft >= hard {
+        tracing::warn!(
+            "CELERY_TASK_SOFT_TIME_LIMIT ({soft}) must be less than CELERY_TASK_TIME_LIMIT ({hard}); clamping the soft limit below the hard limit."
+        );
+        return hard - 1;
+    }
+    soft
+}
+
+/// The general (soft, hard) limits, read once as tasks.py reads them at import.
+static LIMITS: LazyLock<(u64, u64)> = LazyLock::new(|| {
+    let hard = env_secs("CELERY_TASK_TIME_LIMIT", 300);
+    (
+        clamp_soft(env_secs("CELERY_TASK_SOFT_TIME_LIMIT", 120), hard),
+        hard,
+    )
+});
+
+/// Celery's (soft, hard) task time limits: CELERY_TASK_SOFT_TIME_LIMIT / CELERY_TASK_TIME_LIMIT,
+/// LLM_TIMEOUT + 15 / + 30 for the LLM tasks. A soft limit of 0 is off, as in Celery.
+fn time_limits(name: &str) -> (Option<Duration>, Duration) {
+    let (soft, hard) = if RESULT_TASKS.contains(&name) {
+        let llm = env_secs("LLM_TIMEOUT", 900);
+        (llm + 15, llm + 30)
     } else {
-        Duration::from_secs(env_int("CELERY_TASK_TIME_LIMIT", 300))
+        *LIMITS
+    };
+    (
+        (soft > 0).then(|| Duration::from_secs(soft)),
+        Duration::from_secs(hard),
+    )
+}
+
+pub const SOFT_TIME_LIMIT_EXCEEDED: &str = "SoftTimeLimitExceeded";
+
+tokio::task_local! {
+    /// When the running task's soft limit fires; cleared once it has (Celery signals it once).
+    static SOFT_DEADLINE: std::cell::Cell<Option<tokio::time::Instant>>;
+}
+
+/// Await one of a task's blocking calls (ConnectWise, LLM). `None` when the soft limit passes
+/// first: the call is dropped where billiard would have raised SoftTimeLimitExceeded inside it.
+/// Outside a task (web requests) the call just runs.
+pub async fn soft_limited<F: Future>(call: F) -> Option<F::Output> {
+    let Some(deadline) = SOFT_DEADLINE.try_with(|d| d.get()).ok().flatten() else {
+        return Some(call.await);
+    };
+    tokio::select! {
+        biased;
+        () = tokio::time::sleep_until(deadline) => {
+            let _ = SOFT_DEADLINE.try_with(|d| d.set(None));
+            None
+        }
+        out = call => Some(out),
     }
 }
 
@@ -215,16 +270,17 @@ pub async fn execute(app: &App, job: &Json) {
     let args: Vec<Json> = job["args"].as_array().cloned().unwrap_or_default();
     let kwargs: Map<String, Json> = job["kwargs"].as_object().cloned().unwrap_or_default();
     let retries = job["retries"].as_i64().unwrap_or(0);
-    let outcome = match tokio::time::timeout(
-        time_limit(&name),
+    let (soft, hard) = time_limits(&name);
+    let deadline = soft.map(|s| tokio::time::Instant::now() + s);
+    let run = SOFT_DEADLINE.scope(
+        std::cell::Cell::new(deadline),
         run_task(app, &name, &args, &kwargs, retries),
-    )
-    .await
-    {
+    );
+    let outcome = match tokio::time::timeout(hard, run).await {
         Ok(o) => o,
         Err(_) => Outcome::Failed(TaskErr::new(
             "TimeLimitExceeded",
-            format!("TimeLimitExceeded({})", time_limit(&name).as_secs()),
+            format!("TimeLimitExceeded({})", hard.as_secs()),
         )),
     };
     match outcome {
@@ -297,6 +353,7 @@ async fn heartbeat(redis: redis::aio::ConnectionManager) {
 /// `celery worker`: run queued jobs until the process stops (WORKER_CONCURRENCY at a time).
 pub async fn run_worker() -> anyhow::Result<()> {
     let app = App::start().await?;
+    LazyLock::force(&LIMITS); // the limit validation warning at startup, as at import
     let concurrency = std::env::var("WORKER_CONCURRENCY")
         .or_else(|_| std::env::var("CELERY_CONCURRENCY"))
         .ok()
@@ -391,5 +448,34 @@ pub async fn run_beat() -> anyhow::Result<()> {
             Err(e) => tracing::error!("Scheduler: could not send {task}: {e}"),
         }
         next[i] = due + Duration::from_secs_f64(every);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn soft_limit_is_kept_below_the_hard_limit() {
+        assert_eq!(clamp_soft(120, 300), 120);
+        assert_eq!(clamp_soft(300, 300), 299);
+        assert_eq!(clamp_soft(9, 3), 2);
+        assert_eq!(clamp_soft(5, 1), 0); // off, like Celery's soft_time_limit=0
+    }
+
+    #[tokio::test]
+    async fn soft_limit_fires_once_at_the_blocking_call() {
+        let slow = || tokio::time::sleep(Duration::from_millis(300));
+        // Outside a task there is no soft limit.
+        assert!(soft_limited(slow()).await.is_some());
+        let deadline = Some(tokio::time::Instant::now() + Duration::from_millis(100));
+        SOFT_DEADLINE
+            .scope(std::cell::Cell::new(deadline), async {
+                assert!(soft_limited(async { 1 }).await.is_some());
+                assert!(soft_limited(slow()).await.is_none());
+                // Fired once: the task's error handling then runs its calls normally.
+                assert!(soft_limited(slow()).await.is_some());
+            })
+            .await;
     }
 }
