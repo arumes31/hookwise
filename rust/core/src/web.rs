@@ -596,7 +596,12 @@ async fn cycle(cx: &mut Ctx, too_large: bool) -> Resp {
         routes::Match::Redirect(to) => return Resp::redirect(&to, 308),
         routes::Match::NotFound => return error_response(cx, 404).await,
     };
-    match routes::dispatch(endpoint, cx).await {
+    let view = match crate::limiter::check_view(cx).await {
+        Ok(Some(r)) => return r,
+        Ok(None) => routes::dispatch(endpoint, cx).await,
+        Err(e) => Err(e),
+    };
+    match view {
         Ok(r) => r,
         Err(Fail::Abort(code)) => error_response(cx, code).await,
         Err(Fail::Error(e)) => {
