@@ -22,7 +22,7 @@ scrypt = { version = "0.11", default-features = false }
 pbkdf2 = { version = "0.12", features = ["hmac"] }
 bytes = "1"
 base32 = "0.5"
-qrcode = { version = "0.14", default-features = false }
+qrcode = { version = "0.15", default-features = false }
 hex = "0.4"
 indexmap = "2"
 hmac = "0.12"
