@@ -1344,6 +1344,10 @@ async fn handle_body(
                     .await?;
             match crate::forwarding::global_mapping_for_tenant(&t, &rows) {
                 Some((_, cid)) => {
+                    tracing::info!(
+                        "Global mapping matched: {t} -> {}",
+                        cid.as_deref().unwrap_or("None")
+                    );
                     company = cid.clone().map(Json::String).filter(truthy);
                     let prev = s.str(l, "matched_rule").unwrap_or_default();
                     s.set(l, "matched_rule", orm::s(&format!("{prev} [Global: {t}]")));
