@@ -103,5 +103,8 @@ Deviations accepted (all are either random per request or have no Rust counterpa
 - jsonpath-ng's rarely used `parent` operator in processing paths and urllib3's exact network-error texts are
   approximations (documented in `rust/core/src/jsonpath.rs` and `cw.rs`).
 - Werkzeug's `Allow` header order came from a Python set (random per process); Rust sorts it.
+- Celery's soft task limit (`CELERY_TASK_SOFT_TIME_LIMIT`, default 120 s) raised an exception inside a task that the
+  task's own error handling recorded; the Rust worker enforces only the hard limit (`CELERY_TASK_TIME_LIMIT`, 300 s), so a
+  task that runs between the two limits completes in Rust where Python recorded a failure or retry.
 Consequences: re-recording needs the `python-oracle` tag; CI checks the Rust code (fmt, clippy, tests, migrations
 against Postgres) and the image, not replay, because recordings depend on time-relative fixtures.

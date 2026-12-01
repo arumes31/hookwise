@@ -16,7 +16,16 @@ pub async fn prepare_database(app: &App) -> anyhow::Result<()> {
     if auto {
         migrate(app).await?;
     }
-    crate::migrate::ensure_head(&app.db).await
+    crate::migrate::ensure_head(&app.db).await?;
+    // create_app: `BOOTSTRAP_ADMIN=true` creates the admin (never resets it) in every process.
+    if std::env::var("BOOTSTRAP_ADMIN")
+        .unwrap_or_else(|_| "false".into())
+        .to_lowercase()
+        == "true"
+    {
+        crate::cli::init_admin(app, false).await?;
+    }
+    Ok(())
 }
 
 pub async fn migrate(app: &App) -> anyhow::Result<()> {

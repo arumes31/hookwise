@@ -3,25 +3,19 @@
 #   uv tool install pre-commit      # or: pipx install pre-commit
 #   pre-commit install
 #
-# The hooks call the tools from the active Python environment, so activate the
-# project virtualenv first; that keeps the ruff and mypy versions identical to
-# requirements-dev.txt and CI.
+# Needs a Rust toolchain with rustfmt and clippy (rustup component add rustfmt clippy).
 repos:
   - repo: local
     hooks:
-      - id: ruff-check
-        name: ruff check
-        entry: ruff check
-        language: system
-        types_or: [python, pyi]
-      - id: ruff-format
-        name: ruff format --check
-        entry: ruff format --check
-        language: system
-        types_or: [python, pyi]
-      - id: mypy
-        name: mypy (whole repository, as in CI)
-        entry: mypy .
+      - id: cargo-fmt
+        name: cargo fmt --check
+        entry: sh -c 'cargo fmt --manifest-path rust/core/Cargo.toml --check && cargo fmt --manifest-path rust/app/Cargo.toml --check'
         language: system
         pass_filenames: false
-        types_or: [python, pyi]
+        files: ^rust/(core|app)/
+      - id: cargo-clippy
+        name: cargo clippy -D warnings
+        entry: sh -c 'cargo clippy --manifest-path rust/core/Cargo.toml --all-targets -- -D warnings && cargo clippy --manifest-path rust/app/Cargo.toml -- -D warnings'
+        language: system
+        pass_filenames: false
+        files: ^rust/(core|app)/
