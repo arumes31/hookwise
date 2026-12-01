@@ -156,14 +156,14 @@ map-legacy-0001	Fabrikam.Example	FABRIKAM	\N	<ts>	<ts>	\N
 <uuid>	<uuid>	Failed alpha	{"status": "failed", "endpoint_id": "cfg-alpha-0000000000000000000000000000000000000000000000000001"}	<ts>	<ts>
 ## table ticket_operation
 ## table user
-<uuid>	admin	scrypt:32768:8:1$ArkVVK7IJEQEuhIi$431f46468c93d478af0e03f52554fe0d0ed84a68759008715a9669552819b3d231765f152a40b35b52cc9c023ba69217e7df546a67cbf5f70e659626b99ca0ed	\N	False	admin	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
-<uuid>	operator	scrypt:32768:8:1$6jX4gSkFergn7zq6$b67af8f924d897d1dbc5af5a06c74703d9b0a7c4e52193ffb4b9d1bbc4e1e58a675045050bcf3f491caababda3f07fbb2af8a92f54ad7b939d9328bfa492e705	\N	False	user	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
-<uuid>	u-delete	scrypt:32768:8:1$B4YI59LjHJakyrf5$90e321e5d47e90ff71c279e9d735c52bb081c231182bd3e62cc761f45a070bc87896fd12fe446c97c93c91c53f83ae81cf0decc6a531df9a57fe9bd4d5bed081	\N	False	viewer	<ts>	local	\N	\N	\N	True	\N	\N	\N	False	\N
-<uuid>	u-disable	scrypt:32768:8:1$B4YI59LjHJakyrf5$90e321e5d47e90ff71c279e9d735c52bb081c231182bd3e62cc761f45a070bc87896fd12fe446c97c93c91c53f83ae81cf0decc6a531df9a57fe9bd4d5bed081	\N	False	viewer	<ts>	local	\N	\N	\N	True	\N	\N	\N	False	\N
-<uuid>	u-entra	scrypt:32768:8:1$B4YI59LjHJakyrf5$90e321e5d47e90ff71c279e9d735c52bb081c231182bd3e62cc761f45a070bc87896fd12fe446c97c93c91c53f83ae81cf0decc6a531df9a57fe9bd4d5bed081	\N	False	viewer	<ts>	entra	tenant-0001	oid-0002	u-entra@example.test	True	\N	viewer	\N	False	\N
-<uuid>	u-local	scrypt:32768:8:1$B4YI59LjHJakyrf5$90e321e5d47e90ff71c279e9d735c52bb081c231182bd3e62cc761f45a070bc87896fd12fe446c97c93c91c53f83ae81cf0decc6a531df9a57fe9bd4d5bed081	fernet(JBSWY3DPEHPK3PXP)	True	viewer	<ts>	local	\N	\N	\N	True	\N	\N	\N	False	\N
-<uuid>	u-nomfa	scrypt:32768:8:1$B4YI59LjHJakyrf5$90e321e5d47e90ff71c279e9d735c52bb081c231182bd3e62cc761f45a070bc87896fd12fe446c97c93c91c53f83ae81cf0decc6a531df9a57fe9bd4d5bed081	\N	False	viewer	<ts>	local	\N	\N	\N	True	\N	\N	\N	False	\N
-<uuid>	viewer	scrypt:32768:8:1$pTtUyZMu8ctbk8Lt$84807cce8fa2e0dfa404c25852bd2e4c8577b96d4a13da8925a012c876155bccb9e4b0ec021896a4d3ab9926aafc29d9bf0c3f640927e32dbcfa4e1a42b2cb05	\N	False	viewer	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
+<uuid>	admin	scrypt:32768:8:1$OQeLvrbtiQWh1ElM$3e77242dfa1e1ea1dc7a7f57b8825e7c8326c7f80e8a0e5c8deb620926565bc4bbcc88ad388606ff4a10d8694a78fdbeb5151bdcd5b3da40e8e54b7c2b8a7c51	\N	False	admin	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
+<uuid>	operator	scrypt:32768:8:1$W8sI4jT8M0Npwpf0$df06ee7b2793d9f24b08d92de1ebddfb18038bbea1229738f132690bdc419ab79861380913ff42ae405890405e8d3f9a056ebe258137855c970ba7930527b4cc	\N	False	user	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
+<uuid>	u-delete	scrypt:32768:8:1$KboltfoTKsBOJNzk$797c3e0875a8dfdfc230b3fa08b65ec10cdc19cbeeb0ca29ca2ca8c23bde727dec13288af1a5998e28ad562d675b0da6ced772274fa2d55f220251c4051fa5ad	\N	False	viewer	<ts>	local	\N	\N	\N	True	\N	\N	\N	False	\N
+<uuid>	u-disable	scrypt:32768:8:1$KboltfoTKsBOJNzk$797c3e0875a8dfdfc230b3fa08b65ec10cdc19cbeeb0ca29ca2ca8c23bde727dec13288af1a5998e28ad562d675b0da6ced772274fa2d55f220251c4051fa5ad	\N	False	viewer	<ts>	local	\N	\N	\N	True	\N	\N	\N	False	\N
+<uuid>	u-entra	scrypt:32768:8:1$KboltfoTKsBOJNzk$797c3e0875a8dfdfc230b3fa08b65ec10cdc19cbeeb0ca29ca2ca8c23bde727dec13288af1a5998e28ad562d675b0da6ced772274fa2d55f220251c4051fa5ad	\N	False	viewer	<ts>	entra	tenant-0001	oid-0002	u-entra@example.test	True	\N	viewer	\N	False	\N
+<uuid>	u-local	scrypt:32768:8:1$KboltfoTKsBOJNzk$797c3e0875a8dfdfc230b3fa08b65ec10cdc19cbeeb0ca29ca2ca8c23bde727dec13288af1a5998e28ad562d675b0da6ced772274fa2d55f220251c4051fa5ad	fernet(JBSWY3DPEHPK3PXP)	True	viewer	<ts>	local	\N	\N	\N	True	\N	\N	\N	False	\N
+<uuid>	u-nomfa	scrypt:32768:8:1$KboltfoTKsBOJNzk$797c3e0875a8dfdfc230b3fa08b65ec10cdc19cbeeb0ca29ca2ca8c23bde727dec13288af1a5998e28ad562d675b0da6ced772274fa2d55f220251c4051fa5ad	\N	False	viewer	<ts>	local	\N	\N	\N	True	\N	\N	\N	False	\N
+<uuid>	viewer	scrypt:32768:8:1$D5TR0TPcGheC4Khh$e4ae8b2a1b0d31d004b7c71e8912a3a35e51733e235a67d603aa151056a1cdc1de4e1870d3891f8abb00985fe08a2a49d5a284bffb32cf4d5d46891a5e836953	\N	False	viewer	<ts>	local	\N	\N	\N	True	<ts>	\N	\N	False	\N
 ## table user_preference
 <uuid>	<uuid>	[]	[]	False	30	UTC	200	False	False	<ts>	<ts>
 pref-admin-0001	<uuid>	[]	[]	False	0	UTC	200	False	True	<ts>	<ts>
