@@ -113,6 +113,9 @@ Deviations accepted (all are either random per request or have no Rust counterpa
 - Werkzeug's `Allow` header order came from a Python set (random per process); Rust sorts it.
 - Worker robustness beyond Celery (final review): jobs are delivered at least once (a job interrupted by a crash or kill  runs again at the next worker start; Celery acknowledged early and lost it); a forwarding exchange is bounded at 25 s  overall; JSONPath expressions nested deeper than 256 levels or 100 parentheses resolve to nothing; a beat restart keeps  its schedule (`hookwise:beat:last-run`).
 - Hardening the Python app lacked (decided after the final review): history deletes need `history:delete` even with  `RBAC_ENFORCE=log|off` and write audit entries (`delete_log`, `delete_all_logs`, `bulk_delete_logs`); `/metrics`  needs `dashboard:read` (it needed only a login); restoring a plaintext (unauthenticated JSON) backup also needs  `endpoint:write` and `secret:rotate`; user creation ignores a free-form `role` (the legacy column follows the assigned  roles), refuses unknown role keys with 400 `unknown role` and passwords under 8 characters; a delivery retries up to  the endpoint's "Maximum attempts" (max 20) and then goes to the DLQ, where Celery's `max_retries=5` left it in  `retrying`.
+- A replay or retry that ends `processed` (a new ticket, or a note on the ticket already open) resolves the
+  dead-lettered or failed entries it replays, up the replay chain: they become `processed` with "Resolved by replay
+  <request id>" and leave the DLQ (the old error stays in `error_chain`). Python never updated the original.
 - Celery's soft task limit (`CELERY_TASK_SOFT_TIME_LIMIT`, 120 s, clamped below `CELERY_TASK_TIME_LIMIT`; LLM tasks
   `LLM_TIMEOUT` + 15) is cooperative in Rust: it surfaces as `SoftTimeLimitExceeded()` at the ConnectWise, LLM and
   forwarding calls (`worker::soft_limited`), where tasks block on the network, and the task's own error handling
