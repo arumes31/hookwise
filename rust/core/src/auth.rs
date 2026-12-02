@@ -48,7 +48,7 @@ pub fn entra_active() -> bool {
 }
 
 pub fn user_value(u: &User) -> Value {
-    Value::from_serialize(json!({
+    crate::templates::from_serialize(json!({
         "id": u.id,
         "username": u.username,
         "role": u.role,
@@ -725,7 +725,10 @@ pub async fn account_settings(cx: &mut Ctx) -> Result<Resp> {
         "account_settings.html",
         vec![
             ("user", user_value(&user)),
-            ("active_sessions", Value::from_serialize(&sessions)),
+            (
+                "active_sessions",
+                crate::templates::from_serialize(&sessions),
+            ),
         ],
     )
     .await

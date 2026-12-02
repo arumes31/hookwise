@@ -8,7 +8,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use chrono::{DateTime, NaiveDateTime, NaiveTime, Utc};
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit, Mac};
 use serde_json::{Map, Value as Json, json};
 use sha2::{Digest, Sha256};
 use sqlx::PgConnection;
@@ -946,7 +946,7 @@ impl Evaluation {
     }
     /// The dataclass as the test template reads it.
     pub fn value(&self) -> minijinja::Value {
-        minijinja::Value::from_serialize(
+        crate::templates::from_serialize(
             json!({"eligible": self.eligible, "code": self.code, "message": self.message, "company_id": self.company_id}),
         )
     }
@@ -2056,22 +2056,8 @@ fn tls_config() -> Arc<tokio_rustls::rustls::ClientConfig> {
         std::sync::OnceLock::new();
     CONFIG
         .get_or_init(|| {
-            let mut roots = tokio_rustls::rustls::RootCertStore {
-                roots: webpki_roots::TLS_SERVER_ROOTS.to_vec(),
-            };
             // SSL_CERT_FILE / REQUESTS_CA_BUNDLE, as OpenSSL honoured them for urllib3.
-            let (added, ignored) =
-                roots.add_parsable_certificates(crate::netutil::extra_ca_certs().iter().cloned());
-            if ignored > 0 {
-                tracing::warn!("{ignored} extra CA certificate(s) ignored ({added} added)");
-            }
-            let provider = Arc::new(tokio_rustls::rustls::crypto::ring::default_provider());
-            let cfg = tokio_rustls::rustls::ClientConfig::builder_with_provider(provider)
-                .with_safe_default_protocol_versions()
-                .expect("TLS versions")
-                .with_root_certificates(roots)
-                .with_no_client_auth();
-            Arc::new(cfg)
+            Arc::new(crate::netutil::rustls_config(true))
         })
         .clone()
 }

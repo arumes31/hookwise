@@ -243,7 +243,7 @@ pub async fn clear_cache(cx: &mut Ctx) -> Result<Resp> {
             let mut it = r.scan_match::<_, Vec<u8>>("hookwise_cw_*").await?;
             let mut keys = Vec::new();
             while let Some(k) = futures_util::StreamExt::next(&mut it).await {
-                keys.push(k);
+                keys.push(k?);
             }
             keys
         };

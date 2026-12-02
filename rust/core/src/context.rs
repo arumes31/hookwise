@@ -56,7 +56,7 @@ pub async fn processors(cx: &mut Ctx, ctx: &mut BTreeMap<String, Value>) -> Resu
     }
     ctx.insert(
         "navigation_notifications".into(),
-        Value::from_serialize(&notifications),
+        crate::templates::from_serialize(&notifications),
     );
     let all = cx.app.rbac_mode() == "off";
     let perms: Vec<String> = if all {
@@ -90,7 +90,7 @@ pub fn request_value(cx: &mut Ctx) -> Value {
     for (k, v) in form {
         form_map.entry(k).or_insert(serde_json::Value::String(v));
     }
-    Value::from_serialize(json!({
+    crate::templates::from_serialize(json!({
         "endpoint": cx.endpoint,
         "method": cx.method.as_str(),
         "path": cx.path,

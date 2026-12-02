@@ -365,9 +365,9 @@ async fn bulk_update(cx: &mut Ctx) -> Result<Resp> {
         Json::String(s) if s.chars().count() <= 100 => Some(s.clone()),
         _ => return Ok(error("Invalid value")),
     };
-    let done = sqlx::query(&format!(
+    let done = sqlx::query(sqlx::AssertSqlSafe(format!(
         "UPDATE webhook_config SET {field}=$1 WHERE webhook_config.id = ANY($2)"
-    ))
+    )))
     .bind(text)
     .bind(&ids)
     .execute(&cx.app.db)

@@ -157,9 +157,9 @@ async fn mapping_group_rows(
 ) -> sqlx::Result<Vec<Rec>> {
     let selected = db::one(
         &mut *tx,
-        sqlx::query(&format!(
+        sqlx::query(sqlx::AssertSqlSafe(format!(
             "SELECT {COLUMNS} FROM global_mapping WHERE id = $1"
-        ))
+        )))
         .bind(mapping_id),
     )
     .await?;
@@ -168,7 +168,7 @@ async fn mapping_group_rows(
         .map_or_else(|| mapping_id.to_string(), effective_group_id);
     let mut rows = db::all(
         &mut *tx,
-        sqlx::query(&format!("SELECT {COLUMNS} FROM global_mapping WHERE global_mapping.mapping_group_id = $1 OR global_mapping.id = $2"))
+        sqlx::query(sqlx::AssertSqlSafe(format!("SELECT {COLUMNS} FROM global_mapping WHERE global_mapping.mapping_group_id = $1 OR global_mapping.id = $2")))
             .bind(&group_id)
             .bind(&group_id),
     )
@@ -241,7 +241,9 @@ async fn ensure_aliases_available(
 ) -> std::result::Result<(), MapErr> {
     let rows = db::all(
         &mut *tx,
-        sqlx::query(&format!("SELECT {COLUMNS} FROM global_mapping")),
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "SELECT {COLUMNS} FROM global_mapping"
+        ))),
     )
     .await?;
     let aliases: HashSet<&String> = aliases.iter().collect();
@@ -469,7 +471,7 @@ fn back() -> Resp {
 }
 
 fn group_value(g: &Group) -> Value {
-    Value::from_serialize(
+    crate::templates::from_serialize(
         json!({"id": g.id, "tenant_values": g.tenant_values, "company_id": g.company_id, "description": g.description}),
     )
 }
@@ -478,9 +480,9 @@ pub async fn tenantmap(cx: &mut Ctx) -> Result<Resp> {
     crate::auth_required!(cx);
     let rows = db::all(
         &cx.app.db,
-        sqlx::query(&format!(
+        sqlx::query(sqlx::AssertSqlSafe(format!(
             "SELECT {COLUMNS} FROM global_mapping ORDER BY global_mapping.tenant_value"
-        )),
+        ))),
     )
     .await?;
     let mappings: Vec<Value> = group_rows(&rows).iter().map(group_value).collect();

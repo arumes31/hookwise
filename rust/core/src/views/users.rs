@@ -242,9 +242,9 @@ async fn users_with(db: &mut PgConnection, permission: &str) -> R<Vec<String>> {
     if ids.is_empty() {
         return Ok(Vec::new());
     }
-    let users: Vec<User> = sqlx::query_as(&format!(
+    let users: Vec<User> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT {USER_COLUMNS} FROM \"user\" WHERE id = ANY($1)"
-    ))
+    )))
     .bind(&ids)
     .fetch_all(&mut *db)
     .await?;
@@ -418,7 +418,10 @@ async fn identity_settings(cx: &mut Ctx) -> R<Resp> {
             ("auto_provision", Value::from(auto)),
             ("viewer_app_role", Value::from(viewer)),
             ("operator_app_role", Value::from(operator)),
-            ("permission_groups", Value::from_serialize(&groups)),
+            (
+                "permission_groups",
+                crate::templates::from_serialize(&groups),
+            ),
         ],
     )
     .await?)
@@ -426,9 +429,9 @@ async fn identity_settings(cx: &mut Ctx) -> R<Resp> {
 
 async fn users_list(cx: &mut Ctx) -> R<Resp> {
     auth_required!(cx);
-    let users: Vec<User> = sqlx::query_as(&format!(
+    let users: Vec<User> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT {USER_COLUMNS} FROM \"user\" ORDER BY \"user\".username"
-    ))
+    )))
     .fetch_all(&cx.app.db)
     .await?;
     let mut assigned: BTreeMap<String, Vec<String>> = BTreeMap::new();
@@ -656,10 +659,12 @@ async fn user_delete(cx: &mut Ctx) -> R<Resp> {
         "saved_history_search",
         "event_annotation",
     ] {
-        sqlx::query(&format!("DELETE FROM {table} WHERE user_id = $1"))
-            .bind(&user_id)
-            .execute(&mut *tx)
-            .await?;
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "DELETE FROM {table} WHERE user_id = $1"
+        )))
+        .bind(&user_id)
+        .execute(&mut *tx)
+        .await?;
     }
     sqlx::query("DELETE FROM \"user\" WHERE id = $1")
         .bind(&user_id)
@@ -1444,9 +1449,9 @@ async fn find_user(
     }
     let upn = strip(&upn).to_string();
     if !tid.is_empty() && !oid.is_empty() {
-        let bound = sqlx::query_as::<_, User>(&format!(
+        let bound = sqlx::query_as::<_, User>(sqlx::AssertSqlSafe(format!(
             "SELECT {USER_COLUMNS} FROM \"user\" WHERE entra_tid = $1 AND entra_oid = $2 LIMIT 1"
-        ))
+        )))
         .bind(&tid)
         .bind(&oid)
         .fetch_optional(&mut *db)
@@ -1459,9 +1464,9 @@ async fn find_user(
         return Ok(None);
     }
     for column in ["upn", "username"] {
-        let found = sqlx::query_as::<_, User>(&format!(
+        let found = sqlx::query_as::<_, User>(sqlx::AssertSqlSafe(format!(
             "SELECT {USER_COLUMNS} FROM \"user\" WHERE lower(\"user\".{column}) = $1 AND \"user\".auth_source = 'entra' AND \"user\".entra_oid IS NULL LIMIT 1"
-        ))
+        )))
         .bind(upn.to_lowercase())
         .fetch_optional(&mut *db)
         .await?;

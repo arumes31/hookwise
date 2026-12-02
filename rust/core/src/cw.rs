@@ -189,14 +189,7 @@ const MAX_CONFIGURATION_MATCH_RESULTS: i64 = 129;
 
 static HTTP: LazyLock<reqwest::Client> = LazyLock::new(|| {
     // requests used REQUESTS_CA_BUNDLE / SSL_CERT_FILE when set: added to the webpki roots.
-    let mut builder = reqwest::Client::builder();
-    for der in crate::netutil::extra_ca_certs() {
-        match reqwest::Certificate::from_der(der) {
-            Ok(c) => builder = builder.add_root_certificate(c),
-            Err(e) => tracing::warn!("extra CA certificate ignored: {e}"),
-        }
-    }
-    builder
+    crate::netutil::http_client(true)
         .connect_timeout(Duration::from_secs_f64(env_timeout(
             "CW_CONNECT_TIMEOUT",
             5.0,

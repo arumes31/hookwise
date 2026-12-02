@@ -133,7 +133,12 @@ impl Session {
     /// `populate_existing`: reload the row even if the object is in the session.
     pub async fn load_fresh(&mut self, table: &'static str, id: &str) -> sqlx::Result<Option<H>> {
         let sql = format!("SELECT * FROM \"{table}\" WHERE id = $1");
-        let Some(rec) = db::one(&self.db, sqlx::query(&sql).bind(id.to_string())).await? else {
+        let Some(rec) = db::one(
+            &self.db,
+            sqlx::query(sqlx::AssertSqlSafe(sql.as_str())).bind(id.to_string()),
+        )
+        .await?
+        else {
             return Ok(None);
         };
         if let Some(h) = self
@@ -162,7 +167,12 @@ impl Session {
             return Ok(());
         }
         let sql = format!("SELECT * FROM \"{}\" WHERE id = $1", o.table);
-        match db::one(&self.db, sqlx::query(&sql).bind(id_of(&o.vals))).await? {
+        match db::one(
+            &self.db,
+            sqlx::query(sqlx::AssertSqlSafe(sql.as_str())).bind(id_of(&o.vals)),
+        )
+        .await?
+        {
             Some(rec) => self.objs[h].vals = rec.0,
             None => self.objs[h].deleted = true,
         }
@@ -178,8 +188,11 @@ impl Session {
             return Ok(Some(h));
         }
         let sql = format!("SELECT * FROM \"{table}\" WHERE id = $1");
-        self.load(table, sqlx::query(&sql).bind(id.to_string()))
-            .await
+        self.load(
+            table,
+            sqlx::query(sqlx::AssertSqlSafe(sql.as_str())).bind(id.to_string()),
+        )
+        .await
     }
 
     /// `db.session.add(Model(...))` with the column values the model's defaults produce.
@@ -240,7 +253,7 @@ impl Session {
             if o.deleted {
                 if !o.new {
                     let sql = format!("DELETE FROM \"{}\" WHERE id = $1", o.table);
-                    sqlx::query(&sql)
+                    sqlx::query(sqlx::AssertSqlSafe(sql.as_str()))
                         .bind(id_of(&o.vals))
                         .execute(&mut *tx)
                         .await?;
@@ -259,7 +272,7 @@ impl Session {
                         .collect::<Vec<_>>()
                         .join(", ")
                 );
-                let mut q = sqlx::query(&sql);
+                let mut q = sqlx::query(sqlx::AssertSqlSafe(sql.as_str()));
                 for c in &cols {
                     q = bind(q, &o.vals[*c], &udt(c));
                 }
@@ -277,7 +290,7 @@ impl Session {
                     sets.join(", "),
                     o.dirty.len() + 1
                 );
-                let mut q = sqlx::query(&sql);
+                let mut q = sqlx::query(sqlx::AssertSqlSafe(sql.as_str()));
                 for c in &o.dirty {
                     q = bind(q, o.vals.get(c).unwrap_or(&Cell::Null), &udt(c));
                 }
@@ -313,7 +326,12 @@ impl Session {
                 continue;
             }
             let sql = format!("SELECT * FROM \"{}\" WHERE id = $1", o.table);
-            match db::one(&self.db, sqlx::query(&sql).bind(id_of(&o.vals))).await? {
+            match db::one(
+                &self.db,
+                sqlx::query(sqlx::AssertSqlSafe(sql.as_str())).bind(id_of(&o.vals)),
+            )
+            .await?
+            {
                 Some(rec) => o.vals = rec.0,
                 None => o.deleted = true,
             }

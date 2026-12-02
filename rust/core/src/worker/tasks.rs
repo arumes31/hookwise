@@ -104,6 +104,32 @@ pub fn sanitize_error(message: &str) -> String {
     out.chars().take(2000).collect()
 }
 
+/// Deviation from Python (ADR-010): a replay or retry that ends `processed` (a new ticket, or a note
+/// on the ticket that is already open) resolves the dead-lettered or failed entries it replays, up the
+/// replay chain, so they leave the DLQ (a skip, e.g. a maintenance window, does not). Python never touched
+/// the original. The old error stays in error_chain.
+pub async fn resolve_replayed_originals<'e>(
+    db: impl sqlx::PgExecutor<'e>,
+    log_id: &str,
+) -> sqlx::Result<u64> {
+    let done = sqlx::query(
+        "WITH RECURSIVE chain(id, request_id, parent) AS ( \
+             SELECT id, request_id, replay_of_log_id FROM webhook_log \
+              WHERE id = $1 AND status = 'processed' AND replay_of_log_id IS NOT NULL \
+             UNION \
+             SELECT o.id, c.request_id, o.replay_of_log_id FROM webhook_log o JOIN chain c ON o.id = c.parent \
+         ) \
+         UPDATE webhook_log o SET status = 'processed', \
+                error_message = 'Resolved by replay ' || c.request_id \
+           FROM chain c \
+          WHERE o.id = c.id AND o.id <> $1 AND o.status IN ('dlq', 'failed')",
+    )
+    .bind(log_id)
+    .execute(db)
+    .await?;
+    Ok(done.rows_affected())
+}
+
 /// `_append_error_chain(log_entry, error, retry_count)`.
 fn append_error_chain(s: &mut Session, log: H, e: &TaskErr, retry_count: i64) {
     let mut chain: Vec<Json> = match s.str(log, "error_chain").map(|c| crate::pyjson::loads(&c)) {
@@ -708,7 +734,7 @@ async fn failure_threshold(s: &mut Session, app: &App, config_id: &str) -> Resul
     s.commit().await?;
     let name = s.str(c, "name").unwrap_or_default();
     let body = json!({"content": format!("HookWise: endpoint '{name}' reached {count} failures in {window} minutes (threshold {threshold}).")});
-    let sent = reqwest::Client::builder()
+    let sent = crate::netutil::http_client(false)
         .timeout(std::time::Duration::from_secs(5))
         .redirect(reqwest::redirect::Policy::none())
         .build()
@@ -863,6 +889,9 @@ async fn process_webhook_inner(
                 s.set(a, "status", orm::s("processed"));
                 s.set(a, "completed_at", orm::now());
                 s.commit().await?;
+            }
+            if let Some(lid) = &log_id_for_handle {
+                resolve_replayed_originals(&s.db, lid).await?;
             }
             return Ok(Outcome::Done(Json::Null));
         }
@@ -1344,6 +1373,10 @@ async fn handle_body(
                     .await?;
             match crate::forwarding::global_mapping_for_tenant(&t, &rows) {
                 Some((_, cid)) => {
+                    tracing::info!(
+                        "Global mapping matched: {t} -> {}",
+                        cid.as_deref().unwrap_or("None")
+                    );
                     company = cid.clone().map(Json::String).filter(truthy);
                     let prev = s.str(l, "matched_rule").unwrap_or_default();
                     s.set(l, "matched_rule", orm::s(&format!("{prev} [Global: {t}]")));
@@ -2099,6 +2132,71 @@ pub async fn run_llm_test(prompt: &str) -> Json {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A processed replay resolves its dead-lettered/failed ancestors; skips and other rows stay
+    /// (skipped without DATABASE_URL; migrates the database to head, rolls back).
+    #[tokio::test]
+    async fn processed_replay_resolves_dead_letters() {
+        let Ok(url) = std::env::var("DATABASE_URL") else {
+            return eprintln!("skipped: no DATABASE_URL");
+        };
+        let db = sqlx::PgPool::connect(&url).await.expect("connect");
+        crate::migrate::upgrade(&db).await.expect("migrate");
+        let mut tx = db.begin().await.unwrap();
+        sqlx::query(
+            "INSERT INTO webhook_config (id, name, bearer_token) VALUES ('cfg-rr', 'RR', 'x')",
+        )
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+        // (id, status, replay_of_log_id)
+        let rows = [
+            ("rr-orig", "dlq", None),
+            ("rr-first", "failed", Some("rr-orig")),
+            ("rr-second", "processed", Some("rr-first")),
+            ("rr-other", "dlq", None),
+            ("rr-skip-orig", "dlq", None),
+            ("rr-skip", "skipped", Some("rr-skip-orig")),
+        ];
+        for (id, status, parent) in rows {
+            sqlx::query("INSERT INTO webhook_log (id, config_id, request_id, payload, status, replay_of_log_id, retry_count, created_at) VALUES ($1, 'cfg-rr', $2, '{}', $3, $4, 0, now())")
+                .bind(id)
+                .bind(format!("req-{id}"))
+                .bind(status)
+                .bind(parent)
+                .execute(&mut *tx)
+                .await
+                .unwrap();
+        }
+        assert_eq!(
+            resolve_replayed_originals(&mut *tx, "rr-second")
+                .await
+                .unwrap(),
+            2
+        );
+        assert_eq!(
+            resolve_replayed_originals(&mut *tx, "rr-skip")
+                .await
+                .unwrap(),
+            0
+        );
+        let status: Vec<(String, String, Option<String>)> = sqlx::query_as(
+            "SELECT id, status, error_message FROM webhook_log WHERE id LIKE 'rr-%' ORDER BY id",
+        )
+        .fetch_all(&mut *tx)
+        .await
+        .unwrap();
+        let get = |id: &str| status.iter().find(|r| r.0 == id).cloned().unwrap();
+        assert_eq!(get("rr-orig").1, "processed");
+        assert_eq!(
+            get("rr-orig").2.as_deref(),
+            Some("Resolved by replay req-rr-second")
+        );
+        assert_eq!(get("rr-first").1, "processed");
+        assert_eq!(get("rr-other").1, "dlq");
+        assert_eq!(get("rr-skip-orig").1, "dlq");
+        tx.rollback().await.unwrap();
+    }
 
     #[test]
     fn pure_helpers() {
