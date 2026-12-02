@@ -14,6 +14,8 @@ All notable changes to this project will be documented in this file.
 ### Fixed
 - A delivery whose endpoint allows more than 6 attempts now retries up to that number and then goes to the
   dead-letter queue; before it stopped after 6 and stayed in `retrying`.
+- Replaying or retrying a dead-lettered or failed delivery now removes it from the dead-letter queue once the
+  replay succeeds (new ticket or a note on the open ticket); before, the original stayed in the queue forever.
 
 ### Changed
 - CI: `cargo-deny` (RustSec advisories, licences, banned crates and registries, policy in `deny.toml`) replaces

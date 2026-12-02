@@ -144,7 +144,7 @@ async fn upgrade_to(db: &PgPool, target: &str) -> Result<()> {
             "c8e3f1a2b5d6" => encrypt_legacy_otp_secrets(&mut tx).await?,
             _ => {}
         }
-        sqlx::raw_sql(sql)
+        sqlx::raw_sql(sqlx::AssertSqlSafe(*sql))
             .execute(&mut *tx)
             .await
             .with_context(|| format!("revision {rev}"))?;
@@ -171,7 +171,7 @@ fn migration_fernet(what: &str) -> Result<fernet::Fernet> {
     if key.is_empty() {
         bail!("ENCRYPTION_KEY is required to migrate stored {what}");
     }
-    fernet::Fernet::new(&key).ok_or_else(|| {
+    crate::crypto::fernet_from_key(&key).ok_or_else(|| {
         anyhow!("Invalid ENCRYPTION_KEY: Fernet key must be 32 url-safe base64-encoded bytes.")
     })
 }
@@ -193,7 +193,7 @@ async fn encrypt_endpoint_secrets(conn: &mut PgConnection) -> Result<()> {
             let Some(value) = value.filter(|v| !v.is_empty()) else {
                 continue;
             };
-            if fernet.decrypt(&value).is_err() {
+            if crate::crypto::fernet_decrypt(&fernet, &value).is_none() {
                 if value.starts_with("gAAAA") {
                     bail!(
                         "Stored {field} for endpoint {id} cannot be decrypted; restore the ENCRYPTION_KEY used when it was created"
@@ -247,7 +247,7 @@ async fn encrypt_legacy_otp_secrets(conn: &mut PgConnection) -> Result<()> {
     for row in rows {
         let id: String = row.try_get("id")?;
         let value: String = row.try_get("otp_secret")?;
-        if fernet.decrypt(&value).is_ok() {
+        if crate::crypto::fernet_decrypt(&fernet, &value).is_some() {
             continue;
         }
         if value.starts_with("gAAAA") {
@@ -330,11 +330,13 @@ mod tests {
         };
         let admin = PgPool::connect(&url).await.unwrap();
         let name = format!("hw_migrate_test_{}", std::process::id());
-        sqlx::raw_sql(&format!("DROP DATABASE IF EXISTS {name}"))
-            .execute(&admin)
-            .await
-            .unwrap();
-        sqlx::raw_sql(&format!("CREATE DATABASE {name}"))
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+            "DROP DATABASE IF EXISTS {name}"
+        )))
+        .execute(&admin)
+        .await
+        .unwrap();
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!("CREATE DATABASE {name}")))
             .execute(&admin)
             .await
             .unwrap();
@@ -363,7 +365,7 @@ mod tests {
         );
 
         db.close().await;
-        sqlx::raw_sql(&format!("DROP DATABASE {name}"))
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!("DROP DATABASE {name}")))
             .execute(&admin)
             .await
             .unwrap();
@@ -383,11 +385,13 @@ mod tests {
         let fernet = fernet::Fernet::new(&key).unwrap();
         let admin = PgPool::connect(&url).await.unwrap();
         let name = format!("hw_migrate_data_test_{}", std::process::id());
-        sqlx::raw_sql(&format!("DROP DATABASE IF EXISTS {name}"))
-            .execute(&admin)
-            .await
-            .unwrap();
-        sqlx::raw_sql(&format!("CREATE DATABASE {name}"))
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+            "DROP DATABASE IF EXISTS {name}"
+        )))
+        .execute(&admin)
+        .await
+        .unwrap();
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!("CREATE DATABASE {name}")))
             .execute(&admin)
             .await
             .unwrap();
@@ -397,7 +401,7 @@ mod tests {
         upgrade_to(&db, "4bd1a6b2c3d4").await.unwrap();
         assert_eq!(current(&db).await.unwrap().as_deref(), Some("4bd1a6b2c3d4"));
         let long = "r".repeat(90);
-        sqlx::raw_sql(&format!(
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
             r#"INSERT INTO webhook_config (id, name, bearer_token, hmac_secret) VALUES
                  ('cfg-1', 'one', 'plain-token', 'plain-hmac'), ('cfg-2', 'two', 'token-2', NULL);
                INSERT INTO webhook_log (id, config_id, request_id, payload, status, created_at) VALUES
@@ -409,7 +413,7 @@ mod tests {
                  ('eeeeeeee-5', 'cfg-1', 'short', '{{}}', 'ok', '2026-01-01');
                INSERT INTO "user" (id, username, password_hash, otp_secret) VALUES
                  ('u1', 'alice', 'x', 'JBSWY3DPEHPK3PXP'), ('u2', 'bob', 'x', 'not base32!');"#
-        ))
+        )))
         .execute(&db)
         .await
         .unwrap();
@@ -474,7 +478,7 @@ mod tests {
         assert_eq!(logs, expected);
 
         db.close().await;
-        sqlx::raw_sql(&format!("DROP DATABASE {name}"))
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!("DROP DATABASE {name}")))
             .execute(&admin)
             .await
             .unwrap();

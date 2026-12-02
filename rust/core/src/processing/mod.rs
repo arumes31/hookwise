@@ -79,7 +79,7 @@ async fn send_llm(
     };
     // requests' timeout=N: N to connect and N per socket read, not for the whole response.
     let timeout = std::time::Duration::from_secs(timeout.clamp(0, u64::MAX as i128) as u64);
-    let client = reqwest::Client::builder()
+    let client = crate::netutil::http_client(false)
         .connect_timeout(timeout)
         .read_timeout(timeout)
         .build()

@@ -159,10 +159,10 @@ pub async fn export_document(db: &sqlx::PgPool) -> anyhow::Result<Json> {
     let mut configs = Vec::new();
     for row in db::all(
         db,
-        sqlx::query(&format!(
+        sqlx::query(sqlx::AssertSqlSafe(format!(
             "SELECT id, {} FROM webhook_config ORDER BY webhook_config.id",
             config_columns()
-        )),
+        ))),
     )
     .await?
     {
@@ -196,9 +196,9 @@ pub async fn export_document(db: &sqlx::PgPool) -> anyhow::Result<Json> {
     let cols = CUSTOMER_WEBHOOK_FIELDS.join(", ");
     for row in db::all(
         db,
-        sqlx::query(&format!(
+        sqlx::query(sqlx::AssertSqlSafe(format!(
             "SELECT id, {cols} FROM customer_webhook ORDER BY customer_webhook.id"
-        )),
+        ))),
     )
     .await?
     {
@@ -215,7 +215,7 @@ pub async fn export_document(db: &sqlx::PgPool) -> anyhow::Result<Json> {
         .map(|(f, _)| format!("user_preference.{f}"))
         .collect::<Vec<_>>()
         .join(", ");
-    for row in db::all(db, sqlx::query(&format!("SELECT \"user\".username, {pcols} FROM user_preference JOIN \"user\" ON \"user\".id = user_preference.user_id ORDER BY \"user\".username"))).await? {
+    for row in db::all(db, sqlx::query(sqlx::AssertSqlSafe(format!("SELECT \"user\".username, {pcols} FROM user_preference JOIN \"user\" ON \"user\".id = user_preference.user_id ORDER BY \"user\".username")))).await? {
         let mut m = Map::new();
         m.insert("username".into(), row.get("username").to_json());
         for (f, _) in PREFERENCE_FIELDS {
@@ -261,27 +261,8 @@ pub async fn export_backup(db: &sqlx::PgPool) -> anyhow::Result<Vec<u8>> {
 // Parse
 // ---------------------------------------------------------------------------------------------
 
-/// `base64.urlsafe_b64decode` is lenient: characters outside the alphabet are skipped and `+/`
-/// count as `-_`. Return the canonical token Python would have decoded.
-fn canonical_token(raw: &[u8]) -> Option<String> {
-    use base64::Engine;
-    let cleaned: String = raw
-        .iter()
-        .filter_map(|&b| match b {
-            b'+' => Some('-'),
-            b'/' => Some('_'),
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' => Some(b as char),
-            _ => None,
-        })
-        .collect();
-    let bytes = base64::engine::general_purpose::URL_SAFE_NO_PAD
-        .decode(cleaned.as_bytes())
-        .ok()?;
-    Some(base64::engine::general_purpose::URL_SAFE.encode(bytes))
-}
-
 fn decrypt_with(f: &fernet::Fernet, raw: &[u8]) -> Option<Vec<u8>> {
-    f.decrypt(&canonical_token(raw)?).ok()
+    crypto::fernet_decrypt(f, &crypto::python_b64_canonical(raw)?)
 }
 
 /// `parse_backup`.
@@ -554,7 +535,7 @@ async fn write_row(
             key.0
         )
     };
-    let mut q = sqlx::query(&sql).bind(key.1.to_string());
+    let mut q = sqlx::query(sqlx::AssertSqlSafe(sql.as_str())).bind(key.1.to_string());
     for (_, b) in cols {
         q = bind(q, b);
     }
@@ -662,9 +643,9 @@ pub async fn restore_backup(
     if !ids.is_empty() {
         for row in db::all(
             &mut *tx,
-            sqlx::query(&format!(
+            sqlx::query(sqlx::AssertSqlSafe(format!(
                 "SELECT id, {cols} FROM webhook_config WHERE webhook_config.id = ANY($1)"
-            ))
+            )))
             .bind(&ids),
         )
         .await?

@@ -182,8 +182,8 @@ impl App {
         // runs on this connection; the worker's BLMOVE has its own).
         let bounded = || {
             redis::aio::ConnectionManagerConfig::new()
-                .set_connection_timeout(std::time::Duration::from_secs(5))
-                .set_response_timeout(std::time::Duration::from_secs(5))
+                .set_connection_timeout(Some(std::time::Duration::from_secs(5)))
+                .set_response_timeout(Some(std::time::Duration::from_secs(5)))
         };
         let redis = redis::aio::ConnectionManager::new_with_config(
             redis::Client::open(config.redis_url.as_str())?,

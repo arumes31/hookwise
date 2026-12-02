@@ -90,7 +90,7 @@ fn counts_value(counts: &HashMap<String, Vec<(String, i64)>>) -> Value {
         .map(|(k, v)| {
             (
                 k.clone(),
-                Value::from_iter(v.iter().map(|(s, n)| (s.clone(), Value::from(*n)))),
+                Value::from_pairs(v.iter().map(|(s, n)| (s.clone(), Value::from(*n)))),
             )
         })
         .collect();
@@ -233,7 +233,7 @@ async fn dashboard_context(cx: &mut Ctx) -> Result<Vec<(&'static str, Value)>> {
                 .map_or(0, |(_, n)| *n)
         })
         .sum();
-    let kpis = Value::from_iter([
+    let kpis = Value::from_pairs([
         ("total_endpoints", Value::from(live.len())),
         (
             "active_endpoints",
@@ -250,9 +250,15 @@ async fn dashboard_context(cx: &mut Ctx) -> Result<Vec<(&'static str, Value)>> {
         ("configs", db::values(&configs)),
         ("counts", counts_value(&counts)),
         ("total_counts", counts_value(&total_counts)),
-        ("last_statuses", Value::from_serialize(&last_statuses)),
-        ("last_errors", Value::from_serialize(&last_errors)),
-        ("sparklines", Value::from_serialize(&spark)),
+        (
+            "last_statuses",
+            crate::templates::from_serialize(&last_statuses),
+        ),
+        (
+            "last_errors",
+            crate::templates::from_serialize(&last_errors),
+        ),
+        ("sparklines", crate::templates::from_serialize(&spark)),
         ("next_stale_times", Value::from(stale_value)),
         ("dashboard_kpis", kpis),
         ("base_url", Value::from(cx.base_url())),

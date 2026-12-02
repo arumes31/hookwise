@@ -391,12 +391,15 @@ pub async fn render(cx: &mut Ctx, name: &str, extra: Vec<(&str, Value)>) -> Resu
     }
     let session_view = {
         let s = state.lock().expect("session");
-        Value::from_serialize(&s.data)
+        crate::templates::from_serialize(&s.data)
     };
     ctx.insert("session".into(), session_view);
     ctx.insert("request".into(), crate::context::request_value(cx));
     ctx.insert("url_for".into(), Value::from_function(url_for_fn));
-    let out = cx.app.templates.render(name, Value::from_serialize(&ctx));
+    let out = cx
+        .app
+        .templates
+        .render(name, crate::templates::from_serialize(&ctx));
     let mut session = std::mem::take(&mut *state.lock().expect("session"));
     session.accessed = true; // the template context reads `session`
     cx.session = session;
