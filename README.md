@@ -29,7 +29,6 @@ configure a customer, source endpoint, HTTPS target and minimum numeric score.
 Endpoint configuration → **5. Additional Delivery** controls ConnectWise delivery
 and whether Forwarding connectors may listen (both enabled by default), and lists
 the attached connectors. Disable ConnectWise delivery for external-webhook-only use.
-See [Forwarding](docs/CUSTOMER_WEBHOOKS.md) for setup, delivery guarantees and the receiver contract.
 Completed Forwarding payloads are discarded immediately and history follows the
 configured log-retention period.
 
@@ -75,7 +74,7 @@ Requirements: Docker Engine with Docker Compose and ConnectWise Manage API crede
 
 4. For local HTTP-only evaluation, add `SESSION_COOKIE_SECURE=false` to the shared Compose environment, then open `http://localhost:5000` and sign in as `admin` with the configured `GUI_PASSWORD`. The one-shot `hookwise-migrate` service applies database migrations and bootstraps this account before the application services start.
 
-Never deploy the sample passwords or keys. For production, place HookWise behind an HTTPS reverse proxy and keep secure session cookies enabled. If AI RCA is enabled, pull the default model once with `docker exec hookwise-llm ollama pull qwen3.5:4b`. See the [operator runbook](docs/RUNBOOK.md) for health checks, recovery, secret rotation, and DLQ procedures.
+Never deploy the sample passwords or keys. For production, place HookWise behind an HTTPS reverse proxy and keep secure session cookies enabled. If AI RCA is enabled, pull the default model once with `docker exec hookwise-llm ollama pull qwen3.5:4b`. See [Health and Metrics](#health-and-metrics) for probes and [Rotating the encryption key](#rotating-the-encryption-key) for key rotation.
 
 ---
 
@@ -83,7 +82,17 @@ Never deploy the sample passwords or keys. For production, place HookWise behind
 
 ### System Overview
 
-HookWise uses a distributed architecture to ensure reliability and low-latency webhook ingestion.
+HookWise is one Rust binary, `hookwise`, run as separate processes: `serve` (web console, API and webhook intake), `worker` (ticket delivery jobs), `beat` (queues the periodic jobs: heartbeat timeouts, endpoint health, log cleanup, outbox and Forwarding dispatch) and the one-shot `migrate`.
+
+| Component | Technology |
+|-----------|------------|
+| HTTP server | [axum](https://github.com/tokio-rs/axum) on Tokio |
+| Database | PostgreSQL via [sqlx](https://github.com/launchbadge/sqlx); plain SQL migrations embedded in the binary |
+| Job queue, rate limits, caches | Redis (`hookwise:jobs` list, delayed jobs in a sorted set) |
+| Templates | [minijinja](https://github.com/mitsuhiko/minijinja) rendering the Jinja templates in `templates/` |
+| Live activity feed | Socket.IO via [socketioxide](https://github.com/Totodore/socketioxide) |
+| Routing regexes | PCRE2 |
+| ConnectWise / Forwarding HTTP | reqwest with rustls |
 
 ```mermaid
 graph TD
@@ -398,12 +407,18 @@ The `LLM_MAX_TOKENS` environment variable controls how many tokens Ollama is all
 
 | Variable | Usage |
 |----------|-------|
+| `DATABASE_URL` | PostgreSQL connection URL (Compose builds it from `POSTGRES_PASSWORD`). Only PostgreSQL is supported. |
+| `REDIS_HOST` / `REDIS_PORT` / `REDIS_PASSWORD` | Redis for the job queue, caches and live feed (Defaults: `localhost` / `6379` / none). |
+| `LIMITER_STORAGE_URI` | Optional separate Redis URL for rate-limit counters (Default: the Redis above). |
+| `PORT` | Port `hookwise serve` listens on (Default: `5000`). |
+| `AUTO_DB_UPGRADE` | Apply pending migrations when web, worker and beat start (Default: `true`; always off with `TESTING=true`); see [Database Migrations](#database-migrations). |
+| `BOOTSTRAP_ADMIN` | `true` creates the local `admin` account from `GUI_PASSWORD` at every process start if it is missing (never resets it). |
 | `SECRET_KEY` | Session-signing secret (cookies stay compatible with sessions issued by the former Python release). Always set a stable value outside disposable local development. |
 | `DEBUG_MODE` | Development conveniences only: permits a temporary random `SECRET_KEY` when none is configured, shows the red UI badge, and skips the confirmation before replaying a webhook. It does **not** enable an interactive debugger or verbose logging and must remain `false` in production. |
 | `ENCRYPTION_KEY` | 32-byte Fernet key. **DO NOT LOSE.** Keys published in this repository's history are refused at startup; see [Rotating the encryption key](#rotating-the-encryption-key). |
 | `RBAC_ENFORCE` | Role enforcement: `on` (default), `log` (check + log only), `off`. See [Identity & Access](#-identity--access-rbac--entra-id). |
 | `ENTRA_*` | Microsoft Entra ID sign-in — see [Identity & Access](#-identity--access-rbac--entra-id). |
-| `GUI_USERNAME` / `GUI_PASSWORD` | `GUI_PASSWORD` bootstraps the local `admin` account (`hookwise bootstrap-admin`, run by the `hookwise-migrate` service); an existing admin password is only replaced by `hookwise bootstrap-admin --reset-password`. It is no longer accepted as a Basic Auth secret. |
+| `GUI_PASSWORD` | Bootstraps the local `admin` account (`hookwise bootstrap-admin`, run by the `hookwise-migrate` service); changing `GUI_PASSWORD` later does not change an existing admin password unless you run `hookwise bootstrap-admin --reset-password` (the admin can still change it under Account Settings). It is no longer accepted as a Basic Auth secret. The account name is always `admin`; `GUI_USERNAME` (still in the Compose files and `.env.example`) is not read. |
 | `GUI_BASIC_AUTH` | Enable HTTP Basic Auth for headless clients (Default: `false`). Credentials are checked against the account's current password; accounts with 2FA are refused. Pair with `GUI_TRUSTED_IPS`. |
 | `HOOKWISE_BIND_ADDRESS` | Host address the Compose files publish port 5000 on (Default: `127.0.0.1`). Use `0.0.0.0` only if HookWise must be reachable without a reverse proxy on the same host. |
 | `WEBHOOK_REJECTION_LIMIT` | Rejected webhook requests allowed per source address (Default: `30 per minute`). |
@@ -413,19 +428,26 @@ The `LLM_MAX_TOKENS` environment variable controls how many tokens Ollama is all
 | `MAX_CONTENT_LENGTH_KB` | Maximum inbound request size before a `413` response (Default: `1024`). |
 | `FORCE_HTTPS` | Redirects all traffic to TLS. Requires `HTTPS_ORIGIN`. Behind a TLS-terminating reverse proxy also set `USE_PROXY=true`; `X-Forwarded-Proto` is only honoured from the trusted proxy hop. |
 | `HTTPS_ORIGIN` | Trusted public HTTPS origin used for redirects (for example, `https://hookwise.example.com`). |
-| `USE_PROXY` / `PROXY_FIX_COUNT` | Trust reverse-proxy forwarding headers and set the exact trusted proxy hop count. |
+| `USE_PROXY` / `PROXY_FIX_COUNT` | Trust reverse-proxy forwarding headers and set the exact trusted proxy hop count. With `USE_PROXY=true`, `X-Forwarded-For`/`-Proto`/`-Host` are accepted from **any** peer (`FORWARDED_ALLOW_IPS` does not restrict them), so the client address used by `GUI_TRUSTED_IPS` and rate limits can be spoofed by anyone who reaches the port directly: make sure only your proxy can connect. |
+| `FORWARDED_ALLOW_IPS` | Comma-separated peer addresses whose `X-Forwarded-Proto` sets the request scheme (Default: `127.0.0.1,::1`). |
+| `WTF_CSRF_TIME_LIMIT` | Optional CSRF token lifetime in seconds (Default: no expiry within the session). |
 | `SOCKETIO_ALLOWED_ORIGINS` | Origins allowed to open the live activity connection: comma-separated list or `*`. Default: the console's own origin, also behind a reverse proxy that sends `X-Forwarded-Proto`/`X-Forwarded-Host`. |
 | `ENABLE_HSTS` | Emit the one-year HSTS header (Default: `true`; meaningful only over HTTPS). |
 | `CELERY_TASK_SOFT_TIME_LIMIT` | Soft worker task time limit in seconds (Default: `120`; LLM tasks use `LLM_TIMEOUT` + 15). When it passes, the task's pending ConnectWise or LLM call fails with `SoftTimeLimitExceeded`, and the delivery is recorded as failed and retried like any other error. It must be lower than `CELERY_TASK_TIME_LIMIT`; a higher value logs a warning at startup and is lowered to the hard limit minus one second. |
 | `CELERY_TASK_TIME_LIMIT` | Hard worker task time limit in seconds (Default: `300`; LLM tasks use `LLM_TIMEOUT` + 30): the task is stopped. The names are kept from the Python release. `CELERY_CONCURRENCY` (or `WORKER_CONCURRENCY`) sets how many jobs the worker runs at once (Default: `20`). On SIGTERM the worker stops taking jobs and waits for the running ones (at most their hard time limit); jobs of a worker that died are put back on the queue when a worker starts. |
 | `REQUESTS_CA_BUNDLE` / `SSL_CERT_FILE` | Optional PEM bundle(s) of extra CA certificates trusted for ConnectWise and Forwarding HTTPS calls (e.g. an internal CA or TLS-inspecting proxy), in addition to the built-in public roots. |
 | `OLLAMA_HOST` | Ollama API base URL (Compose default: local `hookwise-llm`). |
+| `AI_MODEL` | Ollama model used for RCA (Default: `qwen3.5:4b`). |
 | `LLM_MAX_TOKENS` | Max tokens for LLM RCA responses (Default: `512`). Increase if output is truncated. |
 | `LLM_CONTEXT_LENGTH` | Ollama context allocation per request (Default: `4096`). Increase only for unusually large payloads. |
 | `LLM_THINK` | Enable Qwen3.5 reasoning before its response (Default: `false`). Increase the token limit when enabled. |
 | `LLM_TIMEOUT` | Seconds to wait for LLM inference (Default: `900`, or 15 minutes). Background tasks and diagnostics include additional shutdown grace. |
+| `CIPP_DEFENDER_BASELINE_HOURS` | First-run cutoff for CIPP Defender incidents (Default: `48`, range 1–720); see [Placeholder Templates](#placeholder-templates). |
+| `HOOKWISE_ROOT` | Directory containing `templates/` and `static/` (Default: the working directory; the image sets `/app`). |
+| `RUST_LOG` | Log filter (Default: `info`), e.g. `hookwise_core=debug`. |
+| `HOOKWISE_IGNORE_CELERY_QUEUE` | Cutover override only; see [Migrating from the Python release](#migrating-from-the-python-release). |
 
-See [`.env.example`](.env.example) for the configuration template and the [operator runbook](docs/RUNBOOK.md#configuration--limits-env) for production limits and recovery guidance. Compose interpolates only `${...}` entries; edit or override any literal environment values in the selected Compose file.
+See [`.env.example`](.env.example) for the configuration template. Compose interpolates only `${...}` entries; edit or override any literal environment values in the selected Compose file.
 
 ---
 
@@ -690,7 +712,7 @@ Each local user manages their own authenticator-app TOTP under **Settings**.
 ### Roles & permissions
 
 Permissions follow the `resource:action` scheme (17 keys, defined in
-`hookwise/rbac/catalog.py` — the code is the single source of truth). Three
+`rust/core/src/rbac.rs` — the code is the single source of truth). Three
 built-in roles are seeded and kept up to date automatically:
 
 | Role | Grants |
@@ -717,9 +739,9 @@ lacks; secrets stay visible but locked, so their existence remains auditable.
 The routes that always enforced their own boundary (secret reveal/rotate,
 replay, history operations) keep blocking in **every** mode.
 
-No database migration is required: an idempotent schema bridge creates the
-RBAC tables and user columns at startup (Postgres advisory lock, safe with
-multiple containers booting in parallel).
+The RBAC tables come from the regular database migrations; the built-in roles
+are seeded at startup. Until the tables exist, HookWise falls back to the
+legacy `role` column.
 
 ### Local two-factor authentication
 
@@ -745,8 +767,7 @@ Authorization uses Entra **App Roles**, not raw group claims. Assign the
 `1st-Level` group to `Hookwise.Viewer` and `2nd-Level` to
 `Hookwise.Operator` in the Enterprise Application. Hookwise reads the ID-token
 `roles` claim and rejects a login without a recognized role. If both values are
-present, `operator` wins. The complete portal and Hookwise procedure is in
-[Microsoft Entra ID SSO with App Roles](docs/ENTRA_SSO_SETUP.html).
+present, `operator` wins.
 
 Two provisioning modes are switchable at runtime on the Identity page:
 **pre-provisioned only** (an account must exist here; it binds to the Entra
@@ -808,25 +829,67 @@ your deployment ever used it, rotate:
 
 ### Building and testing
 
-HookWise is a single Rust binary (`rust/app`, built on the `rust/core` crate). Run the
-quality suite before opening a pull request:
+HookWise is a single Rust binary: `rust/core` (crate `hookwise-core`) holds the application
+and its tests, `rust/app` builds the `hookwise` executable from it. Both are standalone crates
+with their own `Cargo.lock`. CI uses Rust **1.100** (the Dockerfile builder's version); the
+build needs `pkg-config`, `zlib` and `libpcre2` development headers. Run the CI checks before
+opening a pull request:
 
 ```bash
-cargo fmt --manifest-path rust/core/Cargo.toml --check
-cargo clippy --manifest-path rust/core/Cargo.toml --all-targets -- -D warnings
-DATABASE_URL=postgresql://... cargo test --manifest-path rust/core/Cargo.toml
-cargo build --manifest-path rust/app/Cargo.toml
+rustup toolchain install 1.100 --component rustfmt,clippy
+for c in core app; do
+  cargo +1.100 fmt --manifest-path rust/$c/Cargo.toml --check
+  cargo +1.100 clippy --manifest-path rust/$c/Cargo.toml --all-targets --locked -- -D warnings
+done
+# needs a running PostgreSQL with this database and user; the user needs CREATEDB
+# (migration and backup tests create and drop scratch databases)
+DATABASE_URL=postgresql://hookwise:hookwise_pass@localhost:5432/hookwise_test \
+REDIS_HOST=localhost TESTING=true \
+ENCRYPTION_KEY=$(openssl rand -base64 32 | tr "+/" "-_") \
+  cargo +1.100 test --manifest-path rust/core/Cargo.toml --locked
+cargo +1.100 build --manifest-path rust/app/Cargo.toml --locked
 ```
 
-CI runs the same checks against PostgreSQL and Redis, plus `cargo audit`. The binary has
-subcommands: `hookwise` or `hookwise serve` (web on `$PORT`, default 5000), `hookwise worker`,
-`hookwise beat`, `hookwise migrate`, `hookwise bootstrap-admin [--reset-password]`,
-`hookwise clear-cw-cache`, `hookwise rotate-encryption-key`, `hookwise check-regexes` and
-`hookwise healthcheck web|worker|beat`.
+Tests that need PostgreSQL (migrations, backups) are skipped without `DATABASE_URL`; the
+Redis queue test needs `REDIS_URL`. CI also runs `cargo deny check` (advisories, licences,
+sources; policy in `deny.toml`) and `cargo machete` (unused dependencies). To run
+the app locally, start PostgreSQL and Redis, set the variables from `.env.example`, and run
+the binary from the repository root (or set `HOOKWISE_ROOT`) so it finds `templates/` and
+`static/`, e.g. `rust/app/target/debug/hookwise serve`.
 
-`rust/core/PORTING.md` maps the code to the former Python modules and `rust/DECISIONS.md`
-records the port decisions. The browser and stack suite in `tests/integration` runs against
-the real Compose stack.
+**Docker only:** `docker compose up -d --build` builds the image and runs the full stack. A
+quick partial check without a local toolchain (lint and the tests that need no database; the
+build output goes to a Docker volume, not the working tree):
+
+```bash
+docker run --rm -v "$PWD:/src" -v hookwise-target:/target -e CARGO_TARGET_DIR=/target \
+  -w /src rust:1.100-slim-bookworm sh -c \
+  'apt-get update -qq && apt-get install -y -qq pkg-config zlib1g-dev libpcre2-dev >/dev/null &&
+   rustup component add rustfmt clippy &&
+   for c in core app; do
+     cargo fmt --manifest-path rust/$c/Cargo.toml --check &&
+     cargo clippy --manifest-path rust/$c/Cargo.toml --all-targets --locked -- -D warnings || exit 1
+   done &&
+   TESTING=true cargo test --manifest-path rust/core/Cargo.toml --locked'
+```
+
+The browser and stack suite in `tests/integration` (Python, Playwright) runs against the real
+Compose stack; see its [README](tests/integration/README.md). `rust/core/PORTING.md` maps
+the code to the former Python modules and `rust/DECISIONS.md` records the port decisions.
+
+### Command line
+
+| Command | Purpose |
+|---------|---------|
+| `hookwise` / `hookwise serve` | Web console, API and webhook intake on `0.0.0.0:$PORT` (default 5000). |
+| `hookwise worker` | Runs delivery jobs from the Redis queue. |
+| `hookwise beat` | Queues the periodic jobs. |
+| `hookwise migrate` | Upgrades the database schema to head. |
+| `hookwise bootstrap-admin [--reset-password]` | Creates the `admin` account from `GUI_PASSWORD`; `--reset-password` replaces an existing password. |
+| `hookwise clear-cw-cache` | Clears the cached ConnectWise lookups. |
+| `hookwise rotate-encryption-key` | Re-encrypts stored secrets from `OLD_ENCRYPTION_KEY` to `ENCRYPTION_KEY`. |
+| `hookwise check-regexes [--compare]` | Cutover check: stored routing regexes compile under PCRE2; `--compare` reads the Python sample from stdin and compares match results. |
+| `hookwise healthcheck web\|worker\|beat` | Container healthcheck (exit 0 when healthy). |
 
 ### Migrating from the Python release
 
