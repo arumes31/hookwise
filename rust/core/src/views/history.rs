@@ -980,7 +980,10 @@ mod tests {
             format!("DROP DATABASE IF EXISTS {name}"),
             format!("CREATE DATABASE {name}"),
         ] {
-            sqlx::raw_sql(&sql).execute(&admin).await.unwrap();
+            sqlx::raw_sql(sqlx::AssertSqlSafe(sql))
+                .execute(&admin)
+                .await
+                .unwrap();
         }
         let opts: sqlx::postgres::PgConnectOptions = url.parse().unwrap();
         let db = sqlx::PgPool::connect_with(opts.database(&name))
@@ -1008,7 +1011,7 @@ mod tests {
         assert_eq!(delete_dead_letters(&db, "tester").await.unwrap(), 0);
 
         db.close().await;
-        sqlx::raw_sql(&format!("DROP DATABASE {name}"))
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!("DROP DATABASE {name}")))
             .execute(&admin)
             .await
             .unwrap();
