@@ -137,7 +137,7 @@ pub(super) async fn insert_config(tx: &mut PgConnection, f: &Fields) -> Result<(
         cols.join(", "),
         marks.join(", ")
     );
-    let mut q = sqlx::query(&sql);
+    let mut q = sqlx::query(sqlx::AssertSqlSafe(sql.as_str()));
     for v in f.values() {
         q = bind(q, v);
     }
@@ -162,7 +162,7 @@ async fn update_config(tx: &mut PgConnection, id: &str, f: &Fields) -> Result<()
         sets.join(", "),
         f.len() + 1
     );
-    let mut q = sqlx::query(&sql);
+    let mut q = sqlx::query(sqlx::AssertSqlSafe(sql.as_str()));
     for v in f.values() {
         q = bind(q, v);
     }
@@ -471,7 +471,7 @@ async fn form_page(
     }
     extra.push((
         "endpoint_templates",
-        Value::from_serialize(endpoint_templates()),
+        crate::templates::from_serialize(endpoint_templates()),
     ));
     render_page(cx, status, "form.html", extra).await
 }
@@ -851,9 +851,9 @@ async fn quick_update_endpoint(cx: &mut Ctx) -> Result<Resp> {
     if !(value.is_string() || value.is_null())
         || !V::S(new_text.clone()).same_as(rec.get(field_name))
     {
-        sqlx::query(&format!(
+        sqlx::query(sqlx::AssertSqlSafe(format!(
             "UPDATE webhook_config SET {field_name}=$1 WHERE webhook_config.id = $2"
-        ))
+        )))
         .bind(new_text)
         .bind(&id)
         .execute(&cx.app.db)

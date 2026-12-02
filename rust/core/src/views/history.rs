@@ -335,7 +335,7 @@ pub const LOG_SELECT: &str = "SELECT webhook_log.*, (SELECT c.name FROM webhook_
 pub async fn get_log(cx: &Ctx, id: &str) -> Result<Rec> {
     db::one(
         &cx.app.db,
-        sqlx::query(&format!("{LOG_SELECT} WHERE id = $1")).bind(id),
+        sqlx::query(sqlx::AssertSqlSafe(format!("{LOG_SELECT} WHERE id = $1"))).bind(id),
     )
     .await?
     .ok_or(Fail::Abort(404))
@@ -408,7 +408,7 @@ pub fn log_to_dict(rec: &Rec) -> serde_json::Map<String, Json> {
 /// A WebhookLog for templates: columns plus `config`, `masked_payload`, `masked_headers`.
 pub fn log_value(rec: &Rec) -> Value {
     let config = rec.s("config_name").map_or(Value::from(()), |n| {
-        Value::from_serialize(json!({"name": n}))
+        crate::templates::from_serialize(json!({"name": n}))
     });
     let headers = masked_json(rec.s("headers")).map_or(Value::from(()), Value::from);
     rec.value_with(vec![
@@ -513,7 +513,7 @@ impl Page {
                 Value::from(())
             }
         };
-        Value::from_iter([
+        Value::from_pairs([
             ("page", Value::from(self.page)),
             ("per_page", Value::from(self.per_page)),
             ("total", Value::from(self.total)),
@@ -553,9 +553,9 @@ pub async fn history(cx: &mut Ctx) -> Result<Resp> {
     }
     let where_sql = filter.where_sql();
     let total: i64 = filter
-        .bind(sqlx::query(&format!(
+        .bind(sqlx::query(sqlx::AssertSqlSafe(format!(
             "SELECT count(*) FROM webhook_log{where_sql}"
-        )))
+        ))))
         .fetch_one(&cx.app.db)
         .await
         .map(|r| sqlx::Row::get(&r, 0))?;
@@ -564,7 +564,11 @@ pub async fn history(cx: &mut Ctx) -> Result<Resp> {
         "{LOG_SELECT}{where_sql} ORDER BY created_at DESC LIMIT 25 OFFSET {}",
         p.offset()
     );
-    let rows = db::all(&cx.app.db, filter.bind(sqlx::query(&sql))).await?;
+    let rows = db::all(
+        &cx.app.db,
+        filter.bind(sqlx::query(sqlx::AssertSqlSafe(sql.as_str()))),
+    )
+    .await?;
     let logs = Value::from(rows.iter().map(log_value).collect::<Vec<_>>());
     if cx.arg("partial") == Some("true") {
         return crate::web::render_page(cx, 200, "history_rows.html", vec![("logs", logs)]).await;
@@ -608,10 +612,10 @@ pub async fn audit_logs(cx: &mut Ctx) -> Result<Resp> {
     let p = Page::new(page, 50, total);
     let rows = db::all(
         &cx.app.db,
-        sqlx::query(&format!(
+        sqlx::query(sqlx::AssertSqlSafe(format!(
             "SELECT * FROM audit_log ORDER BY created_at DESC LIMIT 50 OFFSET {}",
             p.offset()
-        )),
+        ))),
     )
     .await?;
     crate::web::render_page(

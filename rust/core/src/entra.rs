@@ -75,7 +75,9 @@ impl Config {
 }
 
 pub fn client() -> reqwest::Client {
-    reqwest::Client::new()
+    crate::netutil::http_client(false)
+        .build()
+        .expect("http client")
 }
 
 /// `tenant_discovery`: the tenant's OpenID configuration (msal fetches it on every client build).
@@ -91,7 +93,7 @@ pub async fn discovery(http: &reqwest::Client, host: &str, tenant: &str) -> anyh
 }
 
 fn random_from(alphabet: &[u8], n: usize) -> String {
-    use rand::Rng;
+    use rand::RngExt;
     let mut rng = rand::rng();
     (0..n)
         .map(|_| alphabet[rng.random_range(0..alphabet.len())] as char)

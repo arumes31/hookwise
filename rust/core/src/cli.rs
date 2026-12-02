@@ -99,7 +99,7 @@ pub async fn clear_cw_cache(app: &App) -> Outcome {
         {
             let mut it = r.scan_match::<_, String>("hookwise_cw_*").await?;
             while let Some(k) = futures_util::StreamExt::next(&mut it).await {
-                keys.push(k);
+                keys.push(k?);
             }
         }
         for k in &keys {
@@ -177,9 +177,12 @@ pub async fn rotate_encryption_key(app: &App) -> Outcome {
             ("\"user\"", &["otp_secret"][..]),
             ("webhook_config", &["bearer_token", "hmac_secret"][..]),
         ] {
-            let rows = sqlx::query(&format!("SELECT id, {} FROM {table}", columns.join(", ")))
-                .fetch_all(&mut *tx)
-                .await?;
+            let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+                "SELECT id, {} FROM {table}",
+                columns.join(", ")
+            )))
+            .fetch_all(&mut *tx)
+            .await?;
             for row in rows {
                 let id: String = row.get("id");
                 for col in columns {
@@ -189,11 +192,13 @@ pub async fn rotate_encryption_key(app: &App) -> Outcome {
                     };
                     let rotated_value =
                         rotate_token(new, &old, &value).map_err(|_| anyhow!("InvalidToken"))?;
-                    sqlx::query(&format!("UPDATE {table} SET {col} = $1 WHERE id = $2"))
-                        .bind(rotated_value)
-                        .bind(&id)
-                        .execute(&mut *tx)
-                        .await?;
+                    sqlx::query(sqlx::AssertSqlSafe(format!(
+                        "UPDATE {table} SET {col} = $1 WHERE id = $2"
+                    )))
+                    .bind(rotated_value)
+                    .bind(&id)
+                    .execute(&mut *tx)
+                    .await?;
                     rotated += 1;
                 }
             }

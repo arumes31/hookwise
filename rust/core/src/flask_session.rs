@@ -9,7 +9,7 @@ use std::io::{Read, Write};
 
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit, Mac};
 use serde_json::{Map, Value};
 use sha1::{Digest, Sha1};
 
@@ -264,7 +264,7 @@ impl Codec {
             Some(raw) => raw,
             None => {
                 let mut bytes = [0u8; 64];
-                rand::Rng::fill(&mut rand::rng(), &mut bytes[..]);
+                rand::RngExt::fill(&mut rand::rng(), &mut bytes[..]);
                 let raw = hex::encode(Sha1::digest(bytes));
                 session.set("csrf_token", Value::String(raw.clone()));
                 raw

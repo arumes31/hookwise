@@ -74,7 +74,14 @@ pub async fn healthcheck(what: &str) -> i32 {
             let Ok(client) = redis::Client::open(cfg.redis_url.as_str()) else {
                 return 1;
             };
-            let Ok(mut conn) = client.get_multiplexed_async_connection().await else {
+            // redis 1.x added default timeouts (1 s connect, 500 ms response); 0.32 had none.
+            let unbounded = redis::AsyncConnectionConfig::new()
+                .set_connection_timeout(None)
+                .set_response_timeout(None);
+            let Ok(mut conn) = client
+                .get_multiplexed_async_connection_with_config(&unbounded)
+                .await
+            else {
                 return 1;
             };
             let key = format!("hookwise:{what}:heartbeat");

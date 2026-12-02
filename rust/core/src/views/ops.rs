@@ -419,7 +419,7 @@ async fn llm_probe(host: &str) -> std::result::Result<Vec<Json>, &'static str> {
     if !scheme.eq_ignore_ascii_case("http") && !scheme.eq_ignore_ascii_case("https") {
         return Err("InvalidSchema");
     }
-    let client = reqwest::Client::builder()
+    let client = crate::netutil::http_client(false)
         .connect_timeout(std::time::Duration::from_secs(5))
         .read_timeout(std::time::Duration::from_secs(5))
         .build()

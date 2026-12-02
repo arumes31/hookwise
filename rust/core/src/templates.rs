@@ -90,12 +90,17 @@ pub fn py_repr(v: &Value) -> String {
     }
 }
 
-fn formatter(out: &mut Output, state: &State, value: &Value) -> Result<(), Error> {
+fn formatter(out: &mut Output, state: &mut State, value: &Value) -> Result<(), Error> {
     let text = py_str(value);
     let escaped = matches!(state.auto_escape(), AutoEscape::Html) && !value.is_safe();
     let s = if escaped { escape_html(&text) } else { text };
     out.write_str(&s)
         .map_err(|_| Error::new(ErrorKind::WriteFailure, "write"))
+}
+
+/// minijinja 2's `Value::from_serialize` (3.x moved serde conversion into `value::Serde`).
+pub fn from_serialize<T: serde::Serialize>(v: T) -> Value {
+    Value::from(minijinja::value::Serde(v))
 }
 
 /// Flask `tojson`: `app.json.dumps` (sorted keys, ensure_ascii) made safe for HTML.
@@ -227,7 +232,7 @@ impl Object for PyDateTime {
 
     fn call_method(
         self: &Arc<Self>,
-        _state: &State,
+        _state: &mut State,
         method: &str,
         args: &[Value],
     ) -> Result<Value, Error> {
