@@ -684,6 +684,12 @@ pub async fn replay_webhook(cx: &mut Ctx) -> Result<Resp> {
 /// `delete_delivery_history(ids)` and the log rows in one transaction (cascades do the rest).
 async fn delete_logs(cx: &Ctx, ids: Option<&[String]>) -> Result<()> {
     let mut tx = cx.app.db.begin().await?;
+    delete_logs_in(&mut tx, ids).await?;
+    tx.commit().await?;
+    Ok(())
+}
+
+async fn delete_logs_in(tx: &mut sqlx::PgConnection, ids: Option<&[String]>) -> Result<()> {
     match ids {
         Some(ids) => {
             sqlx::query("DELETE FROM customer_webhook_delivery WHERE log_id = ANY($1)")
@@ -704,8 +710,24 @@ async fn delete_logs(cx: &Ctx, ids: Option<&[String]>) -> Result<()> {
                 .await?;
         }
     }
-    tx.commit().await?;
     Ok(())
+}
+
+/// Deletes every dead-lettered log (status 'dlq') and records `user`'s audit entry in the same transaction.
+/// Children before parents, like `delete_logs_in`, so concurrent deletes take locks in the same order.
+pub async fn delete_dead_letters(db: &sqlx::PgPool, user: &str) -> Result<u64> {
+    let mut tx = db.begin().await?;
+    sqlx::query("DELETE FROM customer_webhook_delivery WHERE log_id IN (SELECT id FROM webhook_log WHERE status = 'dlq')")
+        .execute(&mut *tx)
+        .await?;
+    let deleted = sqlx::query("DELETE FROM webhook_log WHERE status = 'dlq'")
+        .execute(&mut *tx)
+        .await?
+        .rows_affected();
+    let details = format!("Cleared {deleted} dead-lettered deliveries");
+    crate::models::insert_audit(&mut *tx, user, "clear_dead_letters", None, Some(&details)).await?;
+    tx.commit().await?;
+    Ok(deleted)
 }
 
 pub async fn delete_log(cx: &mut Ctx) -> Result<Resp> {
@@ -944,5 +966,54 @@ mod tests {
         );
         assert_eq!(masked_json(Some("not json{")).unwrap(), "not json{");
         assert_eq!(masked_json(None), None);
+    }
+
+    /// Clearing the DLQ removes only status 'dlq' rows and counts them. Needs Postgres (`DATABASE_URL`); skipped without it.
+    #[tokio::test]
+    async fn delete_dead_letters_removes_only_dlq_rows() {
+        let Ok(url) = std::env::var("DATABASE_URL") else {
+            return eprintln!("skipped: no DATABASE_URL");
+        };
+        let admin = sqlx::PgPool::connect(&url).await.unwrap();
+        let name = format!("hw_dlq_test_{}", std::process::id());
+        for sql in [
+            format!("DROP DATABASE IF EXISTS {name}"),
+            format!("CREATE DATABASE {name}"),
+        ] {
+            sqlx::raw_sql(sqlx::AssertSqlSafe(sql))
+                .execute(&admin)
+                .await
+                .unwrap();
+        }
+        let opts: sqlx::postgres::PgConnectOptions = url.parse().unwrap();
+        let db = sqlx::PgPool::connect_with(opts.database(&name))
+            .await
+            .unwrap();
+        crate::migrate::upgrade(&db).await.unwrap();
+        sqlx::raw_sql(
+            r#"INSERT INTO webhook_config (id, name, bearer_token) VALUES ('cfg-1', 'one', 'token');
+               INSERT INTO webhook_log (id, config_id, request_id, payload, status, created_at) VALUES
+                 ('dlq-1', 'cfg-1', 'r1', '{}', 'dlq', '2026-01-01'),
+                 ('dlq-2', 'cfg-1', 'r2', '{}', 'dlq', '2026-01-01'),
+                 ('ok-1', 'cfg-1', 'r3', '{}', 'processed', '2026-01-01'),
+                 ('err-1', 'cfg-1', 'r4', '{}', 'error', '2026-01-01');"#,
+        )
+        .execute(&db)
+        .await
+        .unwrap();
+
+        assert_eq!(delete_dead_letters(&db, "tester").await.unwrap(), 2);
+        let left: Vec<String> = sqlx::query_scalar("SELECT id FROM webhook_log ORDER BY id")
+            .fetch_all(&db)
+            .await
+            .unwrap();
+        assert_eq!(left, ["err-1", "ok-1"]);
+        assert_eq!(delete_dead_letters(&db, "tester").await.unwrap(), 0);
+
+        db.close().await;
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!("DROP DATABASE {name}")))
+            .execute(&admin)
+            .await
+            .unwrap();
     }
 }

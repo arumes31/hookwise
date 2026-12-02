@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+- History: a "Clear dead letter queue" button (`POST /api/history/dlq/clear`, needs `history:delete`) deletes
+  every dead-lettered delivery after a confirmation and writes a `clear_dead_letters` audit entry.
+
 ### Security
 - Deleting history needs `history:delete` even with `RBAC_ENFORCE=log` or `off`, and is audited.
 - `/metrics` needs `dashboard:read` (every built-in role has it); before, any signed-in account could read it.

@@ -115,12 +115,21 @@
         try { const result = await api('/api/history/dlq/replay', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids }) }); notice(`${result.queued.length} replay(s) queued.`, 'success'); }
         catch (error) { notice(error.message, 'danger'); }
     }
+    async function clearDlq() {
+        if (!await window.hwConfirm?.('Delete every dead-lettered request from history? They can no longer be replayed. This cannot be undone.', { title: 'Clear dead letter queue', okText: 'Clear queue', danger: true })) return;
+        try {
+            const result = await api('/api/history/dlq/clear', { method: 'POST' });
+            notice(`${result.deleted} dead-lettered request(s) deleted.`, 'success');
+            setTimeout(() => window.location.reload(), 1000);
+        } catch (error) { notice(error.message, 'danger'); }
+    }
     async function loadOperations() {
         try {
             const data = await api('/api/history/operations');
             const alert = document.getElementById('history-retry-alert');
             if (alert) { alert.hidden = !data.retry_exhausted_last_7d; alert.textContent = `${data.retry_exhausted_last_7d} retry exhaustion${data.retry_exhausted_last_7d === 1 ? '' : 's'} in 7d`; }
             const replay = document.getElementById('history-replay-dlq'); if (replay) replay.hidden = data.dead_letter_queue === 0;
+            const clear = document.getElementById('history-clear-dlq'); if (clear) clear.hidden = data.dead_letter_queue === 0;
             const limits = (data.endpoint_rate_limits || []).map(limit => `${limit.name}: ${limit.rate_limit_per_minute}/min`).join(' · ');
             const quota = data.quota_available ? `ConnectWise quota: ${JSON.stringify(data.connectwise_quota)}` : 'ConnectWise quota unavailable';
             document.getElementById('history-rate-limits').textContent = `${limits || 'No endpoint rate limits'} · ${quota}`;
@@ -140,6 +149,7 @@
         });
         document.addEventListener('click', event => { const retryButton = event.target.closest('.history-retry'); const diagnosticsButton = event.target.closest('.history-diagnostics'); if (retryButton) retry(retryButton.dataset.logId); if (diagnosticsButton) showDiagnostics(diagnosticsButton.dataset.logId); });
         document.getElementById('history-replay-dlq')?.addEventListener('click', replayDlq);
+        document.getElementById('history-clear-dlq')?.addEventListener('click', clearDlq);
         document.getElementById('diagnostics-download')?.addEventListener('click', downloadDiagnostics);
         document.getElementById('diagnostics-retry')?.addEventListener('click', event => retry(event.currentTarget.dataset.logId));
         document.getElementById('diagnostics-replay-edit')?.addEventListener('click', event => replayWithEdits(event.currentTarget.dataset.logId));

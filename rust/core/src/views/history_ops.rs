@@ -5,8 +5,8 @@ use redis::AsyncCommands;
 use serde_json::{Map, Value as Json, json};
 
 use super::history::{
-    LOG_SELECT, arg_int, endpoint_accepts_replay, filter_logs, get_log, log_to_dict,
-    missing_permission, stage_replay, token_hex4,
+    LOG_SELECT, arg_int, delete_dead_letters, endpoint_accepts_replay, filter_logs, get_log,
+    log_to_dict, missing_permission, stage_replay, token_hex4,
 };
 use crate::db::{self, Rec};
 use crate::forwarding::mask_secrets;
@@ -44,6 +44,7 @@ pub async fn dispatch(endpoint: &str, cx: &mut Ctx) -> Option<Result<Resp>> {
         "main.retry_history_log" => retry_history_log(cx).await,
         "main.replay_with_edits" => replay_with_edits(cx).await,
         "main.replay_dead_letters" => replay_dead_letters(cx).await,
+        "main.clear_dead_letters" => clear_dead_letters(cx).await,
         "main.history_operations" => history_operations(cx).await,
         _ => return None,
     })
@@ -433,6 +434,20 @@ async fn replay_dead_letters(cx: &mut Ctx) -> Result<Resp> {
     Ok(Resp::json(
         status,
         &json!({"queued": queued, "errors": errors}),
+    ))
+}
+
+/// POST /api/history/dlq/clear: deletes every dead-lettered delivery (new, no Python counterpart).
+async fn clear_dead_letters(cx: &mut Ctx) -> Result<Resp> {
+    crate::auth_required!(cx);
+    if let Some(r) = missing_permission(cx).await? {
+        return Ok(r);
+    }
+    let user = crate::rbac::audit_user(cx);
+    let deleted = delete_dead_letters(&cx.app.db, &user).await?;
+    Ok(Resp::json(
+        200,
+        &json!({"status": "success", "deleted": deleted}),
     ))
 }
 
