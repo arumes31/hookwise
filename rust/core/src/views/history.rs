@@ -709,16 +709,21 @@ async fn delete_logs_in(tx: &mut sqlx::PgConnection, ids: Option<&[String]>) -> 
     Ok(())
 }
 
-/// Deletes every dead-lettered log (status 'dlq') like `delete_logs`, in one transaction; returns the count.
-pub async fn delete_dead_letters(db: &sqlx::PgPool) -> Result<usize> {
+/// Deletes every dead-lettered log (status 'dlq') and records `user`'s audit entry in the same transaction.
+/// Children before parents, like `delete_logs_in`, so concurrent deletes take locks in the same order.
+pub async fn delete_dead_letters(db: &sqlx::PgPool, user: &str) -> Result<u64> {
     let mut tx = db.begin().await?;
-    let ids: Vec<String> =
-        sqlx::query_scalar("SELECT id FROM webhook_log WHERE status = 'dlq' FOR UPDATE")
-            .fetch_all(&mut *tx)
-            .await?;
-    delete_logs_in(&mut tx, Some(&ids)).await?;
+    sqlx::query("DELETE FROM customer_webhook_delivery WHERE log_id IN (SELECT id FROM webhook_log WHERE status = 'dlq')")
+        .execute(&mut *tx)
+        .await?;
+    let deleted = sqlx::query("DELETE FROM webhook_log WHERE status = 'dlq'")
+        .execute(&mut *tx)
+        .await?
+        .rows_affected();
+    let details = format!("Cleared {deleted} dead-lettered deliveries");
+    crate::models::insert_audit(&mut *tx, user, "clear_dead_letters", None, Some(&details)).await?;
     tx.commit().await?;
-    Ok(ids.len())
+    Ok(deleted)
 }
 
 pub async fn delete_log(cx: &mut Ctx) -> Result<Resp> {
@@ -990,13 +995,13 @@ mod tests {
         .await
         .unwrap();
 
-        assert_eq!(delete_dead_letters(&db).await.unwrap(), 2);
+        assert_eq!(delete_dead_letters(&db, "tester").await.unwrap(), 2);
         let left: Vec<String> = sqlx::query_scalar("SELECT id FROM webhook_log ORDER BY id")
             .fetch_all(&db)
             .await
             .unwrap();
         assert_eq!(left, ["err-1", "ok-1"]);
-        assert_eq!(delete_dead_letters(&db).await.unwrap(), 0);
+        assert_eq!(delete_dead_letters(&db, "tester").await.unwrap(), 0);
 
         db.close().await;
         sqlx::raw_sql(&format!("DROP DATABASE {name}"))

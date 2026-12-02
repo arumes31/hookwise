@@ -439,9 +439,8 @@ async fn clear_dead_letters(cx: &mut Ctx) -> Result<Resp> {
     if let Some(r) = missing_permission(cx).await? {
         return Ok(r);
     }
-    let deleted = delete_dead_letters(&cx.app.db).await?;
-    let details = format!("Cleared {deleted} dead-lettered deliveries");
-    crate::auth::audit(cx, "clear_dead_letters", None, &details).await?;
+    let user = crate::rbac::audit_user(cx);
+    let deleted = delete_dead_letters(&cx.app.db, &user).await?;
     Ok(Resp::json(
         200,
         &json!({"status": "success", "deleted": deleted}),
