@@ -418,7 +418,7 @@ The `LLM_MAX_TOKENS` environment variable controls how many tokens Ollama is all
 | `ENCRYPTION_KEY` | 32-byte Fernet key. **DO NOT LOSE.** Keys published in this repository's history are refused at startup; see [Rotating the encryption key](#rotating-the-encryption-key). |
 | `RBAC_ENFORCE` | Role enforcement: `on` (default), `log` (check + log only), `off`. See [Identity & Access](#-identity--access-rbac--entra-id). |
 | `ENTRA_*` | Microsoft Entra ID sign-in — see [Identity & Access](#-identity--access-rbac--entra-id). |
-| `GUI_PASSWORD` | Bootstraps the local `admin` account (`hookwise bootstrap-admin`, run by the `hookwise-migrate` service); an existing admin password is only replaced by `hookwise bootstrap-admin --reset-password`. It is no longer accepted as a Basic Auth secret. The account name is always `admin`; `GUI_USERNAME` (still in the Compose files and `.env.example`) is not read. |
+| `GUI_PASSWORD` | Bootstraps the local `admin` account (`hookwise bootstrap-admin`, run by the `hookwise-migrate` service); changing `GUI_PASSWORD` later does not change an existing admin password unless you run `hookwise bootstrap-admin --reset-password` (the admin can still change it under Account Settings). It is no longer accepted as a Basic Auth secret. The account name is always `admin`; `GUI_USERNAME` (still in the Compose files and `.env.example`) is not read. |
 | `GUI_BASIC_AUTH` | Enable HTTP Basic Auth for headless clients (Default: `false`). Credentials are checked against the account's current password; accounts with 2FA are refused. Pair with `GUI_TRUSTED_IPS`. |
 | `HOOKWISE_BIND_ADDRESS` | Host address the Compose files publish port 5000 on (Default: `127.0.0.1`). Use `0.0.0.0` only if HookWise must be reachable without a reverse proxy on the same host. |
 | `WEBHOOK_REJECTION_LIMIT` | Rejected webhook requests allowed per source address (Default: `30 per minute`). |
@@ -428,7 +428,7 @@ The `LLM_MAX_TOKENS` environment variable controls how many tokens Ollama is all
 | `MAX_CONTENT_LENGTH_KB` | Maximum inbound request size before a `413` response (Default: `1024`). |
 | `FORCE_HTTPS` | Redirects all traffic to TLS. Requires `HTTPS_ORIGIN`. Behind a TLS-terminating reverse proxy also set `USE_PROXY=true`; `X-Forwarded-Proto` is only honoured from the trusted proxy hop. |
 | `HTTPS_ORIGIN` | Trusted public HTTPS origin used for redirects (for example, `https://hookwise.example.com`). |
-| `USE_PROXY` / `PROXY_FIX_COUNT` | Trust reverse-proxy forwarding headers and set the exact trusted proxy hop count. |
+| `USE_PROXY` / `PROXY_FIX_COUNT` | Trust reverse-proxy forwarding headers and set the exact trusted proxy hop count. With `USE_PROXY=true`, `X-Forwarded-For`/`-Proto`/`-Host` are accepted from **any** peer (`FORWARDED_ALLOW_IPS` does not restrict them), so the client address used by `GUI_TRUSTED_IPS` and rate limits can be spoofed by anyone who reaches the port directly: make sure only your proxy can connect. |
 | `FORWARDED_ALLOW_IPS` | Comma-separated peer addresses whose `X-Forwarded-Proto` sets the request scheme (Default: `127.0.0.1,::1`). |
 | `WTF_CSRF_TIME_LIMIT` | Optional CSRF token lifetime in seconds (Default: no expiry within the session). |
 | `SOCKETIO_ALLOWED_ORIGINS` | Origins allowed to open the live activity connection: comma-separated list or `*`. Default: the console's own origin, also behind a reverse proxy that sends `X-Forwarded-Proto`/`X-Forwarded-Host`. |
@@ -841,6 +841,8 @@ for c in core app; do
   cargo +1.100 fmt --manifest-path rust/$c/Cargo.toml --check
   cargo +1.100 clippy --manifest-path rust/$c/Cargo.toml --all-targets --locked -- -D warnings
 done
+# needs a running PostgreSQL with this database and user; the user needs CREATEDB
+# (migration and backup tests create and drop scratch databases)
 DATABASE_URL=postgresql://hookwise:hookwise_pass@localhost:5432/hookwise_test \
 REDIS_HOST=localhost TESTING=true \
 ENCRYPTION_KEY=$(openssl rand -base64 32 | tr "+/" "-_") \
