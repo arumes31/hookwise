@@ -1,0 +1,5 @@
+# Vendored third-party JS/CSS bundles (Bootstrap, htmx, Socket.IO, Chart.js, Prism)
+static/js/*.min.js
+static/js/prism.js
+static/css/*.min.css
+static/css/prism.css
