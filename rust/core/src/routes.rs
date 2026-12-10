@@ -241,7 +241,11 @@ pub fn url(endpoint: &str, values: &[(&str, &str)]) -> String {
 
 /// Views Flask-WTF does not protect (`@csrf.exempt`).
 pub fn csrf_exempt(endpoint: &str) -> bool {
-    matches!(endpoint, "main.dynamic_webhook" | "main.debug_process")
+    // main.mcp: Bearer token only, never a cookie.
+    matches!(
+        endpoint,
+        "main.dynamic_webhook" | "main.debug_process" | "main.mcp"
+    )
 }
 
 /// Views exempt from the default rate limits (`@limiter.exempt`).
@@ -265,6 +269,9 @@ pub async fn dispatch(endpoint: &str, cx: &mut Ctx) -> Result<Resp> {
         "main.change_own_password" => crate::auth::change_own_password(cx).await,
         "main.revoke_own_session" => crate::auth::revoke_own_session(cx).await,
         "main.revoke_other_own_sessions" => crate::auth::revoke_other_own_sessions(cx).await,
+        "main.mcp" => crate::mcp::handle(cx).await,
+        "main.create_api_token" => crate::api_tokens::create_view(cx).await,
+        "main.revoke_api_token" => crate::api_tokens::revoke_view(cx).await,
         _ => match crate::views::dispatch(endpoint, cx).await {
             Some(r) => r,
             None => Err(Fail::Error(anyhow::anyhow!("{endpoint} is not ported yet"))),

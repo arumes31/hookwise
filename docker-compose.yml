@@ -56,6 +56,8 @@ services:
       - "GUI_PASSWORD=${GUI_PASSWORD:?Set GUI_PASSWORD in .env}"
       # HTTP Basic Auth for headless clients (e.g. a Prometheus scraper) is opt-in.
       - "GUI_BASIC_AUTH=${GUI_BASIC_AUTH:-false}"
+      # MCP endpoint (POST /mcp) and personal API tokens are opt-in.
+      - "MCP_ENABLED=${MCP_ENABLED:-false}"
       - "GUI_TRUSTED_IPS="
       - "LOG_RETENTION_DAYS=30"
       - "OLLAMA_HOST=http://hookwise-llm:11434"

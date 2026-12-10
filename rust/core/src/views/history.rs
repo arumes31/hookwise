@@ -618,6 +618,17 @@ pub async fn audit_logs(cx: &mut Ctx) -> Result<Resp> {
         ))),
     )
     .await?;
+    // The MCP tool list_audit_log.
+    if cx.arg("format") == Some("json") {
+        let logs: Vec<Json> = rows
+            .iter()
+            .map(|r| Json::Object(r.0.iter().map(|(k, c)| (k.clone(), c.to_json())).collect()))
+            .collect();
+        return Ok(Resp::json(
+            200,
+            &json!({"page": p.page, "per_page": 50, "total": total, "logs": logs}),
+        ));
+    }
     crate::web::render_page(
         cx,
         200,

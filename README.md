@@ -293,6 +293,32 @@ Webhook authentication is configured per endpoint: Bearer and HMAC may be used i
 - `GET /health/llm` and `GET /api/health/llm` report Ollama health; browser-session access requires `settings:read`.
 - `GET /metrics` exports Prometheus metrics and requires authentication; for a headless scraper set `GUI_BASIC_AUTH=true` and use an active local account without 2FA.
 
+### MCP for AI assistants
+
+With `MCP_ENABLED=true`, `POST /mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server (Streamable HTTP, tools only) that lets an AI assistant investigate deliveries, for example "why did this alert not create a ticket?". It is off by default.
+
+1. Each user creates a personal API token under **Account settings → API tokens**. The token is shown once, stored as a SHA-256 digest, expires after 30, 90 or 365 days and can be revoked there. At most 10 are active per user.
+2. Point the MCP client at `https://<host>/mcp` with the header `Authorization: Bearer <token>`. In Claude Code: `claude mcp add --transport http hookwise https://<host>/mcp --header "Authorization: Bearer <token>"`.
+
+A token acts as its user. Each tool needs the permission of the page it reads, and tools the user may not use are not listed:
+
+| Tool | Reads | Permission |
+|------|-------|------------|
+| `search_history` | Deliveries with filters; `status=dlq` lists the dead-letter queue | `history:read` |
+| `get_delivery_diagnostics` | Timeline, error chain and retry attempts of one delivery | `history:read` |
+| `list_endpoints`, `get_endpoint` | Endpoint state, health and recent activity | `endpoint:read` |
+| `get_stats` | Dashboard KPIs for 24h, 7d, 30d or 90d | `dashboard:read` |
+| `get_service_health` | Database, Redis and worker state | `settings:read` |
+| `list_tenant_map` | The global tenant mapping | `tenantmap:read` |
+| `list_audit_log` | The audit log | `audit:read` |
+
+All tools are read-only. Every tool call, token creation, revocation and rejected token is written to the audit log. `GUI_TRUSTED_IPS` applies; requests are limited to 500 per hour per address, and 5 rejected tokens per minute.
+
+> [!CAUTION]
+> Tool results contain webhook payloads (masked as in History) and error messages, which then go to the AI provider of the MCP client. That text is written by external systems, so an assistant may be steered by a crafted alert (prompt injection); the tools cannot change anything in HookWise. Deactivating or deleting a user stops its tokens at once, but an Entra account disabled only at Microsoft keeps working until its tokens expire or the HookWise account is deactivated.
+
+The endpoint serves protocol revision `2026-07-28` (stateless) and the `initialize` handshake of `2025-03-26` to `2025-11-25`. Responses are single JSON objects; there are no SSE streams, resources or prompts.
+
 ---
 
 ## 🔒 HMAC Security & Verification
@@ -420,6 +446,7 @@ The `LLM_MAX_TOKENS` environment variable controls how many tokens Ollama is all
 | `ENTRA_*` | Microsoft Entra ID sign-in — see [Identity & Access](#-identity--access-rbac--entra-id). |
 | `GUI_PASSWORD` | Bootstraps the local `admin` account (`hookwise bootstrap-admin`, run by the `hookwise-migrate` service); changing `GUI_PASSWORD` later does not change an existing admin password unless you run `hookwise bootstrap-admin --reset-password` (the admin can still change it under Account Settings). It is no longer accepted as a Basic Auth secret. The account name is always `admin`; `GUI_USERNAME` (still in the Compose files and `.env.example`) is not read. |
 | `GUI_BASIC_AUTH` | Enable HTTP Basic Auth for headless clients (Default: `false`). Credentials are checked against the account's current password; accounts with 2FA are refused. Pair with `GUI_TRUSTED_IPS`. |
+| `MCP_ENABLED` | Enable the MCP endpoint `POST /mcp` and personal API tokens (Default: `false`); see [MCP for AI assistants](#mcp-for-ai-assistants). |
 | `HOOKWISE_BIND_ADDRESS` | Host address the Compose files publish port 5000 on (Default: `127.0.0.1`). Use `0.0.0.0` only if HookWise must be reachable without a reverse proxy on the same host. |
 | `WEBHOOK_REJECTION_LIMIT` | Rejected webhook requests allowed per source address (Default: `30 per minute`). |
 | `GUI_TRUSTED_IPS` | Optional global IP/CIDR allowlist for authenticated GUI and administrative routes (e.g., `10.0.0.0/24, 192.168.1.5`). |
