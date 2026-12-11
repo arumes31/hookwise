@@ -63,18 +63,31 @@ pub fn warn_on_risky_trust() {
         Err(_) => tracing::warn!(
             "USE_PROXY=true without FORWARDED_ALLOW_IPS: X-Forwarded-* is trusted from every peer, so anyone who reaches the port directly can spoof the client address. Set FORWARDED_ALLOW_IPS to your proxy's address."
         ),
-        Ok(allow)
-            if !allow
-                .split(',')
-                .map(str::trim)
-                .any(|a| !a.is_empty() && !["127.0.0.1", "::1", "localhost"].contains(&a)) =>
-        {
+        Ok(allow) if only_loopback(&allow) => {
             tracing::warn!(
                 "USE_PROXY=true with FORWARDED_ALLOW_IPS={allow}: only loopback peers are trusted, so a proxy in another container is ignored. Add its address or network."
             )
         }
         Ok(_) => {}
     }
+}
+
+/// Whether every entry is a loopback address or a network inside the loopback range.
+fn only_loopback(allow: &str) -> bool {
+    allow
+        .split(',')
+        .map(str::trim)
+        .filter(|a| !a.is_empty())
+        .all(|a| {
+            let (host, prefix) = a.split_once('/').unwrap_or((a, ""));
+            let min = match host.parse::<std::net::IpAddr>() {
+                Ok(ip) if !ip.is_loopback() => return false,
+                Ok(std::net::IpAddr::V4(_)) => 8,
+                Ok(_) => 128,
+                Err(_) => return host == "localhost",
+            };
+            prefix.is_empty() || prefix.parse::<u8>().is_ok_and(|p| p >= min)
+        })
 }
 
 /// `raw`: the request's header lines before joining; gunicorn checks scheme headers per line.
@@ -125,6 +138,15 @@ pub fn apply(cx: &mut Ctx, raw: &axum::http::HeaderMap) {
 #[cfg(test)]
 mod tests {
     use super::{gunicorn_scheme, peer_trusted, real_value};
+
+    #[test]
+    fn loopback_only_lists_are_recognised() {
+        assert!(super::only_loopback("127.0.0.1, ::1"));
+        assert!(super::only_loopback("127.0.0.1/32,127.0.0.0/8,::1/128"));
+        assert!(!super::only_loopback("127.0.0.1,172.18.0.0/16"));
+        assert!(!super::only_loopback("*"));
+        assert!(!super::only_loopback("127.0.0.0/1"));
+    }
 
     #[test]
     fn only_listed_peers_are_trusted() {

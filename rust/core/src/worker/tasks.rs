@@ -735,13 +735,17 @@ async fn failure_threshold(s: &mut Session, app: &App, config_id: &str) -> Resul
     let name = s.str(c, "name").unwrap_or_default();
     let body = json!({"content": format!("HookWise: endpoint '{name}' reached {count} failures in {window} minutes (threshold {threshold}).")});
     // The forwarding client: HTTPS only, public addresses only, DNS pinned, no redirects.
-    let sent = crate::forwarding::post_webhook(
-        &target,
-        crate::pyjson::dumps(&body, crate::pyjson::DUMPS).as_bytes(),
-        &[("Content-Type".into(), "application/json".into())],
+    // One deadline for the whole notification, DNS lookup included.
+    let sent = tokio::time::timeout(
+        std::time::Duration::from_secs(15),
+        crate::forwarding::post_webhook(
+            &target,
+            crate::pyjson::dumps(&body, crate::pyjson::DUMPS).as_bytes(),
+            &[("Content-Type".into(), "application/json".into())],
+        ),
     )
     .await;
-    if sent.is_err() {
+    if !matches!(sent, Ok(Ok(_))) {
         tracing::warn!("Threshold alert webhook unreachable (throttled anyway)");
     }
     tracing::info!("Failure threshold alert for {name}: {count} failures in {window}m");

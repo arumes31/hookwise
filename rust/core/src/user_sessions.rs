@@ -212,6 +212,12 @@ pub async fn ensure(cx: &mut Ctx) -> sqlx::Result<bool> {
         if record.get("user_id").map(as_id).as_deref() != Some(user_id.as_str()) {
             return Ok(false);
         }
+        // A session registered just after a revocation's member snapshot has no marker of its own:
+        // the account-wide cutoff still ends it (the revoking session itself is exempt).
+        let started_at = cx.session.get(SESSION_STARTED_AT).and_then(Json::as_f64);
+        if session_superseded(&mut r, &user_id, Some(&session_id), started_at).await? {
+            return Ok(false);
+        }
         let last_seen = record
             .get("last_seen_at")
             .and_then(Json::as_str)
