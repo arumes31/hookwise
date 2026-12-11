@@ -122,9 +122,11 @@ async fn check(cx: &mut Ctx) -> Result<Option<Resp>> {
     if endpoint == "static" {
         return Ok(None);
     }
+    // main.mcp: its identity is the Bearer token, so a browser cookie sent along must not lift the
+    // per-address limit.
     let sensitive = matches!(
         endpoint,
-        "main.login" | "main.change_own_password" | "main.disable_2fa"
+        "main.login" | "main.change_own_password" | "main.disable_2fa" | "main.mcp"
     );
     if cx.session.contains("user_id") && !sensitive {
         return Ok(None);

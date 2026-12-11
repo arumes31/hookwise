@@ -9,6 +9,7 @@ import re
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections.abc import Iterator
 from typing import Any
 
 import pytest
@@ -57,20 +58,46 @@ def _csrf(page: str) -> str:
     return token.group(1)
 
 
-@pytest.fixture(scope="module")
-def viewer() -> tuple[urllib.request.OpenerDirector, str]:
-    """A signed-in viewer and an API token created on its account page."""
-    username = seed_local_users(PASSWORD, ("viewer",))["viewer"]
-    opener = http_session(username, PASSWORD)
+def _create_token(opener: urllib.request.OpenerDirector, name: str) -> tuple[str, str]:
+    """Create an API token on the account page; returns the secret and its revoke URL path."""
     with opener.open(f"{BASE_URL}/settings/account", timeout=10) as response:
         page = response.read().decode()
     assert "API tokens" in page, "the account page offers no API tokens (MCP_ENABLED?)"
-    form = urllib.parse.urlencode({"csrf_token": _csrf(page), "name": "integration", "days": "30"})
+    form = urllib.parse.urlencode({"csrf_token": _csrf(page), "name": name, "days": "30"})
     with opener.open(f"{BASE_URL}/settings/account/tokens", data=form.encode(), timeout=10) as response:
         created = response.read().decode()
     token = re.search(r'value="(hw_[A-Za-z0-9_-]+)"', created)
     assert token, "the new token is not shown"
-    return opener, token.group(1)
+    secret = token.group(1)
+    revoke = re.search(
+        rf"hw_…{re.escape(secret[-4:])}</code>.*?action=\"(/settings/account/tokens/[^\"/]+/revoke)\"",
+        created,
+        re.DOTALL,
+    )
+    assert revoke, "the new token is not listed"
+    return secret, revoke.group(1)
+
+
+def _revoke(opener: urllib.request.OpenerDirector, path: str) -> None:
+    with opener.open(f"{BASE_URL}/settings/account", timeout=10) as response:
+        page = response.read().decode()
+    form = urllib.parse.urlencode({"csrf_token": _csrf(page)})
+    opener.open(f"{BASE_URL}{path}", data=form.encode(), timeout=10).close()
+
+
+@pytest.fixture(scope="module")
+def opener() -> urllib.request.OpenerDirector:
+    """A signed-in viewer."""
+    username = seed_local_users(PASSWORD, ("viewer",))["viewer"]
+    return http_session(username, PASSWORD)
+
+
+@pytest.fixture(scope="module")
+def viewer(opener: urllib.request.OpenerDirector) -> Iterator[tuple[urllib.request.OpenerDirector, str]]:
+    """The viewer and an API token shared by the module; revoked afterwards."""
+    token, revoke = _create_token(opener, "integration")
+    yield opener, token
+    _revoke(opener, revoke)
 
 
 def test_a_token_is_required() -> None:
@@ -131,12 +158,25 @@ def test_legacy_handshake(viewer: tuple[Any, str]) -> None:
     assert status == 200 and body["result"]["isError"] is False, body
 
 
-def test_a_revoked_token_stops_working(viewer: tuple[Any, str]) -> None:
-    opener, token = viewer
-    with opener.open(f"{BASE_URL}/settings/account", timeout=10) as response:
-        page = response.read().decode()
-    action = re.search(r'action="(/settings/account/tokens/[^"/]+/revoke)"', page)
-    assert action, "the account page lists no token to revoke"
-    form = urllib.parse.urlencode({"csrf_token": _csrf(page)})
-    opener.open(f"{BASE_URL}{action.group(1)}", data=form.encode(), timeout=10).close()
+def test_a_revoked_token_stops_working(opener: urllib.request.OpenerDirector) -> None:
+    token, revoke = _create_token(opener, "integration revoke")
+    assert _modern("tools/list", token)[0] == 200
+    _revoke(opener, revoke)
     assert _modern("tools/list", token)[0] == 401
+
+
+def test_audit_log_pages_by_cursor() -> None:
+    """Each call writes an audit row; the cursor keeps the next page from repeating the last row."""
+    admin = http_session(seed_local_users(PASSWORD, ("admin",))["admin"], PASSWORD)
+    token, revoke = _create_token(admin, "integration audit")
+    try:
+        for _ in range(60):  # enough rows for a second page
+            _modern("tools/call", token, {"name": "get_stats", "arguments": {}})
+        first = json.loads(_modern("tools/call", token, {"name": "list_audit_log", "arguments": {}})[1]["result"]["content"][0]["text"])
+        assert len(first["logs"]) == 50 and first["next_cursor"], first
+        second = json.loads(
+            _modern("tools/call", token, {"name": "list_audit_log", "arguments": {"cursor": first["next_cursor"]}})[1]["result"]["content"][0]["text"]
+        )
+        assert not {r["id"] for r in first["logs"]} & {r["id"] for r in second["logs"]}
+    finally:
+        _revoke(admin, revoke)

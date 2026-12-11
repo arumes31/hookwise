@@ -6,7 +6,7 @@ use chrono::{DateTime, Duration, NaiveDate, NaiveDateTime, NaiveTime, Utc};
 use minijinja::value::Value;
 use serde_json::{Value as Json, json};
 
-use crate::db::{self, Query, Rec};
+use crate::db::{self, Cell, Query, Rec};
 use crate::forwarding::mask_secrets;
 use crate::models::{new_id, now_naive};
 use crate::web::{Ctx, Fail, Resp, Result};
@@ -605,6 +605,64 @@ pub async fn history(cx: &mut Ctx) -> Result<Resp> {
 /// GET /audit.
 pub async fn audit_logs(cx: &mut Ctx) -> Result<Resp> {
     crate::auth_required!(cx);
+    // The MCP tool list_audit_log. Paged by a (created_at, id) cursor, not an offset: each call
+    // writes an audit row itself, which would shift every offset page by one.
+    if cx.arg("format") == Some("json") {
+        let cursor = match cx.arg("cursor").filter(|c| !c.is_empty()) {
+            None => None,
+            Some(c) => match c.split_once('|').and_then(|(t, id)| {
+                NaiveDateTime::parse_from_str(t, "%Y-%m-%dT%H:%M:%S%.f")
+                    .ok()
+                    .map(|t| (t, id.to_string()))
+            }) {
+                Some(parsed) => Some(parsed),
+                None => {
+                    return Ok(Resp::json(
+                        400,
+                        &json!({"status": "error", "message": "Invalid cursor."}),
+                    ));
+                }
+            },
+        };
+        let rows = match &cursor {
+            None => {
+                db::all(
+                    &cx.app.db,
+                    sqlx::query(
+                        "SELECT * FROM audit_log ORDER BY created_at DESC, id DESC LIMIT 50",
+                    ),
+                )
+                .await?
+            }
+            Some((t, id)) => {
+                db::all(
+                    &cx.app.db,
+                    sqlx::query(
+                        "SELECT * FROM audit_log WHERE (created_at, id) < ($1, $2) \
+                         ORDER BY created_at DESC, id DESC LIMIT 50",
+                    )
+                    .bind(t)
+                    .bind(id),
+                )
+                .await?
+            }
+        };
+        let next_cursor = (rows.len() == 50)
+            .then(|| rows.last())
+            .flatten()
+            .and_then(|r| match r.get("created_at") {
+                Cell::Ts(t) => Some(format!("{}|{}", t.format("%Y-%m-%dT%H:%M:%S%.6f"), r.id())),
+                _ => None,
+            });
+        let logs: Vec<Json> = rows
+            .iter()
+            .map(|r| Json::Object(r.0.iter().map(|(k, c)| (k.clone(), c.to_json())).collect()))
+            .collect();
+        return Ok(Resp::json(
+            200,
+            &json!({"logs": logs, "next_cursor": next_cursor}),
+        ));
+    }
     let page = arg_int(cx, "page", 1);
     let total: i64 = sqlx::query_scalar("SELECT count(*) FROM audit_log")
         .fetch_one(&cx.app.db)
@@ -618,17 +676,6 @@ pub async fn audit_logs(cx: &mut Ctx) -> Result<Resp> {
         ))),
     )
     .await?;
-    // The MCP tool list_audit_log.
-    if cx.arg("format") == Some("json") {
-        let logs: Vec<Json> = rows
-            .iter()
-            .map(|r| Json::Object(r.0.iter().map(|(k, c)| (k.clone(), c.to_json())).collect()))
-            .collect();
-        return Ok(Resp::json(
-            200,
-            &json!({"page": p.page, "per_page": 50, "total": total, "logs": logs}),
-        ));
-    }
     crate::web::render_page(
         cx,
         200,

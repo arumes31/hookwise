@@ -2,7 +2,7 @@
 //!
 //! Stateless JSON-RPC, one message per POST, answered as a single JSON object. Both protocol eras
 //! are served: revision 2026-07-28 (per-request `_meta` and mirrored headers, `server/discover`)
-//! and the `initialize` handshake of 2025-03-26 to 2025-11-25. A caller is an API token
+//! and the `initialize` handshake of 2025-06-18 and 2025-11-25. A caller is an API token
 //! (`api_tokens.rs`); a tool call runs an existing GET view as the token's user, so each tool
 //! needs exactly the permission of the route behind it.
 //! shortcut: no SSE, resources, prompts or subscriptions; add them when a tool needs to stream.
@@ -16,7 +16,8 @@ use crate::web::{Ctx, Fail, Resp, Result};
 use crate::{api_tokens, auth, routes};
 
 const MODERN: &str = "2026-07-28";
-const LEGACY: [&str; 3] = ["2025-11-25", "2025-06-18", "2025-03-26"];
+/// Not 2025-03-26: it allowed JSON-RPC batches, which this endpoint does not accept.
+const LEGACY: [&str; 2] = ["2025-11-25", "2025-06-18"];
 const META_VERSION: &str = "io.modelcontextprotocol/protocolVersion";
 const META_CAPABILITIES: &str = "io.modelcontextprotocol/clientCapabilities";
 const META_SERVER: &str = "io.modelcontextprotocol/serverInfo";
@@ -63,8 +64,8 @@ fn tools() -> Vec<Tool> {
             properties: json!({
                 "endpoint_id": text("Only deliveries of this endpoint id."),
                 "status": {"type": "string", "enum": ["queued", "retrying", "processed", "skipped", "failed", "dlq"]},
-                "date_from": text("ISO 8601 date or datetime (UTC), inclusive."),
-                "date_to": text("ISO 8601 date or datetime (UTC), inclusive."),
+                "date_from": text("First day, YYYY-MM-DD (UTC)."),
+                "date_to": text("Last day, YYYY-MM-DD (UTC); the whole day is included."),
                 "ticket": text("ConnectWise ticket number."),
                 "request_id": text("Part of the request id returned to the sender."),
                 "search": text("Text contained in the request id or the error message."),
@@ -116,19 +117,21 @@ fn tools() -> Vec<Tool> {
         },
         Tool {
             name: "list_tenant_map",
-            description: "The global tenant mapping: which tenant values route to which ConnectWise company.",
+            description: "The global tenant mapping: which tenant values route to which ConnectWise company. \
+                100 mapping groups a page.",
             endpoint: "main.tenantmap",
             path_args: &[],
             defaults: &[("format", "json")],
-            properties: json!({}),
+            properties: json!({"page": {"type": "integer", "minimum": 1}}),
         },
         Tool {
             name: "list_audit_log",
-            description: "The audit log, newest first, 50 entries a page.",
+            description: "The audit log, newest first, 50 entries a call. For older entries pass the \
+                next_cursor of the previous result as cursor.",
             endpoint: "main.audit_logs",
             path_args: &[],
             defaults: &[("format", "json")],
-            properties: json!({"page": {"type": "integer", "minimum": 1}}),
+            properties: json!({"cursor": text("next_cursor from the previous call.")}),
         },
     ]
 }
@@ -205,6 +208,9 @@ fn parse(
     let Some(object) = message.as_object() else {
         return Err(invalid("one JSON-RPC message per POST"));
     };
+    if object.get("jsonrpc").and_then(Json::as_str) != Some("2.0") {
+        return Err(invalid("jsonrpc must be \"2.0\""));
+    }
     let Some(method) = object.get("method").and_then(Json::as_str) else {
         return Err(invalid("method is required"));
     };
@@ -267,7 +273,9 @@ fn parse(
         return Err(mismatch("the MCP-Protocol-Version header is missing"));
     };
     let Some(meta_version) = meta_version else {
-        return Err(invalid_params(&format!("_meta {META_VERSION} is required")));
+        return Err(mismatch(&format!(
+            "MCP-Protocol-Version is set but _meta has no {META_VERSION}"
+        )));
     };
     if header_version != meta_version {
         return Err(mismatch(
@@ -389,7 +397,7 @@ async fn call_tool(
     Ok(Ok(match answer {
         Ok(r) if r.body.len() > MAX_RESULT_BYTES => tool_result(
             format!(
-                "The result is too large ({} bytes). Narrow the query, for example with a smaller per_page.",
+                "The result is too large ({} bytes). Narrow the query, for example with a smaller per_page if the tool has one.",
                 r.body.len()
             ),
             true,
@@ -651,7 +659,7 @@ mod tests {
         assert_eq!(error_code(run(&other, &list)), (400, HEADER_MISMATCH));
         // The header alone selects the modern rules: `_meta` is then required.
         let bare = r#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}"#;
-        assert_eq!(error_code(run(&headers, bare)), (400, -32602));
+        assert_eq!(error_code(run(&headers, bare)), (400, HEADER_MISMATCH));
 
         let call = format!(
             r#"{{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{{"name":"get_stats",{META}}}}}"#
@@ -700,6 +708,23 @@ mod tests {
         assert_eq!(error_code(run(&[], "{")), (400, -32700));
         assert_eq!(error_code(run(&[], "[]")), (400, -32600));
         assert_eq!(error_code(run(&[], r#"{"id":1}"#)), (400, -32600));
+        assert_eq!(
+            error_code(run(&[], r#"{"id":1,"method":"ping"}"#)),
+            (400, -32600),
+            "jsonrpc is required"
+        );
+        assert_eq!(
+            error_code(run(&[], r#"{"jsonrpc":"1.0","id":1,"method":"ping"}"#)),
+            (400, -32600)
+        );
+        assert_eq!(
+            error_code(run(
+                &[("mcp-protocol-version", "2025-03-26")],
+                r#"{"jsonrpc":"2.0","id":1,"method":"ping"}"#
+            )),
+            (400, UNSUPPORTED_VERSION),
+            "2025-03-26 allowed batches, which are not served"
+        );
         assert_eq!(
             error_code(run(&[], r#"{"id":null,"method":"ping"}"#)),
             (400, -32600)

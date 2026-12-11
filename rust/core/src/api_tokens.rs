@@ -5,7 +5,7 @@ use sha2::{Digest, Sha256};
 use sqlx::PgPool;
 
 use crate::db::{self, Rec};
-use crate::models::{User, new_id, now_naive};
+use crate::models::{User, insert_audit, new_id, now_naive};
 use crate::web::{Ctx, Fail, Resp, Result};
 
 const PREFIX: &str = "hw_";
@@ -37,24 +37,51 @@ pub async fn list(db: &PgPool, user_id: &str) -> sqlx::Result<Vec<Rec>> {
     .await
 }
 
-/// A new token for the user; the returned secret is not recoverable afterwards.
-async fn create(db: &PgPool, user_id: &str, name: &str, days: i64) -> sqlx::Result<String> {
-    let token = format!("{PREFIX}{}", crate::user_sessions::token_urlsafe(32));
+/// A new token for the user, with its audit record, as (token id, secret); None when the user
+/// already has the maximum of active tokens. The secret is not recoverable afterwards.
+async fn create(
+    db: &PgPool,
+    user_id: &str,
+    actor: &str,
+    name: &str,
+    days: i64,
+) -> sqlx::Result<Option<(String, String)>> {
+    let mut tx = db.begin().await?;
+    // Serialises concurrent creations for one user, so the limit holds.
+    sqlx::query("SELECT id FROM \"user\" WHERE id = $1 FOR UPDATE")
+        .bind(user_id)
+        .execute(&mut *tx)
+        .await?;
     let now = now_naive();
+    let active: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM api_token WHERE user_id = $1 AND revoked_at IS NULL AND expires_at > $2",
+    )
+    .bind(user_id)
+    .bind(now)
+    .fetch_one(&mut *tx)
+    .await?;
+    if active >= MAX_ACTIVE_PER_USER {
+        return Ok(None);
+    }
+    let id = new_id();
+    let token = format!("{PREFIX}{}", crate::user_sessions::token_urlsafe(32));
     sqlx::query(
         "INSERT INTO api_token (id, user_id, name, token_hash, token_suffix, created_at, expires_at) \
          VALUES ($1, $2, $3, $4, $5, $6, $7)",
     )
-    .bind(new_id())
+    .bind(&id)
     .bind(user_id)
     .bind(name)
     .bind(digest(&token))
     .bind(&token[token.len() - 4..])
     .bind(now)
     .bind(now + chrono::Duration::days(days))
-    .execute(db)
+    .execute(&mut *tx)
     .await?;
-    Ok(token)
+    let details = format!("API token {name:?}, valid {days} days");
+    insert_audit(&mut *tx, actor, "api_token_created", None, Some(&details)).await?;
+    tx.commit().await?;
+    Ok(Some((id, token)))
 }
 
 /// The active user and the token's name for a presented Bearer token.
@@ -119,25 +146,33 @@ pub async fn create_view(cx: &mut Ctx) -> Result<Resp> {
         cx.session.flash("Give the API token a name.", "danger");
         return Ok(Resp::redirect(&back, 302));
     }
-    if list(&cx.app.db, &user_id).await?.len() as i64 >= MAX_ACTIVE_PER_USER {
+    let actor = crate::rbac::audit_user(cx);
+    let Some((token_id, token)) = create(&cx.app.db, &user_id, &actor, &name, days).await? else {
         cx.session.flash(
             "You already have 10 active API tokens. Revoke one first.",
             "danger",
         );
         return Ok(Resp::redirect(&back, 302));
-    }
-    let token = create(&cx.app.db, &user_id, &name, days).await?;
-    crate::auth::audit(
-        cx,
-        "api_token_created",
-        None,
-        &format!("API token {name:?}, valid {days} days"),
-    )
-    .await?;
+    };
     // Rendered into this response only: a flash would put the secret into the session cookie.
-    let mut page = crate::auth::account_page(cx, Some(token)).await?;
-    page.set_header("Cache-Control", "no-store");
-    Ok(page)
+    match crate::auth::account_page(cx, Some(token)).await {
+        Ok(mut page) => {
+            page.set_header("Cache-Control", "no-store");
+            Ok(page)
+        }
+        Err(e) => {
+            // Nobody will ever see this secret: do not leave it active.
+            if let Err(revoke) = sqlx::query("UPDATE api_token SET revoked_at = $2 WHERE id = $1")
+                .bind(&token_id)
+                .bind(now_naive())
+                .execute(&cx.app.db)
+                .await
+            {
+                tracing::error!("Could not revoke an API token whose page failed: {revoke}");
+            }
+            Err(e)
+        }
+    }
 }
 
 /// POST /settings/account/tokens/<token_id>/revoke: revoke one of the caller's own tokens.
@@ -145,25 +180,23 @@ pub async fn revoke_view(cx: &mut Ctx) -> Result<Resp> {
     crate::auth_required!(cx);
     let user_id = session_user_id(cx);
     let token_id = cx.view_arg("token_id").to_string();
+    let actor = crate::rbac::audit_user(cx);
+    let mut tx = cx.app.db.begin().await?;
     let name: Option<String> = sqlx::query_scalar(
         "UPDATE api_token SET revoked_at = $3 WHERE id = $1 AND user_id = $2 AND revoked_at IS NULL RETURNING name",
     )
     .bind(&token_id)
     .bind(&user_id)
     .bind(now_naive())
-    .fetch_optional(&cx.app.db)
+    .fetch_optional(&mut *tx)
     .await?;
+    if let Some(name) = &name {
+        let details = format!("API token {name:?}");
+        insert_audit(&mut *tx, &actor, "api_token_revoked", None, Some(&details)).await?;
+    }
+    tx.commit().await?;
     match name {
-        Some(name) => {
-            crate::auth::audit(
-                cx,
-                "api_token_revoked",
-                None,
-                &format!("API token {name:?}"),
-            )
-            .await?;
-            cx.session.flash("API token revoked.", "success");
-        }
+        Some(_) => cx.session.flash("API token revoked.", "success"),
         None => cx.session.flash("API token not found.", "danger"),
     }
     Ok(Resp::redirect(

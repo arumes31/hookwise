@@ -309,15 +309,15 @@ A token acts as its user. Each tool needs the permission of the page it reads, a
 | `list_endpoints`, `get_endpoint` | Endpoint state, health and recent activity | `endpoint:read` |
 | `get_stats` | Dashboard KPIs for 24h, 7d, 30d or 90d | `dashboard:read` |
 | `get_service_health` | Database, Redis and worker state | `settings:read` |
-| `list_tenant_map` | The global tenant mapping | `tenantmap:read` |
-| `list_audit_log` | The audit log | `audit:read` |
+| `list_tenant_map` | The global tenant mapping, 100 groups a page | `tenantmap:read` |
+| `list_audit_log` | The audit log, 50 entries a call with a cursor for older ones | `audit:read` |
 
 All tools are read-only. Every tool call, token creation, revocation and rejected token is written to the audit log. `GUI_TRUSTED_IPS` applies; requests are limited to 500 per hour per address, and 5 rejected tokens per minute.
 
 > [!CAUTION]
 > Tool results contain webhook payloads (masked as in History) and error messages, which then go to the AI provider of the MCP client. That text is written by external systems, so an assistant may be steered by a crafted alert (prompt injection); the tools cannot change anything in HookWise. Deactivating or deleting a user stops its tokens at once, but an Entra account disabled only at Microsoft keeps working until its tokens expire or the HookWise account is deactivated.
 
-The endpoint serves protocol revision `2026-07-28` (stateless) and the `initialize` handshake of `2025-03-26` to `2025-11-25`. Responses are single JSON objects; there are no SSE streams, resources or prompts.
+The endpoint serves protocol revision `2026-07-28` (stateless) and the `initialize` handshake of `2025-06-18` and `2025-11-25` (not `2025-03-26`, which allowed batched requests). Responses are single JSON objects; there are no SSE streams, resources or prompts.
 
 ---
 
