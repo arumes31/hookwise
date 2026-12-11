@@ -357,7 +357,6 @@ async fn call_tool(
     let scalar = |key: &str| match args.get(key) {
         Some(Json::String(s)) => Some(s.clone()),
         Some(Json::Number(n)) => Some(n.to_string()),
-        Some(Json::Bool(b)) => Some(b.to_string()),
         _ => None,
     };
     let mut view_args = Vec::new();

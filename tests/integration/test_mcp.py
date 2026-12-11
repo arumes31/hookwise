@@ -169,8 +169,9 @@ def test_a_revoked_token_stops_working(opener: urllib.request.OpenerDirector) ->
 
 def test_a_wrongly_typed_filter_is_refused(viewer: tuple[Any, str]) -> None:
     """Dropping it would return a broader search than asked for."""
-    status, body = _modern("tools/call", viewer[1], {"name": "search_history", "arguments": {"endpoint_id": ["one"]}})
-    assert status == 200 and "error" in body, body
+    for wrong in (["one"], True):
+        status, body = _modern("tools/call", viewer[1], {"name": "search_history", "arguments": {"endpoint_id": wrong}})
+        assert status == 200 and "error" in body, body
 
 
 def test_audit_log_pages_by_cursor() -> None:
