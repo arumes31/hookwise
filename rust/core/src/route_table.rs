@@ -289,10 +289,11 @@ pub const ROUTES: &[(&str, &str, &str)] = &[
     ("main.entra_callback", "/auth/entra/callback", "GET"),
     // Added after the port (no Python counterpart).
     ("main.mcp", "/mcp", "POST"),
-    ("main.create_api_token", "/settings/account/tokens", "POST"),
+    ("main.mcp_settings", "/settings/mcp", "GET"),
+    ("main.create_api_token", "/settings/mcp/tokens", "POST"),
     (
         "main.revoke_api_token",
-        "/settings/account/tokens/<token_id>/revoke",
+        "/settings/mcp/tokens/<token_id>/revoke",
         "POST",
     ),
 ];

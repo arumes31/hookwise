@@ -1,0 +1,126 @@
+{% extends 'base.html' %}
+
+{% block content %}
+{% set token = new_api_token or '<your-token>' %}
+{% set auth_header = 'Authorization: Bearer ' ~ token %}
+{% set claude_cmd = 'claude mcp add --transport http hookwise ' ~ mcp_url ~ ' --header "' ~ auth_header ~ '"' %}
+{% set json_config = '{\n  "mcpServers": {\n    "hookwise": {\n      "type": "http",\n      "url": "' ~ mcp_url ~ '",\n      "headers": { "Authorization": "Bearer ' ~ token ~ '" }\n    }\n  }\n}' %}
+{% set vscode_config = '{\n  "servers": {\n    "hookwise": {\n      "type": "http",\n      "url": "' ~ mcp_url ~ '",\n      "headers": { "Authorization": "Bearer ' ~ token ~ '" }\n    }\n  }\n}' %}
+<div class="hw-settings-page">
+    <header class="hw-settings-heading">
+        <div>
+            <h1>MCP</h1>
+            <p>Let an AI assistant such as Claude read HookWise through the Model Context Protocol. A token acts with your permissions; all tools are read-only.</p>
+        </div>
+    </header>
+
+    <div class="hw-account-grid">
+        <section class="hw-account-panel hw-session-panel" aria-labelledby="api-tokens-title">
+            <div class="hw-account-panel-head">
+                <div>
+                    <h2 id="api-tokens-title">1. Create an API token</h2>
+                    <p>One token per assistant or device, so you can revoke each on its own.</p>
+                </div>
+                <span class="hw-session-count">{{ api_tokens|length }}</span>
+            </div>
+
+            {% if new_api_token %}
+            <div class="alert alert-success" role="status">
+                <label class="form-label" for="new-api-token"><strong>Copy this token now.</strong> It is not shown again; the setup commands below already contain it.</label>
+                <div class="input-group">
+                    <input class="form-control font-monospace" id="new-api-token" type="text" readonly
+                        value="{{ new_api_token }}" onfocus="this.select()">
+                    <button class="btn btn-outline-secondary" type="button" data-copy="{{ new_api_token }}"
+                        onclick="copyToClipboard(this.dataset.copy)">Copy</button>
+                </div>
+            </div>
+            {% endif %}
+
+            <form class="hw-password-form" action="{{ url_for('main.create_api_token') }}" method="POST" hx-boost="false">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="hw-password-columns">
+                    <div class="hw-field-stack">
+                        <label for="api-token-name">Token name</label>
+                        <input class="form-control" id="api-token-name" name="name" type="text" maxlength="100"
+                            placeholder="Claude on my laptop" required>
+                    </div>
+                    <div class="hw-field-stack">
+                        <label for="api-token-days">Valid for</label>
+                        <select class="form-select" id="api-token-days" name="days">
+                            <option value="30">30 days</option>
+                            <option value="90" selected>90 days</option>
+                            <option value="365">1 year</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="hw-form-action">
+                    <small>At most 10 active tokens.</small>
+                    <button class="btn btn-primary" type="submit">Create token</button>
+                </div>
+            </form>
+
+            <div class="hw-session-list">
+                {% for t in api_tokens %}
+                <article class="hw-session-row">
+                    <div class="hw-session-copy">
+                        <div class="hw-session-title">
+                            <strong>{{ t.name }}</strong>
+                            <code>hw_…{{ t.token_suffix }}</code>
+                        </div>
+                        <small>
+                            Expires
+                            <time class="hw-local-datetime" datetime="{{ t.expires_at.isoformat() }}Z">{{ t.expires_at.strftime('%Y-%m-%d %H:%M') }} UTC</time>
+                            ·
+                            {% if t.last_used_at %}
+                            Last used
+                            <time class="hw-local-datetime" datetime="{{ t.last_used_at.isoformat() }}Z">{{ t.last_used_at.strftime('%Y-%m-%d %H:%M') }} UTC</time>
+                            {% else %}
+                            Never used
+                            {% endif %}
+                        </small>
+                    </div>
+                    <form action="{{ url_for('main.revoke_api_token', token_id=t.id) }}" method="POST" hx-boost="false">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn btn-outline-danger btn-sm">Revoke</button>
+                    </form>
+                </article>
+                {% else %}
+                <div class="hw-account-empty">No API tokens yet.</div>
+                {% endfor %}
+            </div>
+        </section>
+
+        <section class="hw-account-panel" aria-labelledby="mcp-setup-title">
+            <div class="hw-account-panel-head">
+                <div>
+                    <h2 id="mcp-setup-title">2. Connect your assistant</h2>
+                    <p>Server URL <code>{{ mcp_url }}</code>, transport HTTP, token in the <code>Authorization</code> header.
+                    {% if not new_api_token %}Replace <code>&lt;your-token&gt;</code> with your token.{% endif %}</p>
+                </div>
+            </div>
+
+            <h3 class="h6 mt-3">Claude Code</h3>
+            <div class="input-group">
+                <input class="form-control font-monospace" type="text" readonly aria-label="Claude Code command"
+                    value="{{ claude_cmd }}" onfocus="this.select()">
+                <button class="btn btn-outline-secondary" type="button" data-copy="{{ claude_cmd }}"
+                    onclick="copyToClipboard(this.dataset.copy)">Copy</button>
+            </div>
+            <small class="text-muted">Add <code>--scope user</code> to use it in every project.</small>
+
+            <h3 class="h6 mt-4">VS Code (<code>.vscode/mcp.json</code>)</h3>
+            <pre class="bg-body-tertiary p-2 rounded small mb-1"><code>{{ vscode_config }}</code></pre>
+            <button class="btn btn-outline-secondary btn-sm" type="button" data-copy="{{ vscode_config }}"
+                onclick="copyToClipboard(this.dataset.copy)">Copy</button>
+
+            <h3 class="h6 mt-4">Cursor and other clients with an <code>mcpServers</code> config</h3>
+            <pre class="bg-body-tertiary p-2 rounded small mb-1"><code>{{ json_config }}</code></pre>
+            <button class="btn btn-outline-secondary btn-sm" type="button" data-copy="{{ json_config }}"
+                onclick="copyToClipboard(this.dataset.copy)">Copy</button>
+
+            <p class="small text-muted mt-4 mb-0">Then ask, for example, “Which HookWise deliveries failed today and why?”
+            The assistant's provider sees the tool results, which include masked webhook payloads.</p>
+        </section>
+    </div>
+</div>
+{% endblock %}

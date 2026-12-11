@@ -60,17 +60,18 @@ def _csrf(page: str) -> str:
 
 def _create_token(opener: urllib.request.OpenerDirector, name: str) -> tuple[str, str]:
     """Create an API token on the account page; returns the secret and its revoke URL path."""
-    with opener.open(f"{BASE_URL}/settings/account", timeout=10) as response:
+    with opener.open(f"{BASE_URL}/settings/mcp", timeout=10) as response:
         page = response.read().decode()
-    assert "API tokens" in page, "the account page offers no API tokens (MCP_ENABLED?)"
+    assert "Create an API token" in page, "the MCP page offers no API tokens (MCP_ENABLED?)"
     form = urllib.parse.urlencode({"csrf_token": _csrf(page), "name": name, "days": "30"})
-    with opener.open(f"{BASE_URL}/settings/account/tokens", data=form.encode(), timeout=10) as response:
+    with opener.open(f"{BASE_URL}/settings/mcp/tokens", data=form.encode(), timeout=10) as response:
         created = response.read().decode()
     token = re.search(r'value="(hw_[A-Za-z0-9_-]+)"', created)
     assert token, "the new token is not shown"
     secret = token.group(1)
+    assert f"--header &#34;Authorization: Bearer {secret}&#34;" in created or f'--header "Authorization: Bearer {secret}"' in created, "the setup command does not carry the new token"
     revoke = re.search(
-        rf"hw_…{re.escape(secret[-4:])}</code>.*?action=\"(/settings/account/tokens/[^\"/]+/revoke)\"",
+        rf"hw_…{re.escape(secret[-4:])}</code>.*?action=\"(/settings/mcp/tokens/[^\"/]+/revoke)\"",
         created,
         re.DOTALL,
     )
@@ -79,7 +80,7 @@ def _create_token(opener: urllib.request.OpenerDirector, name: str) -> tuple[str
 
 
 def _revoke(opener: urllib.request.OpenerDirector, path: str) -> None:
-    with opener.open(f"{BASE_URL}/settings/account", timeout=10) as response:
+    with opener.open(f"{BASE_URL}/settings/mcp", timeout=10) as response:
         page = response.read().decode()
     form = urllib.parse.urlencode({"csrf_token": _csrf(page)})
     opener.open(f"{BASE_URL}{path}", data=form.encode(), timeout=10).close()

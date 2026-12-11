@@ -15,6 +15,7 @@
     {% elif name == 'logout' %}<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/>
     {% elif name == 'docs' %}<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>
     {% elif name == 'new' %}<path d="M5 12h14"/><path d="M12 5v14"/>
+    {% elif name == 'mcp' %}<path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>
     {% elif name == 'bell' %}<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>
     {% endif %}
 </svg>
@@ -175,6 +176,12 @@
                     href="{{ url_for('main.account_settings') }}"{% if request.endpoint in ['main.account_settings', 'main.setup_2fa'] %} aria-current="page"{% endif %}>
                     {{ nav_icon('account') }}<span>Account</span>
                 </a>
+                {% if mcp_enabled %}
+                <a class="nav-link{% if request.endpoint == 'main.mcp_settings' %} active{% endif %}"
+                    href="{{ url_for('main.mcp_settings') }}"{% if request.endpoint == 'main.mcp_settings' %} aria-current="page"{% endif %}>
+                    {{ nav_icon('mcp') }}<span>MCP</span>
+                </a>
+                {% endif %}
                 {% if hw_kann('settings:read') %}
                 <a class="nav-link nav-system-settings{% if request.endpoint in ['main.settings', 'main.admin_maintenance'] %} active{% endif %}"
                     href="{{ url_for('main.settings') }}"{% if request.endpoint in ['main.settings', 'main.admin_maintenance'] %} aria-current="page"{% endif %}>

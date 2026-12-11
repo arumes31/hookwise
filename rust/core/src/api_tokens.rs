@@ -1,6 +1,7 @@
 //! Personal API tokens: the Bearer credential of the MCP endpoint (`mcp.rs`). A token acts as its
 //! user, with that user's current permissions; only its SHA-256 digest is stored.
 
+use minijinja::Value;
 use sha2::{Digest, Sha256};
 use sqlx::PgPool;
 
@@ -125,7 +126,34 @@ fn session_user_id(cx: &mut Ctx) -> String {
     cx.session.get_str("user_id").unwrap_or_default()
 }
 
-/// POST /settings/account/tokens: create a token and show it once on the account page.
+/// GET /settings/mcp: the caller's tokens and how to connect an assistant.
+pub async fn settings_view(cx: &mut Ctx) -> Result<Resp> {
+    crate::auth_required!(cx);
+    if !enabled() {
+        return Err(Fail::Abort(404));
+    }
+    page(cx, None).await
+}
+
+/// The MCP page; `new_api_token` is a token created by this request, shown this once.
+async fn page(cx: &mut Ctx, new_api_token: Option<String>) -> Result<Resp> {
+    let user_id = session_user_id(cx);
+    let tokens = list(&cx.app.db, &user_id).await?;
+    let mcp_url = format!("{}/mcp", cx.base_url());
+    crate::web::render_page(
+        cx,
+        200,
+        "mcp_settings.html",
+        vec![
+            ("api_tokens", crate::db::values(&tokens)),
+            ("new_api_token", Value::from(new_api_token)),
+            ("mcp_url", Value::from(mcp_url)),
+        ],
+    )
+    .await
+}
+
+/// POST /settings/mcp/tokens: create a token and show it once on the MCP page.
 pub async fn create_view(cx: &mut Ctx) -> Result<Resp> {
     crate::auth_required!(cx);
     if !enabled() {
@@ -141,7 +169,7 @@ pub async fn create_view(cx: &mut Ctx) -> Result<Resp> {
         .and_then(|d| d.parse::<i64>().ok())
         .filter(|d| LIFETIMES_DAYS.contains(d))
         .unwrap_or(90);
-    let back = crate::routes::url("main.account_settings", &[]);
+    let back = crate::routes::url("main.mcp_settings", &[]);
     if name.is_empty() {
         cx.session.flash("Give the API token a name.", "danger");
         return Ok(Resp::redirect(&back, 302));
@@ -155,7 +183,7 @@ pub async fn create_view(cx: &mut Ctx) -> Result<Resp> {
         return Ok(Resp::redirect(&back, 302));
     };
     // Rendered into this response only: a flash would put the secret into the session cookie.
-    match crate::auth::account_page(cx, Some(token)).await {
+    match page(cx, Some(token)).await {
         Ok(mut page) => {
             page.set_header("Cache-Control", "no-store");
             Ok(page)
@@ -175,7 +203,7 @@ pub async fn create_view(cx: &mut Ctx) -> Result<Resp> {
     }
 }
 
-/// POST /settings/account/tokens/<token_id>/revoke: revoke one of the caller's own tokens.
+/// POST /settings/mcp/tokens/<token_id>/revoke: revoke one of the caller's own tokens.
 pub async fn revoke_view(cx: &mut Ctx) -> Result<Resp> {
     crate::auth_required!(cx);
     let user_id = session_user_id(cx);
@@ -200,7 +228,7 @@ pub async fn revoke_view(cx: &mut Ctx) -> Result<Resp> {
         None => cx.session.flash("API token not found.", "danger"),
     }
     Ok(Resp::redirect(
-        &crate::routes::url("main.account_settings", &[]),
+        &crate::routes::url("main.mcp_settings", &[]),
         302,
     ))
 }

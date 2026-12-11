@@ -25,6 +25,7 @@ fn page_title(endpoint: &str) -> &'static str {
         "main.audit_logs" => "Audit Log",
         "main.settings" => "Settings",
         "main.account_settings" => "Account Settings",
+        "main.mcp_settings" => "MCP",
         "main.identity_settings" => "Identity",
         "main.new_endpoint" => "New Endpoint",
         "main.edit_endpoint" => "Edit Endpoint",
@@ -37,6 +38,10 @@ fn page_title(endpoint: &str) -> &'static str {
 
 /// Run the app's context processors into `ctx` (template variables override them later).
 pub async fn processors(cx: &mut Ctx, ctx: &mut BTreeMap<String, Value>) -> Result<()> {
+    ctx.insert(
+        "mcp_enabled".into(),
+        Value::from(crate::api_tokens::enabled()),
+    );
     ctx.insert(
         "page_title".into(),
         Value::from(page_title(cx.endpoint.unwrap_or(""))),
