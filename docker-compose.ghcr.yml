@@ -1,6 +1,10 @@
 services:
   hookwise-proxy:
     image: ${HOOKWISE_IMAGE:-ghcr.io/arumes31/hookwise:latest}
+    # Runs as a non-root user and needs no Linux capabilities.
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [default, backend]
     container_name: hookwise-proxy
     restart: unless-stopped
     ports:
@@ -83,6 +87,10 @@ services:
 
   hookwise-worker:
     image: ${HOOKWISE_IMAGE:-ghcr.io/arumes31/hookwise:latest}
+    # Runs as a non-root user and needs no Linux capabilities.
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [default, backend]
     container_name: hookwise-worker
     restart: unless-stopped
     command: hookwise worker
@@ -107,6 +115,10 @@ services:
 
   hookwise-beat:
     image: ${HOOKWISE_IMAGE:-ghcr.io/arumes31/hookwise:latest}
+    # Runs as a non-root user and needs no Linux capabilities.
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [default, backend]
     container_name: hookwise-beat
     restart: unless-stopped
     command: hookwise beat
@@ -131,6 +143,7 @@ services:
 
   hookwise-llm:
     image: ollama/ollama:0.33.1
+    security_opt: ["no-new-privileges:true"]
     container_name: hookwise-llm
     restart: unless-stopped
     volumes:
@@ -144,6 +157,10 @@ services:
 
   hookwise-migrate:
     image: ${HOOKWISE_IMAGE:-ghcr.io/arumes31/hookwise:latest}
+    # Runs as a non-root user and needs no Linux capabilities.
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [default, backend]
     restart: "no"
     command: sh -c "hookwise migrate && hookwise bootstrap-admin"
     environment: *env
@@ -156,6 +173,9 @@ services:
 
   redis:
     image: redis:8.10.1-alpine
+    security_opt: ["no-new-privileges:true"]
+    # Internal network only: no route to the internet, reachable only from the HookWise containers.
+    networks: [backend]
     container_name: hookwise-redis
     restart: unless-stopped
     command: >
@@ -172,6 +192,9 @@ services:
 
   postgres:
     image: postgres:16.14-alpine
+    security_opt: ["no-new-privileges:true"]
+    # Internal network only: no route to the internet, reachable only from the HookWise containers.
+    networks: [backend]
     container_name: hookwise-db
     restart: unless-stopped
     environment:
@@ -185,6 +208,11 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+
+networks:
+  default:
+  backend:
+    internal: true
 
 volumes:
   redis_data:

@@ -40,17 +40,8 @@ pub fn float_json(f: f64) -> Json {
 }
 
 fn request_metadata(cx: &Ctx) -> (String, String) {
-    let forwarded = cx
-        .header("x-forwarded-for")
-        .unwrap_or("")
-        .split(',')
-        .next()
-        .unwrap_or("")
-        .trim()
-        .to_string();
-    let ip = if !forwarded.is_empty() {
-        forwarded
-    } else if cx.remote_addr.is_empty() {
+    // remote_addr already honours X-Forwarded-For when (and only when) the proxy is trusted.
+    let ip = if cx.remote_addr.is_empty() {
         "Unknown".into()
     } else {
         cx.remote_addr.clone()
@@ -242,8 +233,9 @@ pub async fn ensure(cx: &mut Ctx) -> sqlx::Result<bool> {
     match res {
         Ok(v) => Ok(v),
         Err(e) => {
+            // Fail closed: a revoked session must not stay valid while the registry is unreadable.
             tracing::error!("Unable to validate the user session registry: {e:#}");
-            Ok(true)
+            Ok(false)
         }
     }
 }

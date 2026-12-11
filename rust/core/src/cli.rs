@@ -176,6 +176,16 @@ pub async fn rotate_encryption_key(app: &App) -> Outcome {
         for (table, columns) in [
             ("\"user\"", &["otp_secret"][..]),
             ("webhook_config", &["bearer_token", "hmac_secret"][..]),
+            (
+                "customer_webhook",
+                &[
+                    "target_url",
+                    "additional_urls",
+                    "bearer_token",
+                    "signing_secret",
+                    "pagerduty_routing_key",
+                ][..],
+            ),
         ] {
             let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
                 "SELECT id, {} FROM {table}",

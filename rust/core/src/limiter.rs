@@ -58,9 +58,9 @@ pub async fn try_hit(cx: &Ctx, limit: Limit, parts: &[&str]) -> redis::RedisResu
     Ok(n <= limit.amount)
 }
 
-/// `try_hit` that fails open, for callers that wrapped it in `try/except` (Basic auth).
+/// `try_hit` that fails closed (Basic auth, MCP and ingest throttles): a Redis outage cannot lift it.
 pub async fn hit(cx: &Ctx, limit: Limit, parts: &[&str]) -> bool {
-    try_hit(cx, limit, parts).await.unwrap_or(true)
+    try_hit(cx, limit, parts).await.unwrap_or(false)
 }
 
 /// `limiter.test`: whether one more would still be allowed, without counting.
@@ -70,9 +70,9 @@ pub async fn try_test(cx: &Ctx, limit: Limit, parts: &[&str]) -> redis::RedisRes
     Ok(n.unwrap_or(0) < limit.amount)
 }
 
-/// `try_test` that fails open, for callers that wrapped it in `try/except` (Basic auth).
+/// `try_test` that fails closed, like `hit`.
 pub async fn test(cx: &Ctx, limit: Limit, parts: &[&str]) -> bool {
-    try_test(cx, limit, parts).await.unwrap_or(true)
+    try_test(cx, limit, parts).await.unwrap_or(false)
 }
 
 const DEFAULTS: [Limit; 2] = [Limit::per(500, "hour"), Limit::per(2000, "day")];
@@ -82,6 +82,13 @@ fn decorated(endpoint: &str) -> Option<(Limit, &'static [&'static str])> {
     match endpoint {
         "main.login" => Some((Limit::per(5, "minute"), &["POST"])),
         "main.change_own_password" | "main.disable_2fa" => Some((Limit::per(5, "minute"), &[])),
+        // Not in the Python app: OTP enrolment, secret reveals, backups and LLM calls also count
+        // for signed-in sessions.
+        "main.setup_2fa" | "main.restore_config" | "main.generate_api_key" => {
+            Some((Limit::per(5, "minute"), &["POST"]))
+        }
+        "main.llm_test" | "main.dry_run_llm" => Some((Limit::per(10, "minute"), &["POST"])),
+        "main.get_endpoint_token" => Some((Limit::per(20, "minute"), &[])),
         _ => None,
     }
 }
@@ -124,10 +131,8 @@ async fn check(cx: &mut Ctx) -> Result<Option<Resp>> {
     }
     // main.mcp: its identity is the Bearer token, so a browser cookie sent along must not lift the
     // per-address limit.
-    let sensitive = matches!(
-        endpoint,
-        "main.login" | "main.change_own_password" | "main.disable_2fa"
-    ) || (endpoint == "main.mcp" && crate::api_tokens::enabled());
+    let sensitive =
+        decorated(endpoint).is_some() || (endpoint == "main.mcp" && crate::api_tokens::enabled());
     if cx.session.contains("user_id") && !sensitive {
         return Ok(None);
     }

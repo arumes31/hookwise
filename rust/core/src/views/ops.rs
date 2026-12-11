@@ -70,8 +70,24 @@ fn label_escape(v: &str) -> String {
 /// `RedisMetricRegistry.sync_to_prometheus`.
 async fn sync_from_redis(cx: &Ctx) {
     let mut r = cx.app.redis.clone();
-    let keys: Vec<String> = match r.keys("hookwise:metrics:counter:*").await {
-        Ok(k) => k,
+    // SCAN, not KEYS: KEYS blocks Redis for every other client while it walks the keyspace.
+    let keys: Vec<String> = match r
+        .scan_match::<_, String>("hookwise:metrics:counter:*")
+        .await
+    {
+        Ok(mut it) => {
+            let mut keys = Vec::new();
+            while let Some(k) = futures_util::StreamExt::next(&mut it).await {
+                match k {
+                    Ok(k) => keys.push(k),
+                    Err(e) => {
+                        tracing::error!("Failed to sync metrics from Redis: {e}");
+                        return;
+                    }
+                }
+            }
+            keys
+        }
         Err(e) => {
             tracing::error!("Failed to sync metrics from Redis: {e}");
             return;

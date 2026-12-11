@@ -63,9 +63,10 @@ impl Config {
                 .to_lowercase()
                 == "true",
             max_content_length: max_kb * 1024,
-            database_url: env("DATABASE_URL").unwrap_or_else(|| {
-                "postgresql://hookwise:hookwise_pass@postgres:5432/hookwise".into()
-            }),
+            // No built-in credentials: a missing DATABASE_URL is a configuration error.
+            database_url: env("DATABASE_URL")
+                .filter(|u| !u.is_empty())
+                .ok_or_else(|| anyhow::anyhow!("DATABASE_URL must be set"))?,
             rbac_enforce: if ["off", "log", "on"].contains(&rbac.as_str()) {
                 rbac
             } else {

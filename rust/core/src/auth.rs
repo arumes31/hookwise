@@ -261,7 +261,14 @@ async fn otp_budget_exhausted(cx: &Ctx, user_id: &str) -> bool {
     let mut r = cx.app.redis.clone();
     let raw: redis::RedisResult<Option<String>> =
         r.get(format!("hookwise:otp_failures:{user_id}")).await;
-    matches!(raw, Ok(Some(v)) if v.parse::<i64>().is_ok_and(|n| n >= 10))
+    match raw {
+        Ok(v) => v.is_some_and(|v| v.parse::<i64>().is_ok_and(|n| n >= 10)),
+        // Without the counter the lockout cannot be enforced: refuse rather than allow unlimited guesses.
+        Err(e) => {
+            tracing::error!("OTP attempt counter unavailable; refusing the code: {e}");
+            true
+        }
+    }
 }
 
 async fn otp_failure_record(cx: &Ctx, user_id: &str) {
@@ -464,13 +471,14 @@ pub async fn login(cx: &mut Ctx) -> Result<Resp> {
                     }
                     Some(true) => {}
                 }
+                // Like the password-only path: nothing from before sign-in survives (pending_user_id included).
+                cx.session.clear();
                 cx.session.set("user_id", json!(u.id));
                 cx.session.set("username", json!(u.username));
                 cx.session
                     .set("role", u.role.clone().map_or(Json::Null, Json::String));
                 finish_sign_in(cx, &mut u).await?;
                 user_sessions::start(cx, &u).await;
-                cx.session.pop("pending_user_id");
                 audit(
                     cx,
                     "login_2fa",
@@ -634,7 +642,21 @@ pub async fn setup_2fa(cx: &mut Ctx) -> Result<Resp> {
             .unwrap_or_default()
             .trim()
             .replace(' ', "");
-        if let Some(secret) = pending_secret(cx)
+        let confirmation = cx.form_get("current_password").unwrap_or_default();
+        if !verify_password(&user.password_hash, &confirmation).await? {
+            audit(
+                cx,
+                "2fa_enable_denied",
+                None,
+                &format!("Failed confirmation enabling 2FA for {}", user.username),
+            )
+            .await?;
+            flash(
+                cx,
+                "Enter your current password to enable two-factor authentication.",
+                "danger",
+            );
+        } else if let Some(secret) = pending_secret(cx)
             && !otp.is_empty()
             && totp_verify(&secret, &otp, 1)
         {
@@ -655,8 +677,9 @@ pub async fn setup_2fa(cx: &mut Ctx) -> Result<Resp> {
             .await?;
             flash(cx, "2FA has been enabled successfully!", "success");
             return Ok(Resp::redirect(&account, 302));
+        } else {
+            flash(cx, "Invalid 2FA code", "danger");
         }
-        flash(cx, "Invalid 2FA code", "danger");
     }
     let secret = pending_secret(cx).unwrap_or_else(crate::crypto::random_base32);
     cx.session
@@ -700,6 +723,23 @@ pub async fn disable_2fa(cx: &mut Ctx) -> Result<Resp> {
         flash(
             cx,
             "Enter your current password to disable two-factor authentication.",
+            "danger",
+        );
+        return Ok(Resp::redirect(&account, 302));
+    }
+    let current_sid = cx
+        .session
+        .get("session_id")
+        .filter(|v| crate::pyjson::truthy(v))
+        .and_then(|v| v.as_str().map(str::to_string))
+        .unwrap_or_default();
+    if user_sessions::revoke_others(cx, &user.id, &current_sid)
+        .await
+        .is_err()
+    {
+        flash(
+            cx,
+            "2FA was not disabled because other sessions could not be signed out. Try again.",
             "danger",
         );
         return Ok(Resp::redirect(&account, 302));

@@ -2,8 +2,8 @@
 //! authorization code flow with PKCE that msal ran (`initiate_auth_code_flow`,
 //! `acquire_token_by_auth_code_flow`), with the same requests to login.microsoftonline.com.
 //!
-//! Like msal 1.39, the ID token from the token endpoint (reached over TLS) is only decoded and its
-//! nonce compared, so sign-in accepts exactly what the Python app accepted.
+//! The ID token comes straight from the token endpoint over TLS, so, as OpenID Connect Core 3.1.3.7
+//! allows, its signature is not checked; its nonce, issuer, audience, expiry and not-before are.
 
 use base64::Engine;
 use base64::engine::general_purpose::{URL_SAFE, URL_SAFE_NO_PAD};
@@ -151,7 +151,7 @@ pub fn initiate(cfg: &Config, authorization_endpoint: &str) -> anyhow::Result<Js
 pub enum Exchange {
     /// The result dict carried "error" (auth response or token endpoint): the refusal text.
     Error(String),
-    /// Success: `id_token_claims` or {} when the response had no ID token.
+    /// Success: the validated `id_token_claims`.
     Claims(Map<String, Json>),
 }
 
@@ -248,7 +248,7 @@ pub async fn exchange(
             return Ok(Exchange::Error(text));
         }
         let Some(id_token) = result.get("id_token") else {
-            return Ok(Exchange::Claims(Map::new()));
+            anyhow::bail!("token response has no id_token");
         };
         let id_token = id_token
             .as_str()
@@ -258,6 +258,7 @@ pub async fn exchange(
         if claims.get("nonce").and_then(Json::as_str) != Some(expected.as_str()) {
             anyhow::bail!("The nonce in id token should match our nonce");
         }
+        check_claims(&claims, cfg, discovery, chrono::Utc::now().timestamp())?;
         return Ok(Exchange::Claims(claims));
     }
     if let Some(error) = arg("error").filter(|c| !c.is_empty()) {
@@ -267,6 +268,47 @@ pub async fn exchange(
         return Ok(Exchange::Error(text.to_string()));
     }
     anyhow::bail!("auth_response must contain either \"code\" or \"error\"")
+}
+
+/// Allowed clock difference for exp and nbf, in seconds.
+const CLOCK_SKEW: i64 = 300;
+
+/// OIDC ID token validation without the signature: iss, aud, exp and nbf.
+fn check_claims(
+    claims: &Map<String, Json>,
+    cfg: &Config,
+    discovery: &Json,
+    now: i64,
+) -> anyhow::Result<()> {
+    let issuer = discovery
+        .get("issuer")
+        .and_then(Json::as_str)
+        .ok_or_else(|| anyhow::anyhow!("issuer missing from discovery"))?
+        .replace("{tenantid}", &cfg.tenant);
+    if claims.get("iss").and_then(Json::as_str) != Some(issuer.as_str()) {
+        anyhow::bail!("id token issuer mismatch");
+    }
+    let aud_ok = match claims.get("aud") {
+        Some(Json::String(a)) => *a == cfg.client,
+        Some(Json::Array(a)) => a.iter().any(|v| v.as_str() == Some(cfg.client.as_str())),
+        _ => false,
+    };
+    if !aud_ok {
+        anyhow::bail!("id token audience mismatch");
+    }
+    let exp = claims
+        .get("exp")
+        .and_then(Json::as_f64)
+        .ok_or_else(|| anyhow::anyhow!("id token has no exp"))?;
+    if exp < (now - CLOCK_SKEW) as f64 {
+        anyhow::bail!("id token expired");
+    }
+    if let Some(nbf) = claims.get("nbf")
+        && nbf.as_f64().is_none_or(|n| n > (now + CLOCK_SKEW) as f64)
+    {
+        anyhow::bail!("id token not yet valid");
+    }
+    Ok(())
 }
 
 /// `_decode_id_token_claims`.
@@ -543,8 +585,31 @@ mod tests {
             .is_err(),
             "nonce"
         );
+        for (field, value, why) in [
+            ("iss", json!("https://evil.example/v2.0"), "issuer"),
+            ("aud", json!("other-client"), "audience"),
+            ("exp", json!(now - 3600), "expired"),
+            ("nbf", json!(now + 3600), "not yet valid"),
+        ] {
+            let mut bad = claims.clone();
+            bad[field] = value;
+            *token_state.lock().unwrap() = json!({"id_token": sign(&bad)});
+            assert!(
+                exchange(
+                    &http,
+                    &cfg,
+                    "s",
+                    &disc,
+                    &flow,
+                    &args(&[("code", "abc"), ("state", &state)])
+                )
+                .await
+                .is_err(),
+                "{why}"
+            );
+        }
         *token_state.lock().unwrap() = json!({"id_token": sign(&claims)});
-        // Like msal: the token endpoint's ID token is decoded, not signature-checked.
+        // OIDC Core 3.1.3.7: from the token endpoint over TLS, the signature need not be checked.
         assert!(
             exchange(
                 &http,
@@ -560,7 +625,17 @@ mod tests {
         );
         *token_state.lock().unwrap() = json!({"access_token": "a"});
         assert!(
-            matches!(exchange(&http, &cfg, "s", &disc, &flow, &args(&[("code", "abc"), ("state", &state)])).await.unwrap(), Exchange::Claims(c) if c.is_empty())
+            exchange(
+                &http,
+                &cfg,
+                "s",
+                &disc,
+                &flow,
+                &args(&[("code", "abc"), ("state", &state)])
+            )
+            .await
+            .is_err(),
+            "no id_token"
         );
         assert!(discovery(&http, &base, "nope").await.is_err());
     }

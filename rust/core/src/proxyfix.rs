@@ -21,18 +21,7 @@ fn real_value(header: Option<&str>, trusted: usize) -> Option<String> {
 /// USE_PROXY. shortcut: contradictory scheme headers are a gunicorn 400 there; here the first
 /// one wins. Upgrade if a deployment sends conflicting ones.
 fn gunicorn_scheme(allow: &str, peer: &str, headers: &[(&str, &str)]) -> Option<&'static str> {
-    let allow: Vec<&str> = allow
-        .split(',')
-        .map(str::trim)
-        .filter(|a| !a.is_empty())
-        .collect();
-    let trusted = allow.contains(&"*")
-        || peer.parse().is_ok_and(|ip| {
-            allow
-                .iter()
-                .any(|a| crate::netutil::ip_in_network(ip, a) == Some(true))
-        });
-    if !trusted {
+    if !peer_trusted(allow, peer) {
         return None;
     }
     headers.iter().find_map(|(name, value)| {
@@ -50,9 +39,25 @@ fn gunicorn_scheme(allow: &str, peer: &str, headers: &[(&str, &str)]) -> Option<
     })
 }
 
+/// Whether `peer` is in the comma-separated `allow` list (addresses or networks, `*` for all).
+fn peer_trusted(allow: &str, peer: &str) -> bool {
+    let allow: Vec<&str> = allow
+        .split(',')
+        .map(str::trim)
+        .filter(|a| !a.is_empty())
+        .collect();
+    allow.contains(&"*")
+        || peer.parse().is_ok_and(|ip| {
+            allow
+                .iter()
+                .any(|a| crate::netutil::ip_in_network(ip, a) == Some(true))
+        })
+}
+
 /// `raw`: the request's header lines before joining; gunicorn checks scheme headers per line.
 pub fn apply(cx: &mut Ctx, raw: &axum::http::HeaderMap) {
-    let allow = std::env::var("FORWARDED_ALLOW_IPS").unwrap_or_else(|_| "127.0.0.1,::1".into());
+    let explicit = std::env::var("FORWARDED_ALLOW_IPS").ok();
+    let allow = explicit.clone().unwrap_or_else(|| "127.0.0.1,::1".into());
     let headers: Vec<(&str, &str)> = raw
         .iter()
         .filter_map(|(k, v)| Some((k.as_str(), v.to_str().ok()?)))
@@ -61,6 +66,11 @@ pub fn apply(cx: &mut Ctx, raw: &axum::http::HeaderMap) {
         cx.scheme = scheme.into();
     }
     if std::env::var("USE_PROXY").as_deref() != Ok("true") {
+        return;
+    }
+    // Set explicitly, FORWARDED_ALLOW_IPS also limits who may send X-Forwarded-*; unset keeps
+    // ProxyFix's trust-every-peer behaviour for existing deployments.
+    if explicit.is_some() && !peer_trusted(&allow, &cx.remote_addr) {
         return;
     }
     let n: usize = std::env::var("PROXY_FIX_COUNT")
@@ -91,7 +101,15 @@ pub fn apply(cx: &mut Ctx, raw: &axum::http::HeaderMap) {
 
 #[cfg(test)]
 mod tests {
-    use super::{gunicorn_scheme, real_value};
+    use super::{gunicorn_scheme, peer_trusted, real_value};
+
+    #[test]
+    fn only_listed_peers_are_trusted() {
+        assert!(peer_trusted("10.0.0.0/8, ::1", "10.1.2.3"));
+        assert!(peer_trusted("*", "203.0.113.7"));
+        assert!(!peer_trusted("10.0.0.0/8", "203.0.113.7"));
+        assert!(!peer_trusted("10.0.0.0/8", ""));
+    }
 
     #[test]
     fn trusted_hop_counts_across_repeated_header_lines() {

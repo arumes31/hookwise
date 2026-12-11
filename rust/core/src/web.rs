@@ -754,12 +754,15 @@ async fn csrf_protect(cx: &mut Ctx, body_fail: Option<u16>) -> Result<Option<Res
     Ok(None)
 }
 
-const CSP: &str = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws: wss:;";
+// shortcut: 'unsafe-inline' stays while templates carry inline scripts and on* handlers; drop it
+// once those move to static/js with nonces.
+const CSP: &str = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws: wss:; object-src 'none'; base-uri 'self'; frame-ancestors 'self';";
 
 /// `add_header` after_request.
 fn after_request(cx: &mut Ctx, r: &mut Resp) {
     r.set_header("Content-Security-Policy", CSP);
-    if bool_env("ENABLE_HSTS", "true") {
+    // HSTS is ignored over plain HTTP anyway; send it only where it means something.
+    if bool_env("ENABLE_HSTS", "true") && cx.scheme == "https" {
         r.set_header(
             "Strict-Transport-Security",
             "max-age=31536000; includeSubDomains",
@@ -768,6 +771,11 @@ fn after_request(cx: &mut Ctx, r: &mut Resp) {
     r.set_header("X-Content-Type-Options", "nosniff");
     r.set_header("X-Frame-Options", "SAMEORIGIN");
     r.set_header("X-XSS-Protection", "1; mode=block");
+    r.set_header("Referrer-Policy", "strict-origin-when-cross-origin");
+    r.set_header(
+        "Permissions-Policy",
+        "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+    );
     if cx.endpoint == Some("static") {
         let filename = cx.view_arg("filename").to_string();
         let supplied = cx.arg("v").unwrap_or("").to_string();

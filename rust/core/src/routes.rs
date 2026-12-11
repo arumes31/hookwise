@@ -242,10 +242,7 @@ pub fn url(endpoint: &str, values: &[(&str, &str)]) -> String {
 /// Views Flask-WTF does not protect (`@csrf.exempt`).
 pub fn csrf_exempt(endpoint: &str) -> bool {
     // main.mcp: Bearer token only, never a cookie.
-    matches!(
-        endpoint,
-        "main.dynamic_webhook" | "main.debug_process" | "main.mcp"
-    )
+    matches!(endpoint, "main.dynamic_webhook" | "main.mcp")
 }
 
 /// Views exempt from the default rate limits (`@limiter.exempt`).

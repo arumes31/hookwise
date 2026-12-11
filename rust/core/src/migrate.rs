@@ -8,7 +8,7 @@ use anyhow::{Context, Result, anyhow, bail};
 use sqlx::{PgConnection, PgPool, Row};
 
 /// The revision this code expects; `ensure_head` refuses any other (ADR-002).
-pub const HEAD: &str = "d8f0a2b4c6e8";
+pub const HEAD: &str = "e9a1b3c5d7f9";
 
 /// The lock `migrations/env.py` takes, so Rust and Python migrators never run at the same time.
 const LOCK_KEY: i64 = 0x484F_4F4B_4442;
@@ -59,6 +59,7 @@ pub const REVISIONS: &[(&str, &[&str], &str)] = &[
     rev!("36", "b6d8e0f2a4c6", ["a8c2d4e6f901"]),
     rev!("37", "c7e9f1a3b5d7", ["b6d8e0f2a4c6"]),
     rev!("38", "d8f0a2b4c6e8", ["c7e9f1a3b5d7"]),
+    rev!("39", "e9a1b3c5d7f9", ["d8f0a2b4c6e8"]),
 ];
 
 /// The rows of `alembic_version` (one per head; two while the 13be59e49f08 fork is half applied).

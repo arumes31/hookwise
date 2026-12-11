@@ -129,17 +129,44 @@ pub async fn update_settings(cx: &mut Ctx) -> Result<Resp> {
             return Ok(Resp::redirect(&url("main.settings", &[]), 302));
         }
     }
+    let health_webhook = health_webhook
+        .map(|h| h.trim().to_string())
+        .filter(|h| !h.is_empty());
+    if let Some(h) = &health_webhook
+        && crate::forwarding::validate_target_url(h).is_err()
+    {
+        cx.session.flash(
+            "The health webhook must be an HTTPS URL on port 443 that points to a public address.",
+            "danger",
+        );
+        return Ok(Resp::redirect(&url("main.settings", &[]), 302));
+    }
     let mut r = cx.app.redis.clone();
     if let Some(d) = days {
         r.set::<_, _, ()>("hookwise_log_retention_days", d.to_string())
             .await?;
     }
-    if let Some(h) = health_webhook.filter(|h| !h.is_empty()) {
+    if let Some(h) = &health_webhook {
         r.set::<_, _, ()>("hookwise_health_webhook", h).await?;
     }
     r.set::<_, _, ()>(
         CIPP_EXCLUDE_KEY,
         crate::processing::cipp::parse_exclude_patterns(&exclude).join("\n"),
+    )
+    .await?;
+    crate::auth::audit(
+        cx,
+        "settings_updated",
+        None,
+        &format!(
+            "Settings updated (retention: {}, health webhook: {})",
+            days.map_or("unchanged".into(), |d| format!("{d} days")),
+            if health_webhook.is_some() {
+                "changed"
+            } else {
+                "unchanged"
+            }
+        ),
     )
     .await?;
     cx.session
