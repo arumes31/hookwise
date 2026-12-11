@@ -517,7 +517,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0615980857185ecc33fed6ec417ec64fe3e427bf1de0471bb3594132f453bdbe"
 dependencies = [
  "bytes",
- "engineioxide-core",
+ "engineioxide-core 0.2.3",
  "futures-core",
  "futures-util",
  "http",
@@ -538,6 +538,34 @@ dependencies = [
 ]
 
 [[package]]
+name = "engineioxide"
+version = "0.18.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "86e5b3df38505ee37ae912d4064d3780058a6cd186945799bc71b6a77684ae85"
+dependencies = [
+ "bytes",
+ "engineioxide-core 0.3.0",
+ "futures-core",
+ "futures-util",
+ "http",
+ "http-body",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
+ "pin-project-lite",
+ "serde",
+ "serde_json",
+ "smallvec",
+ "thiserror",
+ "tokio",
+ "tokio-tungstenite",
+ "tokio-util",
+ "tower-layer",
+ "tower-service",
+ "tracing",
+]
+
+[[package]]
 name = "engineioxide-core"
 version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -554,6 +582,26 @@ dependencies = [
  "serde",
  "serde_json",
  "smallvec",
+]
+
+[[package]]
+name = "engineioxide-core"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "32a39b5848f78dc86312da89d81ebeb6f42e913d803b99f7d9ed49a84a036291"
+dependencies = [
+ "base64 0.22.1",
+ "bytes",
+ "futures-util",
+ "http",
+ "http-body",
+ "http-body-util",
+ "pin-project-lite",
+ "rand",
+ "serde",
+ "serde_json",
+ "smallvec",
+ "tracing",
 ]
 
 [[package]]
@@ -860,7 +908,7 @@ dependencies = [
  "caseless",
  "chrono",
  "chrono-tz",
- "engineioxide",
+ "engineioxide 0.18.1",
  "fernet",
  "flate2",
  "futures-util",
@@ -1989,7 +2037,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ef8a9378fdea634a338e8dd2cf17e81cfaaf8c04840625e4c78555c89d9ba6e9"
 dependencies = [
  "bytes",
- "engineioxide",
+ "engineioxide 0.17.9",
  "futures-core",
  "futures-util",
  "http",
@@ -2014,7 +2062,7 @@ checksum = "2d7f9e1d60fccd6c70b158e5f0d6715f5aad5c3a49cfee0a5a4eb8edf75d1311"
 dependencies = [
  "arbitrary",
  "bytes",
- "engineioxide-core",
+ "engineioxide-core 0.2.3",
  "futures-core",
  "serde",
  "smallvec",
