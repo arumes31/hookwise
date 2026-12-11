@@ -98,6 +98,12 @@
                     {% if not new_api_token %}Replace <code>&lt;your-token&gt;</code> with your token.{% endif %}</p>
                 </div>
             </div>
+            {% if mcp_url.startswith('http://') %}
+            <div class="alert alert-warning" role="alert">
+                This URL is plain HTTP, so the token would travel unencrypted. Behind a TLS proxy set
+                <code>HTTPS_ORIGIN</code> (and <code>USE_PROXY=true</code>), or use HTTPS directly.
+            </div>
+            {% endif %}
 
             <h3 class="h6 mt-3">Claude Code</h3>
             <div class="input-group">

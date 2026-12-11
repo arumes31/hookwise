@@ -135,11 +135,27 @@ pub async fn settings_view(cx: &mut Ctx) -> Result<Resp> {
     page(cx, None).await
 }
 
+/// The endpoint under a configured public HTTPS origin: behind a proxy that is not trusted for
+/// X-Forwarded-Proto, the request's own scheme would be http and the snippet would send the token
+/// in clear text.
+fn origin_mcp_url(origin: &str) -> Option<String> {
+    let o = crate::pyurl::urlsplit(origin.trim());
+    (o.scheme == "https"
+        && o.hostname().is_some()
+        && o.username().is_none()
+        && o.password().is_none()
+        && (o.path.is_empty() || o.path == "/"))
+        .then(|| format!("https://{}/mcp", o.netloc))
+}
+
 /// The MCP page; `new_api_token` is a token created by this request, shown this once.
 async fn page(cx: &mut Ctx, new_api_token: Option<String>) -> Result<Resp> {
     let user_id = session_user_id(cx);
     let tokens = list(&cx.app.db, &user_id).await?;
-    let mcp_url = format!("{}/mcp", cx.base_url());
+    let mcp_url = std::env::var("HTTPS_ORIGIN")
+        .ok()
+        .and_then(|o| origin_mcp_url(&o))
+        .unwrap_or_else(|| format!("{}/mcp", cx.base_url()));
     crate::web::render_page(
         cx,
         200,
@@ -235,6 +251,20 @@ pub async fn revoke_view(cx: &mut Ctx) -> Result<Resp> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn mcp_url_uses_the_https_origin() {
+        assert_eq!(
+            super::origin_mcp_url("https://hookwise.example.com/").as_deref(),
+            Some("https://hookwise.example.com/mcp")
+        );
+        assert_eq!(super::origin_mcp_url("http://hookwise.example.com"), None);
+        assert_eq!(
+            super::origin_mcp_url("https://hookwise.example.com/sub"),
+            None
+        );
+        assert_eq!(super::origin_mcp_url(""), None);
+    }
+
     use super::*;
 
     #[test]
