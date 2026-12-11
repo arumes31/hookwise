@@ -20,9 +20,7 @@ pub fn time_time() -> serde_json::Value {
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default();
     let secs = now.as_secs_f64();
-    serde_json::Value::Number(serde_json::Number::from_string_unchecked(
-        crate::pyjson::float_repr(secs),
-    ))
+    crate::pyjson::float_value(secs)
 }
 
 pub async fn health(cx: &mut Ctx) -> Result<Resp> {

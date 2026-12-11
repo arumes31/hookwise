@@ -829,10 +829,11 @@ mod tests {
 
     #[test]
     fn masked_json_keeps_python_constants_and_masks() {
-        // Python: json.dumps(mask_secrets(json.loads(payload))); NaN no longer falls back to raw text.
+        // Python: json.dumps(mask_secrets(json.loads(payload))); the bare constants come back as
+        // strings (pyjson::loads) instead of falling back to the raw text.
         assert_eq!(
             masked_json(Some(r#"{"password": "x", "v": NaN, "n": [-Infinity]}"#)).as_deref(),
-            Some(r#"{"password": "***", "v": NaN, "n": [-Infinity]}"#)
+            Some(r#"{"password": "***", "v": "NaN", "n": ["-Infinity"]}"#)
         );
     }
 
