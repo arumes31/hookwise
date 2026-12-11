@@ -149,6 +149,15 @@ pub fn write_str(out: &mut String, s: &str, ensure_ascii: bool) {
     out.push('"');
 }
 
+/// A float as Python's json would emit it: a number with `repr` text ("1.0", not "1"), or for NaN
+/// and the infinities, which no JSON number can hold, the string `float_repr` gives.
+pub fn float_value(f: f64) -> Value {
+    match float_repr(f).parse::<Number>() {
+        Ok(n) => Value::Number(n),
+        Err(_) => Value::String(float_repr(f)),
+    }
+}
+
 /// A JSON number as Python re-serializes it after `json.loads`.
 pub fn number(n: &Number) -> String {
     let text = n.to_string();
@@ -221,7 +230,7 @@ pub fn float_repr(f: f64) -> String {
 /// Deepest nesting `loads` accepts. Python's json is bounded by its C stack (20000 levels pass on
 /// 3.14, 100000 raise RecursionError); the recursive helpers here (dumps, masking, jsonpath, Drop)
 /// run on 2 MiB tokio stacks: a debug build overflowed there between 500 and 700 levels (parse,
-/// dumps, mask_secrets, jsonpath `$..`, minijinja), so the cap keeps 2x headroom and is still far
+/// dumps, mask_secrets, jsonpath `$..`, minijinja), so the cap (up to about 384 with a RawValue string) keeps headroom and is still far
 /// above real payloads (serde's own default is 128).
 pub const MAX_DEPTH: usize = 256;
 
@@ -231,9 +240,12 @@ fn custom(msg: &str) -> serde_json::Error {
     <serde_json::Error as serde::de::Error>::custom(msg)
 }
 
-/// `json.loads(str)`: also NaN, Infinity and -Infinity outside strings (kept as numbers with that
-/// text, which `number` writes back as Python does). Lone surrogate escapes ("\ud800") cannot live
-/// in a Rust String and stay refused, as does nesting deeper than MAX_DEPTH.
+/// `json.loads(str)`: also NaN, Infinity and -Infinity outside strings. Deviation from Python:
+/// they load as the strings "NaN", "Infinity" and "-Infinity" (serde_json 1.0.157 holds only valid
+/// JSON number text), so `dumps` writes them back quoted. Literals out of float
+/// range such as 1e400 stay numbers. Lone surrogate escapes ("\ud800") cannot live in a Rust String
+/// and stay refused, as does nesting deeper than MAX_DEPTH outside strings (a RawValue string can
+/// add up to serde's 128 levels; 1.0.157 refuses nested RawValue, RUSTSEC-2026-0650).
 pub fn loads(text: &str) -> Result<Value, serde_json::Error> {
     let (depth, specials) = scan(text);
     if depth > MAX_DEPTH {
@@ -313,12 +325,12 @@ fn parse(text: &str) -> Result<Value, serde_json::Error> {
     Ok(v)
 }
 
-/// Swap the sentinels back into numbers; false when one sits in key position.
+/// Swap the sentinels back into the constants' names; false when one sits in key position.
 fn restore_specials(v: &mut Value, nonce: &str) -> bool {
     match v {
         Value::String(s) => {
             if let Some(tok) = s.strip_prefix(nonce).filter(|t| SPECIALS.contains(t)) {
-                *v = Value::Number(Number::from_string_unchecked(tok.to_string()));
+                *v = Value::String(tok.to_string());
             }
             true
         }
@@ -481,15 +493,18 @@ mod tests {
 
     #[test]
     fn loads_accepts_python_constants() {
-        // Python: json.dumps(json.loads(src))
+        // Python: json.dumps(json.loads(src)), except that the bare constants come back as strings.
         for (src, want) in [
-            ("[NaN, Infinity, -Infinity]", "[NaN, Infinity, -Infinity]"),
-            (" NaN ", "NaN"),
+            (
+                "[NaN, Infinity, -Infinity]",
+                r#"["NaN", "Infinity", "-Infinity"]"#,
+            ),
+            (" NaN ", r#""NaN""#),
             (
                 r#"{"k": "NaN", "v": NaN, "s": "a\"NaN"}"#,
-                r#"{"k": "NaN", "v": NaN, "s": "a\"NaN"}"#,
+                r#"{"k": "NaN", "v": "NaN", "s": "a\"NaN"}"#,
             ),
-            ("[-Infinity,NaN]", "[-Infinity, NaN]"),
+            ("[-Infinity,NaN]", r#"["-Infinity", "NaN"]"#),
             ("1e400", "Infinity"),
         ] {
             assert_eq!(dumps(&loads(src).unwrap(), DUMPS), want, "{src}");
@@ -508,14 +523,16 @@ mod tests {
         ] {
             assert!(loads(bad).is_err(), "{bad}");
         }
-        let v = loads("[NaN, -Infinity, 1e-400, 0]").unwrap();
-        assert_eq!(py_repr(&v), "[nan, -inf, 0.0, 0]");
+        let v = loads("[NaN, -Infinity, 1e-400, 0, 1e400]").unwrap();
+        assert_eq!(py_repr(&v), "['NaN', '-Infinity', 0.0, 0, inf]");
         let flags: Vec<bool> = v.as_array().unwrap().iter().map(truthy).collect();
-        assert_eq!(flags, [true, true, false, false]);
-        assert_eq!(first_non_finite(&v).as_deref(), Some("nan"));
-        assert_eq!(first_non_finite(&json!({"a": [1, 2.5]})), None);
-        let Value::Number(n) = &v[0] else { panic!() };
+        assert_eq!(flags, [true, true, false, false, true]);
+        assert_eq!(first_non_finite(&v).as_deref(), Some("inf"));
+        assert_eq!(first_non_finite(&json!({"a": [1, 2.5, "NaN"]})), None);
+        let Value::Number(n) = &v[2] else { panic!() };
         assert!(is_float(n));
+        // A crafted private number object is refused, not stored as raw text.
+        assert!(loads(r#"{"$serde_json::private::Number": "1, \"role\": \"admin\""}"#).is_err());
         assert!(loads_without_constants("[NaN]").is_err());
         assert_eq!(
             loads_without_constants(r#"{"a": "NaN", "b": 1e400}"#)
@@ -576,7 +593,7 @@ mod tests {
             if ok && bytes.len() > 2 {
                 assert_eq!(
                     dumps(&got.unwrap(), DUMPS),
-                    "[\"\\u00e9\", NaN]",
+                    "[\"\\u00e9\", \"NaN\"]",
                     "{bytes:?}"
                 );
             }

@@ -36,9 +36,7 @@ pub fn time_number() -> Json {
 }
 
 pub fn float_json(f: f64) -> Json {
-    Json::Number(serde_json::Number::from_string_unchecked(
-        pyjson::float_repr(f),
-    ))
+    pyjson::float_value(f)
 }
 
 fn request_metadata(cx: &Ctx) -> (String, String) {
