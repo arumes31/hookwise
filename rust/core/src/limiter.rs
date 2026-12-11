@@ -126,8 +126,8 @@ async fn check(cx: &mut Ctx) -> Result<Option<Resp>> {
     // per-address limit.
     let sensitive = matches!(
         endpoint,
-        "main.login" | "main.change_own_password" | "main.disable_2fa" | "main.mcp"
-    );
+        "main.login" | "main.change_own_password" | "main.disable_2fa"
+    ) || (endpoint == "main.mcp" && crate::api_tokens::enabled());
     if cx.session.contains("user_id") && !sensitive {
         return Ok(None);
     }

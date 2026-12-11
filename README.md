@@ -312,7 +312,7 @@ A token acts as its user. Each tool needs the permission of the page it reads, a
 | `list_tenant_map` | The global tenant mapping, 100 groups a page | `tenantmap:read` |
 | `list_audit_log` | The audit log, 50 entries a call with a cursor for older ones | `audit:read` |
 
-All tools are read-only. Every tool call, token creation, revocation and rejected token is written to the audit log. `GUI_TRUSTED_IPS` applies; requests are limited to 500 per hour per address, and 5 rejected tokens per minute.
+All tools are read-only. Every tool call, token creation, revocation and rejected token is written to the audit log. `GUI_TRUSTED_IPS` applies; requests are limited to 500 per hour and 2,000 per day per address, and 5 rejected tokens per minute.
 
 > [!CAUTION]
 > Tool results contain webhook payloads (masked as in History) and error messages, which then go to the AI provider of the MCP client. That text is written by external systems, so an assistant may be steered by a crafted alert (prompt injection); the tools cannot change anything in HookWise. Deactivating or deleting a user stops its tokens at once, but an Entra account disabled only at Microsoft keeps working until its tokens expire or the HookWise account is deactivated.

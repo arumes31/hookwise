@@ -160,9 +160,17 @@ def test_legacy_handshake(viewer: tuple[Any, str]) -> None:
 
 def test_a_revoked_token_stops_working(opener: urllib.request.OpenerDirector) -> None:
     token, revoke = _create_token(opener, "integration revoke")
-    assert _modern("tools/list", token)[0] == 200
-    _revoke(opener, revoke)
+    try:
+        assert _modern("tools/list", token)[0] == 200
+    finally:
+        _revoke(opener, revoke)  # revoking twice is a no-op
     assert _modern("tools/list", token)[0] == 401
+
+
+def test_a_wrongly_typed_filter_is_refused(viewer: tuple[Any, str]) -> None:
+    """Dropping it would return a broader search than asked for."""
+    status, body = _modern("tools/call", viewer[1], {"name": "search_history", "arguments": {"endpoint_id": ["one"]}})
+    assert status == 200 and "error" in body, body
 
 
 def test_audit_log_pages_by_cursor() -> None:
@@ -171,12 +179,14 @@ def test_audit_log_pages_by_cursor() -> None:
     token, revoke = _create_token(admin, "integration audit")
     try:
         for _ in range(60):  # enough rows for a second page
-            _modern("tools/call", token, {"name": "get_stats", "arguments": {}})
+            assert _modern("tools/call", token, {"name": "get_stats", "arguments": {}})[0] == 200
         first = json.loads(_modern("tools/call", token, {"name": "list_audit_log", "arguments": {}})[1]["result"]["content"][0]["text"])
         assert len(first["logs"]) == 50 and first["next_cursor"], first
         second = json.loads(
             _modern("tools/call", token, {"name": "list_audit_log", "arguments": {"cursor": first["next_cursor"]}})[1]["result"]["content"][0]["text"]
         )
+        assert second["logs"], "the second page is empty"
         assert not {r["id"] for r in first["logs"]} & {r["id"] for r in second["logs"]}
+        assert second["logs"][0]["created_at"] <= first["logs"][-1]["created_at"]
     finally:
         _revoke(admin, revoke)

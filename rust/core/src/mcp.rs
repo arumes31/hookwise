@@ -109,7 +109,8 @@ fn tools() -> Vec<Tool> {
         },
         Tool {
             name: "get_service_health",
-            description: "State of the database, Redis and the worker.",
+            description: "State of the database, Redis and the worker. MCP itself needs the database, \
+                so a database outage shows as failing MCP calls instead; check /health then.",
             endpoint: "main.health_services",
             path_args: &[],
             defaults: &[],
@@ -215,6 +216,20 @@ fn parse(
         return Err(invalid("method is required"));
     };
     let Some(id) = object.get("id") else {
+        // A modern notification still mirrors its method in the header.
+        if header("mcp-protocol-version").as_deref() == Some(MODERN)
+            && header("mcp-method").as_deref() != Some(method)
+        {
+            return Err((
+                400,
+                rpc_error(
+                    &Json::Null,
+                    HEADER_MISMATCH,
+                    "Header mismatch: the Mcp-Method header is missing or differs from the method",
+                    None,
+                ),
+            ));
+        }
         return Ok(Parsed::Notification);
     };
     if !(id.is_string() || id.is_i64() || id.is_u64()) {
@@ -354,10 +369,18 @@ async fn call_tool(
     }
     let mut query: Vec<(String, String)> = Vec::new();
     for key in tool.properties.as_object().into_iter().flat_map(Map::keys) {
-        if !tool.path_args.contains(&key.as_str())
-            && let Some(v) = scalar(key)
-        {
-            query.push((key.clone(), v));
+        if tool.path_args.contains(&key.as_str()) {
+            continue;
+        }
+        match (args.get(key), scalar(key)) {
+            (None | Some(Json::Null), _) => {}
+            (_, Some(v)) => query.push((key.clone(), v)),
+            // Dropping it would run a broader search than asked for.
+            (Some(_), None) => {
+                return Ok(Err(format!(
+                    "Invalid params: {key} must be a string or number"
+                )));
+            }
         }
     }
     for (key, value) in tool.defaults {
@@ -724,6 +747,14 @@ mod tests {
             )),
             (400, UNSUPPORTED_VERSION),
             "2025-03-26 allowed batches, which are not served"
+        );
+        assert_eq!(
+            error_code(run(
+                &[("mcp-protocol-version", MODERN), ("mcp-method", "ping")],
+                r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#
+            )),
+            (400, HEADER_MISMATCH),
+            "a modern notification mirrors its method"
         );
         assert_eq!(
             error_code(run(&[], r#"{"id":null,"method":"ping"}"#)),
