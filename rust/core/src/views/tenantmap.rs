@@ -485,7 +485,27 @@ pub async fn tenantmap(cx: &mut Ctx) -> Result<Resp> {
         ))),
     )
     .await?;
-    let mappings: Vec<Value> = group_rows(&rows).iter().map(group_value).collect();
+    let groups = group_rows(&rows);
+    // The MCP tool list_tenant_map, a page of mapping groups at a time.
+    if cx.arg("format") == Some("json") {
+        const PER_PAGE: usize = 100;
+        let page = cx
+            .arg("page")
+            .and_then(|p| p.parse::<usize>().ok())
+            .unwrap_or(1)
+            .max(1);
+        let mappings: Vec<Json> = groups
+            .iter()
+            .skip((page - 1).saturating_mul(PER_PAGE))
+            .take(PER_PAGE)
+            .map(|g| json!({"id": g.id, "tenant_values": g.tenant_values, "company_id": g.company_id, "description": g.description}))
+            .collect();
+        return Ok(Resp::json(
+            200,
+            &json!({"mappings": mappings, "page": page, "total_groups": groups.len(), "has_next": page.saturating_mul(PER_PAGE) < groups.len()}),
+        ));
+    }
+    let mappings: Vec<Value> = groups.iter().map(group_value).collect();
     let undo_available = active_undo_token(cx).is_some();
     render_page(
         cx,

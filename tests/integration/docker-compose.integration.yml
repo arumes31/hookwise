@@ -17,6 +17,7 @@ services:
       - "${HOOKWISE_IT_PORT:-5000}:5000"
     environment:
       - "CW_URL=http://cw-mock:8080/v4_6_release/apis/3.0"
+      - "MCP_ENABLED=true"
     depends_on: !override
       redis:
         condition: service_healthy

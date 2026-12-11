@@ -1,5 +1,6 @@
 //! HookWise in Rust. `port::handle` answers every HTTP request (server.rs routes them all there).
 
+pub mod api_tokens;
 pub mod app;
 pub mod auth;
 pub mod backups;
@@ -17,6 +18,7 @@ pub mod jobs;
 pub mod jsonpath;
 pub mod limiter;
 pub mod live;
+pub mod mcp;
 pub mod metrics;
 pub mod middleware;
 pub mod migrate;

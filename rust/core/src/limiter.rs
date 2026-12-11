@@ -122,10 +122,12 @@ async fn check(cx: &mut Ctx) -> Result<Option<Resp>> {
     if endpoint == "static" {
         return Ok(None);
     }
+    // main.mcp: its identity is the Bearer token, so a browser cookie sent along must not lift the
+    // per-address limit.
     let sensitive = matches!(
         endpoint,
         "main.login" | "main.change_own_password" | "main.disable_2fa"
-    );
+    ) || (endpoint == "main.mcp" && crate::api_tokens::enabled());
     if cx.session.contains("user_id") && !sensitive {
         return Ok(None);
     }

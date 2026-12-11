@@ -152,6 +152,8 @@ const PUBLIC: &[&str] = &[
     "main.favicon_ico",
     "main.dynamic_webhook",
     "main.maintenance_mode_page",
+    // Authenticates its API token itself and checks each tool's route permission.
+    "main.mcp",
 ];
 
 const OWN_DATA: &[&str] = &[
@@ -161,6 +163,8 @@ const OWN_DATA: &[&str] = &[
     "main.change_own_password",
     "main.revoke_own_session",
     "main.revoke_other_own_sessions",
+    "main.create_api_token",
+    "main.revoke_api_token",
     "main.dashboard_preferences",
     "main.saved_history_searches",
     "main.delete_saved_history_search",

@@ -13,6 +13,10 @@ Postgres, Redis). ConnectWise is replaced by `cw_mock.py`; the overlay pins
   page the navigation offers and fails on any 4xx/5xx response or script error.
   Checks the maintenance switch for admins and the read-only view for viewers.
 
+- `test_mcp.py`: creates an API token on the account page and calls `/mcp` with
+  it: discovery, the permission-filtered tool list, tool calls, the transport
+  errors, the 2025 `initialize` handshake and revocation.
+
 `cw_mock.py` accepts tickets only for the company `ACME` and lists every
 request at `GET /__requests`.
 
