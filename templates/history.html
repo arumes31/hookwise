@@ -359,7 +359,12 @@
 
     function exportCSV() {
         const rows = ["Timestamp,Endpoint,Status,Source IP,Retries,Ticket,Request ID,Matched Rule"];
-        const escapeCSV = (val) => `"${(val || '').toString().replace(/"/g, '""')}"`;
+        // A leading =, +, -, @, tab or CR would run as a spreadsheet formula: prefix an apostrophe.
+        const escapeCSV = (val) => {
+            let s = (val || '').toString();
+            if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+            return `"${s.replace(/"/g, '""')}"`;
+        };
 
         document.querySelectorAll('table tbody tr').forEach(tr => {
             const tds = tr.querySelectorAll('td');

@@ -492,7 +492,7 @@
                 const u = NUTZER.find(x => x.id === passwortKnopf.dataset.passwort);
                 const pw = document.getElementById('detail-passwort').value;
                 if (pw.length < 8) { showToast('Password needs at least 8 characters.', 'error'); return; }
-                if (!await hwConfirm('Set a new password for ' + u.username + '? The previous password stops working immediately; existing signed-in sessions remain active.', {
+                if (!await hwConfirm('Set a new password for ' + u.username + '? The previous password stops working immediately and all of their signed-in sessions are signed out.', {
                     title: 'Reset local password', okText: 'Set new password', danger: true
                 })) return;
                 const a = await senden('/api/users/' + passwortKnopf.dataset.passwort + '/password', 'POST', { password: pw });

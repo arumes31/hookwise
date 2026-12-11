@@ -40,17 +40,8 @@ pub fn float_json(f: f64) -> Json {
 }
 
 fn request_metadata(cx: &Ctx) -> (String, String) {
-    let forwarded = cx
-        .header("x-forwarded-for")
-        .unwrap_or("")
-        .split(',')
-        .next()
-        .unwrap_or("")
-        .trim()
-        .to_string();
-    let ip = if !forwarded.is_empty() {
-        forwarded
-    } else if cx.remote_addr.is_empty() {
+    // remote_addr already honours X-Forwarded-For when (and only when) the proxy is trusted.
+    let ip = if cx.remote_addr.is_empty() {
         "Unknown".into()
     } else {
         cx.remote_addr.clone()
@@ -221,6 +212,12 @@ pub async fn ensure(cx: &mut Ctx) -> sqlx::Result<bool> {
         if record.get("user_id").map(as_id).as_deref() != Some(user_id.as_str()) {
             return Ok(false);
         }
+        // A session registered just after a revocation's member snapshot has no marker of its own:
+        // the account-wide cutoff still ends it (the revoking session itself is exempt).
+        let started_at = cx.session.get(SESSION_STARTED_AT).and_then(Json::as_f64);
+        if session_superseded(&mut r, &user_id, Some(&session_id), started_at).await? {
+            return Ok(false);
+        }
         let last_seen = record
             .get("last_seen_at")
             .and_then(Json::as_str)
@@ -234,7 +231,10 @@ pub async fn ensure(cx: &mut Ctx) -> sqlx::Result<bool> {
             record.insert("last_seen_at".into(), json!(now_iso()));
             record.insert("ip_address".into(), json!(ip));
             record.insert("user_agent".into(), json!(ua));
-            write(cx, &record).await?;
+            // The revocation check already passed; a failed touch only leaves last_seen stale.
+            if let Err(e) = write(cx, &record).await {
+                tracing::warn!("Unable to refresh the session record: {e}");
+            }
         }
         Ok(true)
     }
@@ -242,8 +242,12 @@ pub async fn ensure(cx: &mut Ctx) -> sqlx::Result<bool> {
     match res {
         Ok(v) => Ok(v),
         Err(e) => {
+            // Fail closed without signing the user out: the request errors, the session survives
+            // a brief Redis outage, and a revoked one is never accepted unverified.
             tracing::error!("Unable to validate the user session registry: {e:#}");
-            Ok(true)
+            Err(sqlx::Error::Protocol(format!(
+                "session registry unavailable: {e}"
+            )))
         }
     }
 }

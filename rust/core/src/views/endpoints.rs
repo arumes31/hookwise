@@ -1016,6 +1016,16 @@ async fn get_endpoint_token(cx: &mut Ctx) -> Result<Resp> {
             .execute(&cx.app.db)
             .await?;
     }
+    crate::auth::audit(
+        cx,
+        "endpoint_token_reveal",
+        Some(&id),
+        &format!(
+            "Revealed the bearer token of endpoint {}",
+            rec.s("name").unwrap_or("")
+        ),
+    )
+    .await?;
     let mut r = Resp::json(200, &json!({"token": token}));
     r.set_header("Cache-Control", "no-store");
     Ok(r)

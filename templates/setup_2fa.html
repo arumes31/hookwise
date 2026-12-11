@@ -31,6 +31,10 @@
                             Verify</label>
                         <input type="text" class="form-control text-center font-monospace bg-dark border-secondary text-light hw-t-xl" id="otp" name="otp" placeholder="000000" required style="letter-spacing: 0.5em">
                     </div>
+                    <div class="mb-3">
+                        <label for="current_password" class="form-label small fw-bold text-light text-uppercase ls-1">Current password</label>
+                        <input type="password" class="form-control bg-dark border-secondary text-light" id="current_password" name="current_password" autocomplete="current-password" required>
+                    </div>
                     <div class="d-grid gap-2 d-md-flex justify-content-md-center">
                         <a href="{{ url_for('main.account_settings') }}" class="btn btn-outline-secondary px-4">Cancel</a>
                         <button type="submit" class="btn btn-primary px-5 fw-bold shadow-lg">Enable 2FA</button>

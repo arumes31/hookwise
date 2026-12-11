@@ -41,7 +41,9 @@ manual_rollback() {
   say "To roll back: 1. $COMPOSE stop hookwise-proxy hookwise-worker hookwise-beat"
   say "  2. restore the state at the switch (later writes are lost): $COMPOSE exec -T postgres sh -c 'psql -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\" -c \"DROP SCHEMA public CASCADE; CREATE SCHEMA public;\"'"
   say "     then: $COMPOSE exec -T postgres sh -c 'psql -v ON_ERROR_STOP=1 -U \"\$POSTGRES_USER\" \"\$POSTGRES_DB\"' < $dump"
-  say "  3. start the previous release with its own compose file (this one runs Rust commands its image lacks):"
+  say "  3. the previous compose file has no backend network; put the database and Redis back on the default one:"
+  say "     docker network connect ${PROJECT}_default hookwise-db; docker network connect ${PROJECT}_default hookwise-redis"
+  say "  4. start the previous release with its own compose file (this one runs Rust commands its image lacks):"
   say "     docker tag $OLD_IMAGE_ID $OLD_IMAGE; docker compose -f <previous compose file> up -d --no-deps --force-recreate hookwise-proxy hookwise-worker hookwise-beat"
 }
 
@@ -49,6 +51,7 @@ manual_rollback() {
 old_proxy=$($COMPOSE ps -aq hookwise-proxy | head -n1)
 [ -n "$old_proxy" ] || { say "no hookwise-proxy container found; run this from the deployment directory. Nothing changed."; exit 1; }
 OLD_IMAGE=$(docker inspect -f '{{.Config.Image}}' "$old_proxy")
+PROJECT=$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project"}}' "$old_proxy")
 OLD_IMAGE_ID=$(docker inspect -f '{{.Image}}' "$old_proxy")
 OLD_RUN_IMAGE=hookwise-cutover-old:python
 docker tag "$OLD_IMAGE_ID" "$OLD_RUN_IMAGE"

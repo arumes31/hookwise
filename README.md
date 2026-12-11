@@ -208,7 +208,7 @@ sequenceDiagram
 - **Transactional outbox:** HookWise commits the webhook history row and dispatch intent together. If Redis is unavailable, the request returns `503`, but the committed delivery remains available for automatic outbox recovery.
 - **Per-endpoint controls:** Configure an ingress limit, bounded retry count, initial delay, and maximum delay. Retryable failures use jittered exponential backoff.
 - **Dead-letter queue:** Exhausted or non-retryable deliveries enter the DLQ with attempt lineage and error context for operator review and replay.
-- **Failure thresholds:** Optionally notify the configured system health webhook when an endpoint reaches a defined number of failures within a time window.
+- **Failure thresholds:** Optionally notify the configured system health webhook when an endpoint reaches a defined number of failures within a time window. The health webhook must be an HTTPS URL on port 443 that resolves to a public address; it is sent through the same DNS-pinned client as forwarding.
 
 ### 🧠 AI-Powered Insights
 
@@ -456,8 +456,8 @@ The `LLM_MAX_TOKENS` environment variable controls how many tokens Ollama is all
 | `MAX_CONTENT_LENGTH_KB` | Maximum inbound request size before a `413` response (Default: `1024`). |
 | `FORCE_HTTPS` | Redirects all traffic to TLS. Requires `HTTPS_ORIGIN`. Behind a TLS-terminating reverse proxy also set `USE_PROXY=true`; `X-Forwarded-Proto` is only honoured from the trusted proxy hop. |
 | `HTTPS_ORIGIN` | Trusted public HTTPS origin used for redirects (for example, `https://hookwise.example.com`). |
-| `USE_PROXY` / `PROXY_FIX_COUNT` | Trust reverse-proxy forwarding headers and set the exact trusted proxy hop count. With `USE_PROXY=true`, `X-Forwarded-For`/`-Proto`/`-Host` are accepted from **any** peer (`FORWARDED_ALLOW_IPS` does not restrict them), so the client address used by `GUI_TRUSTED_IPS` and rate limits can be spoofed by anyone who reaches the port directly: make sure only your proxy can connect. |
-| `FORWARDED_ALLOW_IPS` | Comma-separated peer addresses whose `X-Forwarded-Proto` sets the request scheme (Default: `127.0.0.1,::1`). |
+| `USE_PROXY` / `PROXY_FIX_COUNT` | Trust reverse-proxy forwarding headers and set the exact trusted proxy hop count. With `USE_PROXY=true` and `FORWARDED_ALLOW_IPS` unset, `X-Forwarded-For`/`-Proto`/`-Host` are accepted from **any** peer, so the client address used by `GUI_TRUSTED_IPS` and rate limits can be spoofed by anyone who reaches the port directly. Set `FORWARDED_ALLOW_IPS` to your proxy's address or network to accept them only from it. |
+| `FORWARDED_ALLOW_IPS` | Comma-separated peer addresses or networks whose `X-Forwarded-Proto` sets the request scheme (Default: `127.0.0.1,::1`). When set explicitly, it also limits which peers `USE_PROXY` trusts for `X-Forwarded-For`/`-Host`/`-Port`, so it must include your proxy's address (a proxy in another container is not `127.0.0.1`). The app logs a warning at startup when it lists only loopback addresses. |
 | `WTF_CSRF_TIME_LIMIT` | Optional CSRF token lifetime in seconds (Default: no expiry within the session). |
 | `SOCKETIO_ALLOWED_ORIGINS` | Origins allowed to open the live activity connection: comma-separated list or `*`. Default: the console's own origin, also behind a reverse proxy that sends `X-Forwarded-Proto`/`X-Forwarded-Host`. |
 | `ENABLE_HSTS` | Emit the one-year HSTS header (Default: `true`; meaningful only over HTTPS). |
@@ -847,6 +847,8 @@ your deployment ever used it, rotate:
 
 - **Data handling**: Webhook payloads are retained in history for troubleshooting. Values under recognized sensitive keys such as `token` and `password` are masked in history/API representations and live activity events; database access must still be treated as sensitive.
 - **Encryption**: Bearer tokens and HMAC secrets are encrypted using AES-128 via the Fernet protocol.
+- **AI RCA**: Payloads sent to the LLM have sensitive keys masked and are fenced off as untrusted data in the prompt.
+- **Container isolation**: In the Compose files, PostgreSQL and Redis sit on an internal network with no internet route, reachable only from the HookWise containers. The HookWise containers drop all Linux capabilities, and every container runs with `no-new-privileges`.
 - **Secure Identifiers**: Uses high-entropy, 64-character URL-safe tokens for endpoint IDs to prevent brute-force discovery.
 - **Air-Gap Support**: All assets (Bootstrap, Socket.io, Prism.js) are bundled locally. No external CDNs are used.
 - **Content-versioned assets**: Every local static file receives a 12-character SHA-256 content version at application startup. Current versioned URLs are cached as immutable for one year, while stale or unversioned assets revalidate; dynamic and protected responses use no-store/no-cache headers.

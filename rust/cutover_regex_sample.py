@@ -13,7 +13,6 @@ import os
 import sys
 
 import psycopg2
-
 from hookwise.services.routing import routing_regex_matches
 from hookwise.utils import resolve_jsonpath
 
