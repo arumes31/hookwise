@@ -230,7 +230,7 @@ pub fn float_repr(f: f64) -> String {
 /// Deepest nesting `loads` accepts. Python's json is bounded by its C stack (20000 levels pass on
 /// 3.14, 100000 raise RecursionError); the recursive helpers here (dumps, masking, jsonpath, Drop)
 /// run on 2 MiB tokio stacks: a debug build overflowed there between 500 and 700 levels (parse,
-/// dumps, mask_secrets, jsonpath `$..`, minijinja), so the cap keeps 2x headroom and is still far
+/// dumps, mask_secrets, jsonpath `$..`, minijinja), so the cap (up to about 384 with a RawValue string) keeps headroom and is still far
 /// above real payloads (serde's own default is 128).
 pub const MAX_DEPTH: usize = 256;
 
@@ -242,9 +242,10 @@ fn custom(msg: &str) -> serde_json::Error {
 
 /// `json.loads(str)`: also NaN, Infinity and -Infinity outside strings. Deviation from Python:
 /// they load as the strings "NaN", "Infinity" and "-Infinity" (serde_json 1.0.157 holds only valid
-/// JSON number text, RUSTSEC-2026-0649), so `dumps` writes them back quoted. Literals out of float
+/// JSON number text), so `dumps` writes them back quoted. Literals out of float
 /// range such as 1e400 stay numbers. Lone surrogate escapes ("\ud800") cannot live in a Rust String
-/// and stay refused, as does nesting deeper than MAX_DEPTH.
+/// and stay refused, as does nesting deeper than MAX_DEPTH outside strings (a RawValue string can
+/// add up to serde's 128 levels; 1.0.157 refuses nested RawValue, RUSTSEC-2026-0650).
 pub fn loads(text: &str) -> Result<Value, serde_json::Error> {
     let (depth, specials) = scan(text);
     if depth > MAX_DEPTH {
@@ -530,7 +531,7 @@ mod tests {
         assert_eq!(first_non_finite(&json!({"a": [1, 2.5, "NaN"]})), None);
         let Value::Number(n) = &v[2] else { panic!() };
         assert!(is_float(n));
-        // The crafted number object of RUSTSEC-2026-0649 is refused, not stored as raw text.
+        // A crafted private number object is refused, not stored as raw text.
         assert!(loads(r#"{"$serde_json::private::Number": "1, \"role\": \"admin\""}"#).is_err());
         assert!(loads_without_constants("[NaN]").is_err());
         assert_eq!(
