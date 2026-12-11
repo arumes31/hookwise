@@ -225,7 +225,10 @@ pub async fn ensure(cx: &mut Ctx) -> sqlx::Result<bool> {
             record.insert("last_seen_at".into(), json!(now_iso()));
             record.insert("ip_address".into(), json!(ip));
             record.insert("user_agent".into(), json!(ua));
-            write(cx, &record).await?;
+            // The revocation check already passed; a failed touch only leaves last_seen stale.
+            if let Err(e) = write(cx, &record).await {
+                tracing::warn!("Unable to refresh the session record: {e}");
+            }
         }
         Ok(true)
     }
@@ -233,9 +236,12 @@ pub async fn ensure(cx: &mut Ctx) -> sqlx::Result<bool> {
     match res {
         Ok(v) => Ok(v),
         Err(e) => {
-            // Fail closed: a revoked session must not stay valid while the registry is unreadable.
+            // Fail closed without signing the user out: the request errors, the session survives
+            // a brief Redis outage, and a revoked one is never accepted unverified.
             tracing::error!("Unable to validate the user session registry: {e:#}");
-            Ok(false)
+            Err(sqlx::Error::Protocol(format!(
+                "session registry unavailable: {e}"
+            )))
         }
     }
 }

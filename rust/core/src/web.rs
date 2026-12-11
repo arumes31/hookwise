@@ -761,8 +761,8 @@ const CSP: &str = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-
 /// `add_header` after_request.
 fn after_request(cx: &mut Ctx, r: &mut Resp) {
     r.set_header("Content-Security-Policy", CSP);
-    // HSTS is ignored over plain HTTP anyway; send it only where it means something.
-    if bool_env("ENABLE_HSTS", "true") && cx.scheme == "https" {
+    // Unconditional: behind a TLS proxy the scheme can read http, and browsers ignore HSTS over HTTP.
+    if bool_env("ENABLE_HSTS", "true") {
         r.set_header(
             "Strict-Transport-Security",
             "max-age=31536000; includeSubDomains",

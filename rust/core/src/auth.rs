@@ -257,16 +257,16 @@ async fn otp_redeem(cx: &Ctx, user_id: &str, otp: &str) -> Option<bool> {
     }
 }
 
-async fn otp_budget_exhausted(cx: &Ctx, user_id: &str) -> bool {
+/// None when the counter cannot be read: the lockout cannot be enforced, so the caller refuses.
+async fn otp_budget_exhausted(cx: &Ctx, user_id: &str) -> Option<bool> {
     let mut r = cx.app.redis.clone();
     let raw: redis::RedisResult<Option<String>> =
         r.get(format!("hookwise:otp_failures:{user_id}")).await;
     match raw {
-        Ok(v) => v.is_some_and(|v| v.parse::<i64>().is_ok_and(|n| n >= 10)),
-        // Without the counter the lockout cannot be enforced: refuse rather than allow unlimited guesses.
+        Ok(v) => Some(v.is_some_and(|v| v.parse::<i64>().is_ok_and(|n| n >= 10))),
         Err(e) => {
-            tracing::error!("OTP attempt counter unavailable; refusing the code: {e}");
-            true
+            tracing::error!("OTP attempt counter unavailable; refusing the sign-in: {e}");
+            None
         }
     }
 }
@@ -423,8 +423,28 @@ pub async fn login(cx: &mut Ctx) -> Result<Resp> {
                 flash(cx, "Invalid username or password", "danger");
                 return login_page(cx, 200, None, Some(entra_ready)).await;
             }
+            let budget = match &user {
+                Some(u) => otp_budget_exhausted(cx, &u.id).await,
+                None => Some(false),
+            };
+            if let (Some(u), None) = (&user, budget) {
+                // Counter outage, not a lockout: keep the pending sign-in, like the replay guard.
+                audit(
+                    cx,
+                    "login_2fa_unavailable",
+                    None,
+                    &format!("2FA attempt counter unavailable for user {}", u.username),
+                )
+                .await?;
+                flash(
+                    cx,
+                    "Two-factor authentication is temporarily unavailable. Please try again.",
+                    "danger",
+                );
+                return login_page(cx, 503, Some("2fa"), Some(entra_ready)).await;
+            }
             if let Some(u) = &user
-                && otp_budget_exhausted(cx, &u.id).await
+                && budget == Some(true)
             {
                 cx.session.pop("pending_user_id");
                 audit(

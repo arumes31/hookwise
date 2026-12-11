@@ -169,6 +169,7 @@ pub fn root_dir() -> PathBuf {
 impl App {
     pub async fn start() -> Result<Arc<App>> {
         let config = Config::from_env()?;
+        crate::proxyfix::warn_on_risky_trust();
         let root = root_dir();
         let static_assets = Arc::new(StaticAssets::build(&root.join("static"))?);
         let db = sqlx::postgres::PgPoolOptions::new()

@@ -318,10 +318,7 @@ fn origin_allowed(req: &Request) -> bool {
     };
     let Some(host) = h("host") else { return false };
     let mut allowed = vec![format!("http://{host}")];
-    // Forwarded origins only behind a proxy the operator declared (USE_PROXY), like proxyfix.
-    if std::env::var("USE_PROXY").as_deref() == Ok("true")
-        && (h("x-forwarded-proto").is_some() || h("x-forwarded-host").is_some())
-    {
+    if h("x-forwarded-proto").is_some() || h("x-forwarded-host").is_some() {
         let scheme = h("x-forwarded-proto")
             .unwrap_or_else(|| "http".into())
             .split(',')

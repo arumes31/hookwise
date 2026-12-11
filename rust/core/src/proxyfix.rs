@@ -54,6 +54,29 @@ fn peer_trusted(allow: &str, peer: &str) -> bool {
         })
 }
 
+/// Startup warning for the two proxy trust settings that are easy to get wrong.
+pub fn warn_on_risky_trust() {
+    if std::env::var("USE_PROXY").as_deref() != Ok("true") {
+        return;
+    }
+    match std::env::var("FORWARDED_ALLOW_IPS") {
+        Err(_) => tracing::warn!(
+            "USE_PROXY=true without FORWARDED_ALLOW_IPS: X-Forwarded-* is trusted from every peer, so anyone who reaches the port directly can spoof the client address. Set FORWARDED_ALLOW_IPS to your proxy's address."
+        ),
+        Ok(allow)
+            if !allow
+                .split(',')
+                .map(str::trim)
+                .any(|a| !a.is_empty() && !["127.0.0.1", "::1", "localhost"].contains(&a)) =>
+        {
+            tracing::warn!(
+                "USE_PROXY=true with FORWARDED_ALLOW_IPS={allow}: only loopback peers are trusted, so a proxy in another container is ignored. Add its address or network."
+            )
+        }
+        Ok(_) => {}
+    }
+}
+
 /// `raw`: the request's header lines before joining; gunicorn checks scheme headers per line.
 pub fn apply(cx: &mut Ctx, raw: &axum::http::HeaderMap) {
     let explicit = std::env::var("FORWARDED_ALLOW_IPS").ok();
