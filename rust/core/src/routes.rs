@@ -270,6 +270,7 @@ pub async fn dispatch(endpoint: &str, cx: &mut Ctx) -> Result<Resp> {
         "main.revoke_own_session" => crate::auth::revoke_own_session(cx).await,
         "main.revoke_other_own_sessions" => crate::auth::revoke_other_own_sessions(cx).await,
         "main.mcp" => crate::mcp::handle(cx).await,
+        "main.mcp_settings" => crate::api_tokens::settings_view(cx).await,
         "main.create_api_token" => crate::api_tokens::create_view(cx).await,
         "main.revoke_api_token" => crate::api_tokens::revoke_view(cx).await,
         _ => match crate::views::dispatch(endpoint, cx).await {

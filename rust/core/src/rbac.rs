@@ -163,6 +163,7 @@ const OWN_DATA: &[&str] = &[
     "main.change_own_password",
     "main.revoke_own_session",
     "main.revoke_other_own_sessions",
+    "main.mcp_settings",
     "main.create_api_token",
     "main.revoke_api_token",
     "main.dashboard_preferences",

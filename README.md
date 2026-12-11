@@ -297,8 +297,9 @@ Webhook authentication is configured per endpoint: Bearer and HMAC may be used i
 
 With `MCP_ENABLED=true`, `POST /mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server (Streamable HTTP, tools only) that lets an AI assistant investigate deliveries, for example "why did this alert not create a ticket?". It is off by default.
 
-1. Each user creates a personal API token under **Account settings → API tokens**. The token is shown once, stored as a SHA-256 digest, expires after 30, 90 or 365 days and can be revoked there. At most 10 are active per user.
-2. Point the MCP client at `https://<host>/mcp` with the header `Authorization: Bearer <token>`. In Claude Code: `claude mcp add --transport http hookwise https://<host>/mcp --header "Authorization: Bearer <token>"`.
+1. Set `MCP_ENABLED=true` in `.env` and recreate the containers with `docker compose up -d` (a plain `restart` keeps the old environment). An **MCP** entry appears in the navigation.
+2. On the **MCP** page each user creates a personal API token. The token is shown once, stored as a SHA-256 digest, expires after 30, 90 or 365 days and can be revoked there. At most 10 are active per user.
+3. The same page shows the setup for Claude Code, VS Code and `mcpServers`-style JSON configs (Cursor and others), with the new token already filled in. For Claude Code that is `claude mcp add --transport http hookwise https://<host>/mcp --header "Authorization: Bearer <token>"`; any other client needs the URL `https://<host>/mcp` and the header `Authorization: Bearer <token>`.
 
 A token acts as its user. Each tool needs the permission of the page it reads, and tools the user may not use are not listed:
 

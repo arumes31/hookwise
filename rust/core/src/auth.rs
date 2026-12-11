@@ -722,15 +722,8 @@ pub async fn disable_2fa(cx: &mut Ctx) -> Result<Resp> {
 /// GET /settings/account.
 pub async fn account_settings(cx: &mut Ctx) -> Result<Resp> {
     crate::auth_required!(cx);
-    account_page(cx, None).await
-}
-
-/// The account page; `new_api_token` is a token created by this request, shown this once.
-pub async fn account_page(cx: &mut Ctx, new_api_token: Option<String>) -> Result<Resp> {
     let user = session_user(cx).await?;
     let sessions = user_sessions::list(cx, &user.id).await;
-    let tokens = crate::api_tokens::list(&cx.app.db, &user.id).await?;
-    let mcp_url = format!("{}/mcp", cx.base_url());
     render_page(
         cx,
         200,
@@ -741,10 +734,6 @@ pub async fn account_page(cx: &mut Ctx, new_api_token: Option<String>) -> Result
                 "active_sessions",
                 crate::templates::from_serialize(&sessions),
             ),
-            ("mcp_enabled", Value::from(crate::api_tokens::enabled())),
-            ("api_tokens", crate::db::values(&tokens)),
-            ("new_api_token", Value::from(new_api_token)),
-            ("mcp_url", Value::from(mcp_url)),
         ],
     )
     .await
