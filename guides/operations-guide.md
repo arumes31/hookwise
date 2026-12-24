@@ -8,11 +8,6 @@
 
 # HookWise
 
-[![CI Status](https://github.com/arumes31/hookwise/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/arumes31/hookwise/actions/workflows/ci.yml)
-[![Rust](https://img.shields.io/badge/rust-stable-orange.svg)](https://www.rust-lang.org/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Docker](https://img.shields.io/badge/docker-ready-blue.svg?logo=docker&logoColor=white)](https://www.docker.com/)
-
 **HookWise turns monitoring and security alerts into the right ConnectWise Manage ticket, once.**
 
 Point Uptime Kuma, Zabbix, Grafana, Datadog, CIPP or any JSON webhook at a HookWise endpoint. HookWise works out which customer the alert belongs to, opens, updates or closes the matching ticket without creating duplicates, and retries failed ConnectWise deliveries up to the endpoint's retry limit; exhausted or non-retryable deliveries move to a dead-letter queue for operator replay.
