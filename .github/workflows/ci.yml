@@ -103,9 +103,9 @@ jobs:
         persist-credentials: false
 
     - name: Install cargo-deny and cargo-machete
-      uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+      uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
       with:
-        tool: cargo-deny@0.22.2,cargo-machete@0.10.1
+        tool: cargo-deny@0.22.3,cargo-machete@0.10.1
 
     - name: RustSec advisories, licences, banned crates and sources (deny.toml)
       run: |

@@ -93,7 +93,7 @@ jobs:
         if: steps.configuration.outputs.ready == 'true'
         continue-on-error: true
         timeout-minutes: 75
-        uses: aryanbrite/openrabbit@0350c5ff79e6efb3ba92898a46a2e420ae1c526c
+        uses: aryanbrite/openrabbit@4534913d4062eaedb8da178d3123b7b5c2e4dab4 # v0.9.1
         env:
           NODE_OPTIONS: --require=${{ runner.temp }}/openrabbit-timeout.cjs
         with:
