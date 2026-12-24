@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="320" viewBox="0 0 1280 320" role="img" aria-labelledby="name">
+<title id="name">HookWise — Turn monitoring alerts into the right tickets</title>
+<defs><linearGradient id="back" x2="1" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#0f1b30"/><stop offset="1" stop-color="#1e3150"/></linearGradient><pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="#92bcff" stroke-opacity=".09"/></pattern></defs>
+<style>@keyframes drift{0%,100%{transform:translateX(0)}50%{transform:translateX(16px)}}@keyframes arrive{from{opacity:.4;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}.drift{animation:drift 9s ease-in-out infinite}.title{animation:arrive .65s ease-out both}@media(prefers-reduced-motion:reduce){*{animation:none!important}}</style>
+<rect width="1280" height="320" rx="32" fill="url(#back)"/><rect width="1280" height="320" rx="32" fill="url(#grid)"/>
+<circle class="drift" cx="1100" cy="142" r="115" fill="#92bcff" opacity=".12"/><circle cx="1150" cy="163" r="78" fill="#52dcc1" opacity=".12"/>
+<g fill="none" stroke="#52dcc1" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M992 148h35l16-25 34 61 19-36h53"/><circle cx="989" cy="148" r="7"/><circle cx="1156" cy="148" r="7"/></g>
+<g class="title" font-family="system-ui, -apple-system, Segoe UI, sans-serif"><text x="66" y="126" font-size="66" font-weight="750" fill="#f0f7ff">HookWise</text><text x="69" y="182" font-size="31" fill="#b0c5de">Turn monitoring alerts into the right tickets</text><text x="69" y="252" font-size="21" font-weight="600" fill="#92bcff">Route • Deduplicate • Replay</text></g></svg>
