@@ -9,6 +9,10 @@ All notable changes to this project will be documented in this file.
   every dead-lettered delivery after a confirmation and writes a `clear_dead_letters` audit entry.
 
 ### Security
+- Form bodies are parsed in linear time before the CSRF check, and a multipart boundary may have at most 70
+  characters; before, one unauthenticated request could keep a worker thread busy.
+- `HEAD` requests run a view as `GET`, so they can no longer reach code that writes without a CSRF check.
+- Forwarding checks the IPv4 address behind a NAT64 address (`64:ff9b::/96`) before it contacts a target.
 - Deleting history needs `history:delete` even with `RBAC_ENFORCE=log` or `off`, and is audited.
 - `/metrics` needs `dashboard:read` (every built-in role has it); before, any signed-in account could read it.
 - Restoring a plaintext (unencrypted JSON) backup also needs `endpoint:write` and `secret:rotate`.
