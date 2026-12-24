@@ -129,7 +129,7 @@ jobs:
       packages: read
     services:
       postgres:
-        image: postgres:16.14-alpine
+        image: postgres:16.16-alpine
         env:
           POSTGRES_DB: hookwise_staging
           POSTGRES_USER: hookwise
@@ -140,7 +140,7 @@ jobs:
           --health-cmd "pg_isready -U hookwise -d hookwise_staging"
           --health-interval 5s --health-timeout 5s --health-retries 12
       redis:
-        image: redis:8.10.1-alpine
+        image: redis:8.10.3-alpine
         ports:
           - 6379:6379
         options: >-
