@@ -85,6 +85,7 @@ jobs:
       env:
         DATABASE_URL: postgresql://hookwise:hookwise_pass@localhost:5432/hookwise_test
         REDIS_HOST: localhost
+        REDIS_URL: redis://localhost:6379/0
         TESTING: "true"
       run: |
         # A throwaway Fernet key for the data-migration test (migrate::tests).
