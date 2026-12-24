@@ -1581,18 +1581,8 @@ mod tests {
         let Ok(url) = std::env::var("DATABASE_URL") else {
             return eprintln!("skipped: no DATABASE_URL");
         };
-        let Ok(db) = sqlx::PgPool::connect(&url).await else {
-            return;
-        };
-        let tables: Vec<String> = sqlx::query_scalar(
-            "SELECT tablename::text FROM pg_tables WHERE schemaname = current_schema()",
-        )
-        .fetch_all(&db)
-        .await
-        .unwrap();
-        if !tables.iter().any(|t| t == "rbac_role") {
-            return;
-        }
+        let db = sqlx::PgPool::connect(&url).await.expect("connect");
+        crate::migrate::upgrade(&db).await.expect("migrate");
         rbac::bootstrap(&db).await.unwrap();
         let mut tx = db.begin().await.unwrap();
         let id = new_id();

@@ -15,12 +15,13 @@ pub struct Part {
     pub data: Vec<u8>,
 }
 
-fn boundary(content_type: &str) -> Option<String> {
-    content_type.split(';').find_map(|p| {
-        p.trim()
-            .strip_prefix("boundary=")
-            .map(|b| b.trim_matches('"').to_string())
-    })
+/// RFC 2046 allows 1 to 70 characters; the limit also bounds the cost of every search for it.
+fn boundary(content_type: &str) -> Option<&str> {
+    content_type
+        .split(';')
+        .find_map(|p| p.trim().strip_prefix("boundary="))
+        .map(|b| b.trim_matches('"'))
+        .filter(|b| (1..=70).contains(&b.len()))
 }
 
 pub fn parts(content_type: &str, body: &[u8]) -> Vec<Part> {
@@ -93,5 +94,21 @@ mod tests {
             vec![("a".to_string(), "1".to_string())]
         );
         assert_eq!(p[1].data, b"hi");
+    }
+
+    #[test]
+    fn boundary_length_is_limited() {
+        let count = |len: usize| {
+            let b = "b".repeat(len);
+            let body = format!(
+                "--{b}\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\n1\r\n--{b}--\r\n"
+            );
+            super::parts(
+                &format!("multipart/form-data; boundary={b}"),
+                body.as_bytes(),
+            )
+            .len()
+        };
+        assert_eq!([0, 1, 70, 71].map(count), [0, 1, 1, 0]);
     }
 }

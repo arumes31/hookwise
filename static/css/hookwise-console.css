@@ -3029,14 +3029,6 @@ input[type="password"]::-ms-clear { display:none; }
     font-size: 9px; font-weight: 700; letter-spacing: .08em;
 }
 
-/* Nr. 9: Leerzustand mit Einstieg. */
-.hw-leerzustand {
-    text-align: center; padding: var(--s-6) var(--s-4);
-    border: 1px dashed var(--line-2); border-radius: var(--radius-lg);
-    background: var(--bg-surface);
-}
-.hw-leerzustand p { max-width: 44ch; margin: var(--s-2) auto var(--s-4); color: var(--text-muted); }
-
 /* Nr. 15: Namensfeld beim Umbenennen buendig zur Ueberschrift. */
 .hw-name input { font-size: var(--t-lg); font-weight: 600; max-width: 300px; display: inline-block; }
 

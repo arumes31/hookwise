@@ -7,9 +7,9 @@
 
 # HookWise
 
-[![CI Status](https://github.com/arumes31/hookwise/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/arumes31/hookwise/actions/workflows/ci.yml)
-[![Rust](https://img.shields.io/badge/rust-stable-orange.svg)](https://www.rust-lang.org/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![CI on main](https://img.shields.io/github/check-runs/arumes31/hookwise/main?nameFilter=Required%20quality%20gates%20%2F%20lint-and-test&label=CI)](https://github.com/arumes31/hookwise/actions/workflows/ghcr.yml?query=branch%3Amain)
+[![Minimum Rust version](https://img.shields.io/badge/dynamic/toml?url=https%3A%2F%2Fraw.githubusercontent.com%2Farumes31%2Fhookwise%2Fmain%2Frust%2Fapp%2FCargo.toml&query=%24.package.rust-version&label=rust&suffix=%2B&color=orange)](rust/app/Cargo.toml)
+[![License](https://img.shields.io/github/license/arumes31/hookwise)](LICENSE)
 [![Docker](https://img.shields.io/badge/docker-ready-blue.svg?logo=docker&logoColor=white)](https://www.docker.com/)
 
 **HookWise turns monitoring and security alerts into the right ConnectWise Manage ticket, once.**
@@ -29,7 +29,7 @@ Point Uptime Kuma, Zabbix, Grafana, Datadog, CIPP or any JSON webhook at a HookW
 
 Requirements: Docker Engine with Docker Compose and ConnectWise Manage API credentials. The published `:latest` image is available for `linux/amd64`; use the source workflow rather than assuming a native arm64 image.
 
-1. Copy `.env.example` to `.env` and replace every sample credential. Add a unique `POSTGRES_PASSWORD`; production also requires strong `SECRET_KEY`, `GUI_PASSWORD`, `REDIS_PASSWORD`, and valid Fernet `ENCRYPTION_KEY` values.
+1. Copy `.env.example` to `.env` and replace every sample credential. Compose does not start without `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `SECRET_KEY`, `GUI_PASSWORD`, `CW_PRIVATE_KEY` and `ENCRYPTION_KEY` (a Fernet key); use strong, unique values.
 2. Review the selected Compose file before starting. All `CW_*` settings are read from `.env`. `CW_PRIVATE_KEY` is required there; `CW_COMPANY`, `CW_PUBLIC_KEY`, and `CW_CLIENT_ID` can be set in `.env` or edited directly in the Compose file. `CW_DEFAULT_COMPANY_ID` should name a real ConnectWise company if endpoints rely on it. Several proxy/TLS settings are still literal values in `docker-compose.yml` and `docker-compose.ghcr.yml`; edit or override them for your environment.
 3. Start the published GHCR image, or build locally from this checkout:
 

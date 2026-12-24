@@ -63,7 +63,7 @@ jobs:
           echo "publish=$publish" >> "$GITHUB_OUTPUT"
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@594f3bf4285d9ea8dc53c9a0c9c4092420091003 # v4.4.0
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Log in to the Container registry
         if: steps.image.outputs.publish == 'true'
@@ -112,7 +112,7 @@ jobs:
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: ${{ steps.image.outputs.publish == 'true' && format('{0}@{1}', steps.image.outputs.image, steps.build.outputs.digest) || steps.build.outputs.imageid }}
-          version: v0.74.0
+          version: v0.77.0
           trivyignores: .trivyignore.yaml
           severity: HIGH,CRITICAL
           ignore-unfixed: true
@@ -129,7 +129,7 @@ jobs:
       packages: read
     services:
       postgres:
-        image: postgres:16.14-alpine
+        image: postgres:16.16-alpine
         env:
           POSTGRES_DB: hookwise_staging
           POSTGRES_USER: hookwise
@@ -140,7 +140,7 @@ jobs:
           --health-cmd "pg_isready -U hookwise -d hookwise_staging"
           --health-interval 5s --health-timeout 5s --health-retries 12
       redis:
-        image: redis:8.10.1-alpine
+        image: redis:8.10.3-alpine
         ports:
           - 6379:6379
         options: >-
@@ -228,7 +228,7 @@ jobs:
             exit 1
           fi
 
-      - uses: docker/setup-buildx-action@594f3bf4285d9ea8dc53c9a0c9c4092420091003 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:

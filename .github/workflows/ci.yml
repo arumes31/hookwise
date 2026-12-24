@@ -28,7 +28,7 @@ jobs:
     
     services:
       postgres:
-        image: postgres:16.14-alpine
+        image: postgres:16.16-alpine
         env:
           POSTGRES_DB: hookwise_test
           POSTGRES_USER: hookwise
@@ -42,7 +42,7 @@ jobs:
           --health-retries 5
 
       redis:
-        image: redis:8.10.1-alpine
+        image: redis:8.10.3-alpine
         ports:
           - 6379:6379
         options: >-
@@ -85,6 +85,7 @@ jobs:
       env:
         DATABASE_URL: postgresql://hookwise:hookwise_pass@localhost:5432/hookwise_test
         REDIS_HOST: localhost
+        REDIS_URL: redis://localhost:6379/0
         TESTING: "true"
       run: |
         # A throwaway Fernet key for the data-migration test (migrate::tests).
@@ -103,9 +104,9 @@ jobs:
         persist-credentials: false
 
     - name: Install cargo-deny and cargo-machete
-      uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+      uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
       with:
-        tool: cargo-deny@0.22.2,cargo-machete@0.10.1
+        tool: cargo-deny@0.22.3,cargo-machete@0.10.1
 
     - name: RustSec advisories, licences, banned crates and sources (deny.toml)
       run: |

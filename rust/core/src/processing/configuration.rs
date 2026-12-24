@@ -536,7 +536,6 @@ const STRONG: [&str; 5] = [
 pub struct MatchResult {
     pub status: &'static str,
     pub configuration_id: Option<i64>,
-    pub match_type: Option<&'static str>,
 }
 
 fn int_field(v: Option<&Json>) -> Option<i64> {
@@ -548,16 +547,15 @@ fn int_field(v: Option<&Json>) -> Option<i64> {
 
 /// `select_configuration(configurations, company_id, hints)`.
 pub fn select(configurations: &[Json], company_id: i64, hints: &Hints) -> MatchResult {
-    let r = |status, configuration_id, match_type| MatchResult {
+    let r = |status, configuration_id| MatchResult {
         status,
         configuration_id,
-        match_type,
     };
     if !hints.has_identifiers() {
-        return r("no_identifiers", None, None);
+        return r("no_identifiers", None);
     }
     if company_id <= 0 {
-        return r("no_match", None, None);
+        return r("no_match", None);
     }
     let mut eligible: Vec<(i64, &Json)> = Vec::new();
     let mut truncated = false;
@@ -604,27 +602,26 @@ pub fn select(configurations: &[Json], company_id: i64, hints: &Hints) -> MatchR
         if !matched.is_empty() {
             evidence.push((mt, matched));
         } else if mt == "configuration_id" {
-            return r("no_match", None, None);
+            return r("no_match", None);
         }
     }
     if evidence.is_empty() {
-        return r("no_match", None, None);
+        return r("no_match", None);
     }
     let mut cands = evidence[0].1.clone();
     for (_, m) in &evidence[1..] {
         cands = cands.intersection(m).cloned().collect();
     }
-    let strongest = evidence[0].0;
     if cands.len() == 1 && !truncated {
-        return r("matched", cands.into_iter().next(), Some(strongest));
+        return r("matched", cands.into_iter().next());
     }
     if !cands.is_empty() {
-        return r("ambiguous", None, Some(strongest));
+        return r("ambiguous", None);
     }
     if evidence.iter().any(|(t, _)| STRONG.contains(t)) {
-        return r("conflict", None, None);
+        return r("conflict", None);
     }
-    r("ambiguous", None, None)
+    r("ambiguous", None)
 }
 
 /// `_configuration_searches(hints)` (tasks.py): None when more than 16 lookups would be needed.

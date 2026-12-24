@@ -95,7 +95,7 @@ pub struct StaticAssets {
 }
 
 impl StaticAssets {
-    fn build(root: &Path) -> Result<StaticAssets> {
+    pub(crate) fn build(root: &Path) -> Result<StaticAssets> {
         let mut versions = HashMap::new();
         let mut stack = vec![root.to_path_buf()];
         while let Some(dir) = stack.pop() {

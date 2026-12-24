@@ -256,10 +256,13 @@ pub(crate) fn public_address(value: &str) -> Result<bool, ()> {
         return Err(());
     }
     let v6: std::net::Ipv6Addr = addr.parse().map_err(|_| ())?;
-    if let Some(v4) = v6.to_ipv4_mapped() {
+    let a = IpAddr::V6(v6);
+    // A NAT64 gateway forwards 64:ff9b::/96 to the IPv4 address in the last 32 bits (RFC 6052).
+    let nat64 =
+        net_contains(a, "64:ff9b::/96").then(|| std::net::Ipv4Addr::from(u128::from(v6) as u32));
+    if let Some(v4) = v6.to_ipv4_mapped().or(nat64) {
         return Ok(v4_public(v4));
     }
-    let a = IpAddr::V6(v6);
     let private = V6_PRIVATE.iter().any(|n| net_contains(a, n))
         && !V6_PRIVATE_EXCEPTIONS.iter().any(|n| net_contains(a, n));
     Ok(!private && !net_contains(a, "ff00::/8") && !net_contains(a, "fec0::/10"))
@@ -844,27 +847,6 @@ pub async fn save_hook(tx: &mut PgConnection, hook: &mut Hook) -> sqlx::Result<(
         .execute(&mut *tx)
         .await?;
     Ok(())
-}
-
-/// `delete_delivery_history(log_ids)`: explicit log deletion also removes alert copies.
-pub async fn delete_delivery_history(
-    db: impl sqlx::PgExecutor<'_>,
-    log_ids: Option<&[String]>,
-) -> sqlx::Result<u64> {
-    let r = match log_ids {
-        Some(ids) => {
-            sqlx::query("DELETE FROM customer_webhook_delivery WHERE log_id = ANY($1)")
-                .bind(ids)
-                .execute(db)
-                .await?
-        }
-        None => {
-            sqlx::query("DELETE FROM customer_webhook_delivery")
-                .execute(db)
-                .await?
-        }
-    };
-    Ok(r.rows_affected())
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -2537,8 +2519,13 @@ mod tests {
         assert!(validate_target_url("https://alarm.example.com/hook?x=1").is_ok());
         assert!(validate_target_url("https://alarm.example.com:443/").is_ok());
         assert!(validate_target_url("https://8.8.8.8/").is_ok());
+        assert!(validate_target_url("https://8.8.8.8/x").is_ok());
+        assert!(validate_target_url("https://hooks.example.com/x").is_ok());
         for bad in [
             "http://a.example/",
+            "http://hooks.example.com/x",
+            "https://u:p@hooks.example.com/x",
+            "https://hooks.example.com:8443/x",
             "https://u:p@a.example/",
             "https://a.example:8443/",
             "https://a.example/#f",
@@ -2554,6 +2541,7 @@ mod tests {
         }
         for private in [
             "https://10.0.0.1/",
+            "https://10.0.0.1/x",
             "https://127.0.0.1/",
             "https://[::1]/",
             "https://[fe80::1%25eth0]/",
@@ -2561,6 +2549,8 @@ mod tests {
             "https://224.0.0.1/",
             "https://[::ffff:10.0.0.1]/",
             "https://[fec0::1]/",
+            "https://[64:ff9b::a00:1]/",
+            "https://[64:ff9b::a9fe:a9fe]/",
             "https://192.0.2.1/",
         ] {
             assert!(
@@ -2570,6 +2560,8 @@ mod tests {
         }
         assert_eq!(public_address("192.0.0.9"), Ok(true));
         assert_eq!(public_address("2001:4860:4860::8888"), Ok(true));
+        // DNS64 answers for public IPv4 hosts stay usable.
+        assert_eq!(public_address("64:ff9b::808:808"), Ok(true));
         assert_eq!(public_address("example.com"), Err(()));
         let dup = validate_target_urls(&[
             Some("https://a.example/".into()),
@@ -2598,6 +2590,7 @@ mod tests {
             "$..a",
             "$.a[123456].b",
             "$.a[-1].b",
+            "$.a[1]",
             "$.a b",
         ] {
             assert!(validate_score_path(bad).is_err(), "{bad}");
@@ -2607,6 +2600,7 @@ mod tests {
         );
         assert_eq!(numeric_score(&json!(70)), Some(70.0));
         assert_eq!(numeric_score(&json!(" 1e2 ")), Some(100.0));
+        assert_eq!(numeric_score(&json!(" 5 ")), Some(5.0));
         assert_eq!(numeric_score(&json!(true)), None);
         assert_eq!(numeric_score(&json!(-1)), None);
         assert_eq!(numeric_score(&json!("nan")), None);

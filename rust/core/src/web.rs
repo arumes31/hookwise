@@ -1,7 +1,7 @@
 //! The request cycle Flask ran: werkzeug routing, before-request chain (limiter, CSRF, HTTPS,
 //! request id, maintenance, RBAC guard), the view, after-request headers and the session cookie.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::sync::Arc;
 
 use axum::body::Body;
@@ -541,9 +541,16 @@ pub async fn handle(app: Arc<App>, req: axum::extract::Request) -> Response {
         .unwrap_or_else(|| "127.0.0.1".into());
     let cookie = cookie_value(&headers, COOKIE_NAME);
     let session = app.codec.open(cookie.as_deref());
+    let is_head = parts.method == Method::HEAD;
     let mut cx = Ctx {
         app: app.clone(),
-        method: parts.method.clone(),
+        // A HEAD runs the view as a GET: it passes the CSRF check, so a view must never take it
+        // for one of its writing methods.
+        method: if is_head {
+            Method::GET
+        } else {
+            parts.method.clone()
+        },
         path,
         query: parse_qs(&raw_query),
         raw_query,
@@ -563,7 +570,6 @@ pub async fn handle(app: Arc<App>, req: axum::extract::Request) -> Response {
         deductions: Vec::new(),
     };
     crate::proxyfix::apply(&mut cx, &parts.headers);
-    let is_head = cx.method == Method::HEAD;
     let mut resp = cycle(&mut cx, body_fail).await;
     crate::views::ingest::deduct(&cx, resp.status).await;
     after_request(&mut cx, &mut resp);
@@ -694,19 +700,14 @@ fn csrf_token_sent<'h>(
     header: impl Fn(&str) -> Option<&'h str>,
 ) -> Option<String> {
     const FIELD: &str = "csrf_token";
-    let first = |name: &str| form.iter().find(|(k, _)| k == name).map(|(_, v)| v);
-    if let Some(v) = first(FIELD).filter(|v| !v.is_empty()) {
+    let plain = form.iter().find(|(k, _)| k == FIELD);
+    if let Some((_, v)) = plain.filter(|(_, v)| !v.is_empty()) {
         return Some(v.clone());
     }
-    let mut seen: Vec<&str> = Vec::new();
-    for (key, _) in form {
-        if seen.contains(&key.as_str()) {
-            continue;
-        }
-        seen.push(key);
-        if key.ends_with(FIELD)
-            && let Some(v) = first(key).filter(|v| !v.is_empty())
-        {
+    // Runs before any sign-in, on as many fields as the client sends: keep it linear.
+    let mut seen = HashSet::new();
+    for (key, v) in form {
+        if key.ends_with(FIELD) && seen.insert(key) && !v.is_empty() {
             return Some(v.clone());
         }
     }
@@ -1054,6 +1055,76 @@ mod tests {
         assert_eq!(read_body(broken, 100).await, Err(400));
     }
 
+    /// A HEAD passes the CSRF check, so it must not reach a view's write branch. Needs Postgres and
+    /// Redis; skipped without `DATABASE_URL` and `REDIS_HOST`.
+    #[tokio::test]
+    async fn head_does_not_write() {
+        let env = |k: &str| std::env::var(k).ok();
+        let (Some(database_url), Some(redis_host)) = (env("DATABASE_URL"), env("REDIS_HOST"))
+        else {
+            return eprintln!("skipped: no DATABASE_URL/REDIS_HOST");
+        };
+        let db = sqlx::PgPool::connect(&database_url).await.unwrap();
+        crate::migrate::upgrade(&db).await.unwrap();
+        let redis_url = crate::app::redis_uri(
+            env("REDIS_PASSWORD").as_deref(),
+            &redis_host,
+            &env("REDIS_PORT").unwrap_or_else(|| "6379".into()),
+            0,
+        );
+        let client = redis::Client::open(redis_url.as_str()).unwrap();
+        let redis = redis::aio::ConnectionManager::new(client).await.unwrap();
+        let root = std::path::Path::new("../..");
+        let app = Arc::new(App {
+            config: crate::app::Config {
+                secret_key: "test".into(),
+                session_cookie_secure: false,
+                max_content_length: 1024,
+                database_url,
+                rbac_enforce: "off".into(),
+                limiter_storage: redis_url.clone(),
+                redis_url,
+            },
+            root: root.into(),
+            db: db.clone(),
+            redis: redis.clone(),
+            limiter_redis: redis,
+            codec: crate::flask_session::Codec::new("test"),
+            templates: templates::Templates::load(root, BTreeMap::new()),
+            static_assets: Arc::new(crate::app::StaticAssets::build(&root.join("static")).unwrap()),
+        });
+        let id = crate::models::new_id();
+        sqlx::query("INSERT INTO \"user\" (id, username, password_hash, is_2fa_enabled, is_override_active) VALUES ($1, $1, 'x', false, false)")
+            .bind(&id)
+            .execute(&db)
+            .await
+            .unwrap();
+        let mut session = Session::default();
+        session.set("user_id", Json::String(id.clone()));
+        let req = axum::http::Request::builder()
+            .method("HEAD")
+            .uri("/api/dashboard/preferences")
+            .header(
+                "cookie",
+                format!("{COOKIE_NAME}={}", app.codec.encode(&session)),
+            )
+            .body(Body::empty())
+            .unwrap();
+        let status = handle(app, req).await.status();
+        let written = sqlx::query("DELETE FROM user_preference WHERE user_id = $1")
+            .bind(&id)
+            .execute(&db)
+            .await
+            .unwrap()
+            .rows_affected();
+        sqlx::query("DELETE FROM \"user\" WHERE id = $1")
+            .bind(&id)
+            .execute(&db)
+            .await
+            .unwrap();
+        assert_eq!((status, written), (StatusCode::OK, 0));
+    }
+
     #[test]
     fn merged_slash_redirects_are_absolute() {
         // Flask 3.1 test_client: Host "Example.COM:80", GET /a//b?q=a%20b&x=1.
@@ -1138,5 +1209,20 @@ mod tests {
             Some("h")
         );
         assert_eq!(csrf_token_sent(&f(&[]), none), None);
+    }
+
+    /// A quadratic lookup needs far more than the limit for this many distinct names.
+    #[test]
+    fn csrf_token_lookup_is_linear() {
+        for suffix in ["", "csrf_token"] {
+            let mut form: Vec<(String, String)> = (0..100_000)
+                .map(|i| (format!("{i:06}{suffix}"), String::new()))
+                .collect();
+            form.push(("form-csrf_token".into(), "t".into()));
+            let start = std::time::Instant::now();
+            assert_eq!(csrf_token_sent(&form, |_| None).as_deref(), Some("t"));
+            let took = start.elapsed();
+            assert!(took.as_secs() < 20, "names ending in {suffix:?}: {took:?}");
+        }
     }
 }

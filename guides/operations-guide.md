@@ -8,11 +8,6 @@
 
 # HookWise
 
-[![CI Status](https://github.com/arumes31/hookwise/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/arumes31/hookwise/actions/workflows/ci.yml)
-[![Rust](https://img.shields.io/badge/rust-stable-orange.svg)](https://www.rust-lang.org/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Docker](https://img.shields.io/badge/docker-ready-blue.svg?logo=docker&logoColor=white)](https://www.docker.com/)
-
 **HookWise turns monitoring and security alerts into the right ConnectWise Manage ticket, once.**
 
 Point Uptime Kuma, Zabbix, Grafana, Datadog, CIPP or any JSON webhook at a HookWise endpoint. HookWise works out which customer the alert belongs to, opens, updates or closes the matching ticket without creating duplicates, and retries failed ConnectWise deliveries up to the endpoint's retry limit; exhausted or non-retryable deliveries move to a dead-letter queue for operator replay.
@@ -64,7 +59,7 @@ configured log-retention period.
 
 Requirements: Docker Engine with Docker Compose and ConnectWise Manage API credentials.
 
-1. Copy `.env.example` to `.env` and replace every sample credential. Add a unique `POSTGRES_PASSWORD`; production also requires strong `SECRET_KEY`, `GUI_PASSWORD`, `REDIS_PASSWORD`, and valid Fernet `ENCRYPTION_KEY` values.
+1. Copy `.env.example` to `.env` and replace every sample credential. Compose does not start without `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `SECRET_KEY`, `GUI_PASSWORD`, `CW_PRIVATE_KEY` and `ENCRYPTION_KEY` (a Fernet key); use strong, unique values.
 2. Review the selected Compose file before starting. All `CW_*` settings are read from `.env`. `CW_PRIVATE_KEY` is required there; `CW_COMPANY`, `CW_PUBLIC_KEY`, and `CW_CLIENT_ID` can be set in `.env` or edited directly in the Compose file. `CW_DEFAULT_COMPANY_ID` should name a real ConnectWise company if endpoints rely on it. Several proxy/TLS settings are still literal values in `docker-compose.yml` and `docker-compose.ghcr.yml`; edit or override them for your environment.
 3. Start either a local source build or the published GHCR image:
 
@@ -100,12 +95,12 @@ HookWise is one Rust binary, `hookwise`, run as separate processes: `serve` (web
 
 ```mermaid
 graph TD
-    Client[Monitoring Source] -->|HTTPS Webhook| Proxy[HookWise web (Rust, axum)]
+    Client[Monitoring Source] -->|HTTPS Webhook| Proxy["HookWise web (Rust, axum)"]
     Proxy -->|Commit log + delivery intent| DB[(PostgreSQL)]
     Proxy -->|Dispatch task| Redis[(Redis Broker)]
     DB -->|Recover pending intents| Outbox[Outbox Dispatcher]
     Outbox -->|Retry dispatch| Redis
-    Redis -->|Process| Worker[HookWise worker (Rust)]
+    Redis -->|Process| Worker["HookWise worker (Rust)"]
     Worker -.->|Optional RCA| AI[Ollama / Qwen3.5 4B]
     Worker -->|PSA API| CW[ConnectWise Manage]
     Worker -->|Status + diagnostics| DB
@@ -259,7 +254,7 @@ History includes basic and advanced filters, saved searches, live tail, retry/DL
 Settings covers retention, system health notifications, CIPP exclusions, ConnectWise lookup-cache refresh, LLM diagnostics, and local TOTP setup. Configuration backup/restore produces an encrypted, authenticated file containing endpoints (including delivery secrets), tags, tenant mappings, and user dashboard preferences.
 
 > [!IMPORTANT]
-> A configuration backup is not a PostgreSQL, webhook-history, audit-log, or user-account backup. Restoring it on another installation requires the same `ENCRYPTION_KEY`; protect that key separately. Uploads are limited to 5 MiB, and the web-console restore action requires `settings:write`.
+> A configuration backup is not a PostgreSQL, webhook-history, audit-log, or user-account backup. Restoring it on another installation requires the same `ENCRYPTION_KEY`; protect that key separately. Restore accepts files up to 5 MiB; export has no such limit, so check the size of an exported file and keep a PostgreSQL backup for larger configurations. Every request is also subject to `MAX_CONTENT_LENGTH_KB` (Default: `1024`), so raise that value before restoring a file larger than about 1 MiB. The web-console restore action requires `settings:write`.
 
 ---
 
@@ -479,7 +474,16 @@ The `LLM_MAX_TOKENS` environment variable controls how many tokens Ollama is all
 | `RUST_LOG` | Log filter (Default: `info`), e.g. `hookwise_core=debug`. |
 | `HOOKWISE_IGNORE_CELERY_QUEUE` | Cutover override only; see [Migrating from the Python release](#migrating-from-the-python-release). |
 
-See [`.env.example`](../.env.example) for the configuration template. Compose interpolates only `${...}` entries; edit or override any literal environment values in the selected Compose file.
+See [`.env.example`](../.env.example) for the configuration template. A value in `.env` reaches the
+containers only if the Compose `environment` block names the variable as `${...}`:
+
+- **Fixed values in the Compose files:** `FORCE_HTTPS`, `USE_PROXY`, `PROXY_FIX_COUNT`, `GUI_TRUSTED_IPS`,
+  `LOG_RETENTION_DAYS`, `DEBUG_MODE`, `OLLAMA_HOST`, `BOOTSTRAP_ADMIN`, `PORT` and the Redis host and port. Edit the value there.
+- **Not passed at all:** for example `HTTPS_ORIGIN`, `FORWARDED_ALLOW_IPS`, `SESSION_COOKIE_SECURE`, `MAX_CONTENT_LENGTH_KB`,
+  `VIABILITY_TTL`, `WEBHOOK_REJECTION_LIMIT` and `CIPP_DEFENDER_BASELINE_HOURS`. Add the variable to the block.
+
+The block in `docker-compose.yml` and `docker-compose.ghcr.yml` is shared by the web, worker, beat and migrate
+services. `docker-compose.override.yml` applies per service and only to `docker-compose.yml`.
 
 ---
 
@@ -840,8 +844,8 @@ your deployment ever used it, rotate:
 3. Run once with the new key in `ENCRYPTION_KEY` and the old key in
    `OLD_ENCRYPTION_KEY`, e.g.
    `docker compose run --rm -e OLD_ENCRYPTION_KEY=<old> hookwise-migrate hookwise rotate-encryption-key`.
-   Endpoint bearer tokens, HMAC secrets and TOTP seeds are re-encrypted in one
-   transaction; nothing changes if any secret matches neither key.
+   Endpoint bearer tokens, HMAC secrets, TOTP seeds and the Forwarding target URLs
+   and secrets are re-encrypted in one transaction; nothing changes if any secret matches neither key.
 4. Start the services. Backups created before the rotation remain encrypted
    with the old key.
 
@@ -1005,4 +1009,4 @@ To change the schema, add the next numbered file and append it to `REVISIONS` in
 
 ## 📄 License
 
-MIT License - Copyright (c) 2026 HookWise Team.
+MIT License - Copyright (c) 2026 arumes31. See [LICENSE](../LICENSE).

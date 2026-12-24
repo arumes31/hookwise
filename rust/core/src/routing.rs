@@ -354,15 +354,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn python_str_and_regex() {
-        let v =
-            crate::pyjson::loads(r#"{"a": [1, 1.50, true, null, "it's"], "b": 1E400}"#).unwrap();
-        assert_eq!(py_str(&v["a"]), "[1, 1.5, True, None, \"it's\"]");
-        assert_eq!(py_str(&v["b"]), "inf");
-        assert_eq!(
-            py_str(&v),
-            "{'a': [1, 1.5, True, None, \"it's\"], 'b': inf}"
-        );
+    fn regex_like_python() {
         assert!(routing_regex_matches("^db-(?=prod)", "DB-production"));
         assert!(routing_regex_matches("^DB-(?=prod)", "db-prod"));
         assert!(!routing_regex_matches("^db-(?=prod)", "db-test"));

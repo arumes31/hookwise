@@ -1063,22 +1063,6 @@ mod tests {
     }
 
     #[test]
-    fn python_int_parsing() {
-        assert_eq!(crate::pyint::parse_i64(" 12 "), Some(12));
-        assert_eq!(crate::pyint::parse_i64("+5"), Some(5));
-        assert_eq!(crate::pyint::parse_i64("-3"), Some(-3));
-        assert_eq!(crate::pyint::parse_i64("1_000"), Some(1000));
-        assert_eq!(crate::pyint::parse_i64("1__0"), None);
-        assert_eq!(crate::pyint::parse_i64("_1"), None);
-        assert_eq!(crate::pyint::parse_i64("1.5"), None);
-        assert_eq!(crate::pyint::parse_i64("abc"), None);
-        assert_eq!(
-            crate::pyint::parse_i64("99999999999999999999999999999999999999999"),
-            Some(i64::MAX)
-        );
-    }
-
-    #[test]
     fn tag_rules() {
         assert_eq!(
             tag_names(Some(" prod, db ,prod,, ")).unwrap(),
@@ -1110,11 +1094,5 @@ mod tests {
                 .unwrap()
                 .contains("'Your_Company_Id' from the Default Company")
         );
-    }
-
-    #[test]
-    fn python_reprs() {
-        let v: Json = serde_json::from_str(r#"{"a": [1, 1.0, null, true, "it's"]}"#).unwrap();
-        assert_eq!(py_repr(&v), r#"{'a': [1, 1.0, None, True, "it's"]}"#);
     }
 }

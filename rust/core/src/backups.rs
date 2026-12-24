@@ -1447,26 +1447,12 @@ mod tests {
 
     #[test]
     fn helpers_match_python() {
-        assert!(fw::validate_score_path("$.score").is_ok());
-        assert!(fw::validate_score_path("$.Results[*].Score").is_ok());
-        assert!(fw::validate_score_path("$.a[1]").is_err());
-        assert!(fw::validate_score_path("$").is_err());
-        assert!(fw::validate_score_path("$..a").is_err());
-        assert!(fw::validate_target_url("https://hooks.example.com/x").is_ok());
-        assert!(fw::validate_target_url("https://10.0.0.1/x").is_err());
-        assert!(fw::validate_target_url("https://8.8.8.8/x").is_ok());
-        assert!(fw::validate_target_url("http://hooks.example.com/x").is_err());
-        assert!(fw::validate_target_url("https://u:p@hooks.example.com/x").is_err());
-        assert!(fw::validate_target_url("https://hooks.example.com:8443/x").is_err());
         assert!(credential_from_other_purpose("hookwise-config-backup\n{}"));
         assert!(credential_from_other_purpose(
             " {\"version\": 1, \"configs\": []}"
         ));
         assert!(!credential_from_other_purpose("{\"a\": 1}"));
         assert!(!credential_from_other_purpose("[]"));
-        assert_eq!(fw::numeric_score(&json!(" 5 ")), Some(5.0));
-        assert_eq!(fw::numeric_score(&json!(true)), None);
-        assert_eq!(fw::numeric_score(&json!(-1)), None);
         assert_eq!(bounded("timeout_hours", &json!("12")).ok(), Some(12));
         assert_eq!(bounded("timeout_hours", &json!(12.9)).ok(), Some(12));
         assert!(matches!(

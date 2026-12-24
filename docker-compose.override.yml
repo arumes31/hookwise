@@ -23,7 +23,7 @@ services:
       # ── LLM Tuning ──────────────────────────────────────────────────────────
       # Maximum tokens the LLM may generate per RCA note.
       # Increase if notes are truncated; decrease for faster responses.
-      # Default: 512. See README §Tuning Output Length for RAM/load guidance.
+      # Default: 512. See "Tuning Output Length" in guides/operations-guide.md.
       # - "LLM_MAX_TOKENS=512"
 
       # Seconds to wait for Ollama to respond before giving up.
@@ -54,7 +54,7 @@ services:
       # Redirect all HTTP traffic to HTTPS. Requires a reverse proxy with TLS.
       # - "FORCE_HTTPS=true"
 
-      # Comma-separated CIDR list of IPs that may access the GUI without auth.
+      # Comma-separated IPs/CIDRs allowed to use the GUI after sign-in. /login itself stays reachable from any address.
       # - "GUI_TRUSTED_IPS=10.0.0.0/8,192.168.1.100"
 
       # ── Logging ─────────────────────────────────────────────────────────────
