@@ -541,9 +541,16 @@ pub async fn handle(app: Arc<App>, req: axum::extract::Request) -> Response {
         .unwrap_or_else(|| "127.0.0.1".into());
     let cookie = cookie_value(&headers, COOKIE_NAME);
     let session = app.codec.open(cookie.as_deref());
+    let is_head = parts.method == Method::HEAD;
     let mut cx = Ctx {
         app: app.clone(),
-        method: parts.method.clone(),
+        // A HEAD runs the view as a GET: it passes the CSRF check, so a view must never take it
+        // for one of its writing methods.
+        method: if is_head {
+            Method::GET
+        } else {
+            parts.method.clone()
+        },
         path,
         query: parse_qs(&raw_query),
         raw_query,
@@ -563,7 +570,6 @@ pub async fn handle(app: Arc<App>, req: axum::extract::Request) -> Response {
         deductions: Vec::new(),
     };
     crate::proxyfix::apply(&mut cx, &parts.headers);
-    let is_head = cx.method == Method::HEAD;
     let mut resp = cycle(&mut cx, body_fail).await;
     crate::views::ingest::deduct(&cx, resp.status).await;
     after_request(&mut cx, &mut resp);
@@ -1047,6 +1053,76 @@ mod tests {
             vec![Ok("ab"), Err(std::io::Error::other("client went away"))];
         let broken = Body::from_stream(futures_util::stream::iter(chunks));
         assert_eq!(read_body(broken, 100).await, Err(400));
+    }
+
+    /// A HEAD passes the CSRF check, so it must not reach a view's write branch. Needs Postgres and
+    /// Redis; skipped without `DATABASE_URL` and `REDIS_HOST`.
+    #[tokio::test]
+    async fn head_does_not_write() {
+        let env = |k: &str| std::env::var(k).ok();
+        let (Some(database_url), Some(redis_host)) = (env("DATABASE_URL"), env("REDIS_HOST"))
+        else {
+            return eprintln!("skipped: no DATABASE_URL/REDIS_HOST");
+        };
+        let db = sqlx::PgPool::connect(&database_url).await.unwrap();
+        crate::migrate::upgrade(&db).await.unwrap();
+        let redis_url = crate::app::redis_uri(
+            env("REDIS_PASSWORD").as_deref(),
+            &redis_host,
+            &env("REDIS_PORT").unwrap_or_else(|| "6379".into()),
+            0,
+        );
+        let client = redis::Client::open(redis_url.as_str()).unwrap();
+        let redis = redis::aio::ConnectionManager::new(client).await.unwrap();
+        let root = std::path::Path::new("../..");
+        let app = Arc::new(App {
+            config: crate::app::Config {
+                secret_key: "test".into(),
+                session_cookie_secure: false,
+                max_content_length: 1024,
+                database_url,
+                rbac_enforce: "off".into(),
+                limiter_storage: redis_url.clone(),
+                redis_url,
+            },
+            root: root.into(),
+            db: db.clone(),
+            redis: redis.clone(),
+            limiter_redis: redis,
+            codec: crate::flask_session::Codec::new("test"),
+            templates: templates::Templates::load(root, BTreeMap::new()),
+            static_assets: Arc::new(crate::app::StaticAssets::build(&root.join("static")).unwrap()),
+        });
+        let id = crate::models::new_id();
+        sqlx::query("INSERT INTO \"user\" (id, username, password_hash, is_2fa_enabled, is_override_active) VALUES ($1, $1, 'x', false, false)")
+            .bind(&id)
+            .execute(&db)
+            .await
+            .unwrap();
+        let mut session = Session::default();
+        session.set("user_id", Json::String(id.clone()));
+        let req = axum::http::Request::builder()
+            .method("HEAD")
+            .uri("/api/dashboard/preferences")
+            .header(
+                "cookie",
+                format!("{COOKIE_NAME}={}", app.codec.encode(&session)),
+            )
+            .body(Body::empty())
+            .unwrap();
+        let status = handle(app, req).await.status();
+        let written = sqlx::query("DELETE FROM user_preference WHERE user_id = $1")
+            .bind(&id)
+            .execute(&db)
+            .await
+            .unwrap()
+            .rows_affected();
+        sqlx::query("DELETE FROM \"user\" WHERE id = $1")
+            .bind(&id)
+            .execute(&db)
+            .await
+            .unwrap();
+        assert_eq!((status, written), (StatusCode::OK, 0));
     }
 
     #[test]
