@@ -254,7 +254,7 @@ History includes basic and advanced filters, saved searches, live tail, retry/DL
 Settings covers retention, system health notifications, CIPP exclusions, ConnectWise lookup-cache refresh, LLM diagnostics, and local TOTP setup. Configuration backup/restore produces an encrypted, authenticated file containing endpoints (including delivery secrets), tags, tenant mappings, and user dashboard preferences.
 
 > [!IMPORTANT]
-> A configuration backup is not a PostgreSQL, webhook-history, audit-log, or user-account backup. Restoring it on another installation requires the same `ENCRYPTION_KEY`; protect that key separately. Backup files are limited to 5 MiB, but every request is also subject to `MAX_CONTENT_LENGTH_KB` (Default: `1024`), so raise that limit before restoring a file larger than about 1 MiB. The web-console restore action requires `settings:write`.
+> A configuration backup is not a PostgreSQL, webhook-history, audit-log, or user-account backup. Restoring it on another installation requires the same `ENCRYPTION_KEY`; protect that key separately. Restore accepts files up to 5 MiB; export has no such limit, so check the size of an exported file and keep a PostgreSQL backup for larger configurations. Every request is also subject to `MAX_CONTENT_LENGTH_KB` (Default: `1024`), so raise that value before restoring a file larger than about 1 MiB. The web-console restore action requires `settings:write`.
 
 ---
 

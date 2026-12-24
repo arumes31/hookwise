@@ -54,7 +54,7 @@ services:
       # Redirect all HTTP traffic to HTTPS. Requires a reverse proxy with TLS.
       # - "FORCE_HTTPS=true"
 
-      # Comma-separated IPs/CIDRs allowed to reach the GUI; sign-in is still required.
+      # Comma-separated IPs/CIDRs allowed to use the GUI after sign-in. /login itself stays reachable from any address.
       # - "GUI_TRUSTED_IPS=10.0.0.0/8,192.168.1.100"
 
       # ── Logging ─────────────────────────────────────────────────────────────
