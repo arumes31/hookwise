@@ -849,27 +849,6 @@ pub async fn save_hook(tx: &mut PgConnection, hook: &mut Hook) -> sqlx::Result<(
     Ok(())
 }
 
-/// `delete_delivery_history(log_ids)`: explicit log deletion also removes alert copies.
-pub async fn delete_delivery_history(
-    db: impl sqlx::PgExecutor<'_>,
-    log_ids: Option<&[String]>,
-) -> sqlx::Result<u64> {
-    let r = match log_ids {
-        Some(ids) => {
-            sqlx::query("DELETE FROM customer_webhook_delivery WHERE log_id = ANY($1)")
-                .bind(ids)
-                .execute(db)
-                .await?
-        }
-        None => {
-            sqlx::query("DELETE FROM customer_webhook_delivery")
-                .execute(db)
-                .await?
-        }
-    };
-    Ok(r.rows_affected())
-}
-
 // ---------------------------------------------------------------------------------------------
 // Evaluation
 // ---------------------------------------------------------------------------------------------

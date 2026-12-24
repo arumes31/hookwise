@@ -54,10 +54,6 @@ pub fn dumps(v: &Value, o: Opts) -> String {
     out
 }
 
-pub fn dumps_default(v: &Value) -> String {
-    dumps(v, DUMPS)
-}
-
 fn write(out: &mut String, v: &Value, o: Opts, level: usize) {
     match v {
         Value::Null => out.push_str("null"),
