@@ -1,7 +1,7 @@
 //! The request cycle Flask ran: werkzeug routing, before-request chain (limiter, CSRF, HTTPS,
 //! request id, maintenance, RBAC guard), the view, after-request headers and the session cookie.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::sync::Arc;
 
 use axum::body::Body;
@@ -694,19 +694,14 @@ fn csrf_token_sent<'h>(
     header: impl Fn(&str) -> Option<&'h str>,
 ) -> Option<String> {
     const FIELD: &str = "csrf_token";
-    let first = |name: &str| form.iter().find(|(k, _)| k == name).map(|(_, v)| v);
-    if let Some(v) = first(FIELD).filter(|v| !v.is_empty()) {
+    let plain = form.iter().find(|(k, _)| k == FIELD);
+    if let Some((_, v)) = plain.filter(|(_, v)| !v.is_empty()) {
         return Some(v.clone());
     }
-    let mut seen: Vec<&str> = Vec::new();
-    for (key, _) in form {
-        if seen.contains(&key.as_str()) {
-            continue;
-        }
-        seen.push(key);
-        if key.ends_with(FIELD)
-            && let Some(v) = first(key).filter(|v| !v.is_empty())
-        {
+    // Runs before any sign-in, on as many fields as the client sends: keep it linear.
+    let mut seen = HashSet::new();
+    for (key, v) in form {
+        if key.ends_with(FIELD) && seen.insert(key) && !v.is_empty() {
             return Some(v.clone());
         }
     }
@@ -1138,5 +1133,20 @@ mod tests {
             Some("h")
         );
         assert_eq!(csrf_token_sent(&f(&[]), none), None);
+    }
+
+    /// A quadratic lookup needs far more than the limit for this many distinct names.
+    #[test]
+    fn csrf_token_lookup_is_linear() {
+        for suffix in ["", "csrf_token"] {
+            let mut form: Vec<(String, String)> = (0..100_000)
+                .map(|i| (format!("{i:06}{suffix}"), String::new()))
+                .collect();
+            form.push(("form-csrf_token".into(), "t".into()));
+            let start = std::time::Instant::now();
+            assert_eq!(csrf_token_sent(&form, |_| None).as_deref(), Some("t"));
+            let took = start.elapsed();
+            assert!(took.as_secs() < 20, "names ending in {suffix:?}: {took:?}");
+        }
     }
 }
