@@ -884,6 +884,7 @@ pub async fn bulk_delete_logs(cx: &mut Ctx) -> Result<Resp> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::migrate::tests::{drop_scratch_db, scratch_db};
 
     #[test]
     fn masked_json_keeps_python_constants_and_masks() {
@@ -1033,21 +1034,7 @@ mod tests {
         let Ok(url) = std::env::var("DATABASE_URL") else {
             return eprintln!("skipped: no DATABASE_URL");
         };
-        let admin = sqlx::PgPool::connect(&url).await.unwrap();
-        let name = format!("hw_dlq_test_{}", std::process::id());
-        for sql in [
-            format!("DROP DATABASE IF EXISTS {name}"),
-            format!("CREATE DATABASE {name}"),
-        ] {
-            sqlx::raw_sql(sqlx::AssertSqlSafe(sql))
-                .execute(&admin)
-                .await
-                .unwrap();
-        }
-        let opts: sqlx::postgres::PgConnectOptions = url.parse().unwrap();
-        let db = sqlx::PgPool::connect_with(opts.database(&name))
-            .await
-            .unwrap();
+        let db = scratch_db(&url, "hw_dlq_test").await;
         crate::migrate::upgrade(&db).await.unwrap();
         sqlx::raw_sql(
             r#"INSERT INTO webhook_config (id, name, bearer_token) VALUES ('cfg-1', 'one', 'token');
@@ -1069,10 +1056,6 @@ mod tests {
         assert_eq!(left, ["err-1", "ok-1"]);
         assert_eq!(delete_dead_letters(&db, "tester").await.unwrap(), 0);
 
-        db.close().await;
-        sqlx::raw_sql(sqlx::AssertSqlSafe(format!("DROP DATABASE {name}")))
-            .execute(&admin)
-            .await
-            .unwrap();
+        drop_scratch_db(&url, db).await;
     }
 }

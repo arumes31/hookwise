@@ -1387,9 +1387,6 @@ mod tests {
 
     #[test]
     fn python_numbers() {
-        assert_eq!(crate::pyint::parse_i64(" 1_0 "), Some(10));
-        assert_eq!(crate::pyint::parse_i64("abc"), None);
-        assert_eq!(crate::pyint::parse_i64("-3"), Some(-3));
         assert_eq!(percentile(&[0.25, 0.1, 1.5], 50), 0.25);
         assert_eq!(percentile(&[0.1, 1.5], 95), 1.43);
         assert_eq!(fsum(&[0.1; 10]), 1.0);
@@ -1400,11 +1397,6 @@ mod tests {
 
     #[test]
     fn json_semantics() {
-        assert_eq!(py_str(&json!(42)), "42");
-        assert_eq!(
-            py_str(&json!({"a": [true, null, "x"]})),
-            "{'a': [True, None, 'x']}"
-        );
         let masked =
             mask_secrets(&json!({"Token": "t", "n": {"api_key": 1, "ok": [{"password": 2}]}}));
         assert_eq!(

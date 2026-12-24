@@ -72,6 +72,7 @@ mod tests {
         assert_eq!(splitlines(""), Vec::<&str>::new());
         assert_eq!(splitlines("\n\n"), vec!["", ""]);
         assert_eq!(strip("\x1f a \u{3000}"), "a");
+        assert_eq!(strip("\u{1f} x \n"), "x");
         assert_eq!(casefold("Straße ΣΑΣ"), "strasse σασ");
         assert_eq!(nfkc("ＡＢＣ ﬁ"), "ABC fi");
     }

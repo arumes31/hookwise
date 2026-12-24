@@ -510,17 +510,3 @@ async fn history_operations(cx: &mut Ctx) -> Result<Resp> {
         }),
     ))
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn python_str_of_json() {
-        assert_eq!(py_str(&json!(42)), "42");
-        assert_eq!(py_str(&json!(true)), "True");
-        assert_eq!(py_str(&json!(null)), "None");
-        assert_eq!(py_str(&json!(["a", {"b": 1.0}])), "['a', {'b': 1.0}]");
-        assert_eq!(strip("\u{1f} x \n"), "x");
-    }
-}

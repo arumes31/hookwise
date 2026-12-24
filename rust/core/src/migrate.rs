@@ -270,8 +270,36 @@ async fn encrypt_legacy_otp_secrets(conn: &mut PgConnection) -> Result<()> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
+
+    /// A new, empty database on the server of `url`, for one test; `drop_scratch_db` removes it.
+    pub(crate) async fn scratch_db(url: &str, prefix: &str) -> PgPool {
+        let admin = PgPool::connect(url).await.unwrap();
+        let name = format!("{prefix}_{}", std::process::id());
+        for sql in [
+            format!("DROP DATABASE IF EXISTS {name}"),
+            format!("CREATE DATABASE {name}"),
+        ] {
+            sqlx::raw_sql(sqlx::AssertSqlSafe(sql))
+                .execute(&admin)
+                .await
+                .unwrap();
+        }
+        let opts: sqlx::postgres::PgConnectOptions = url.parse().unwrap();
+        PgPool::connect_with(opts.database(&name)).await.unwrap()
+    }
+
+    pub(crate) async fn drop_scratch_db(url: &str, db: PgPool) {
+        let opts = db.connect_options();
+        db.close().await;
+        let admin = PgPool::connect(url).await.unwrap();
+        let name = opts.get_database().unwrap();
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!("DROP DATABASE {name}")))
+            .execute(&admin)
+            .await
+            .unwrap();
+    }
 
     #[test]
     fn revisions_are_in_dependency_order_with_one_head() {
@@ -330,20 +358,7 @@ mod tests {
         let Ok(url) = std::env::var("DATABASE_URL") else {
             return;
         };
-        let admin = PgPool::connect(&url).await.unwrap();
-        let name = format!("hw_migrate_test_{}", std::process::id());
-        sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
-            "DROP DATABASE IF EXISTS {name}"
-        )))
-        .execute(&admin)
-        .await
-        .unwrap();
-        sqlx::raw_sql(sqlx::AssertSqlSafe(format!("CREATE DATABASE {name}")))
-            .execute(&admin)
-            .await
-            .unwrap();
-        let opts: sqlx::postgres::PgConnectOptions = url.parse().unwrap();
-        let db = PgPool::connect_with(opts.database(&name)).await.unwrap();
+        let db = scratch_db(&url, "hw_migrate_test").await;
 
         assert!(ensure_head(&db).await.is_err(), "empty database");
         upgrade(&db).await.unwrap();
@@ -366,11 +381,7 @@ mod tests {
             "unknown revision must not be upgraded"
         );
 
-        db.close().await;
-        sqlx::raw_sql(sqlx::AssertSqlSafe(format!("DROP DATABASE {name}")))
-            .execute(&admin)
-            .await
-            .unwrap();
+        drop_scratch_db(&url, db).await;
     }
 
     /// Revision-21 data upgraded to head with the values the Python migrations give
@@ -385,20 +396,7 @@ mod tests {
             return;
         };
         let fernet = fernet::Fernet::new(&key).unwrap();
-        let admin = PgPool::connect(&url).await.unwrap();
-        let name = format!("hw_migrate_data_test_{}", std::process::id());
-        sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
-            "DROP DATABASE IF EXISTS {name}"
-        )))
-        .execute(&admin)
-        .await
-        .unwrap();
-        sqlx::raw_sql(sqlx::AssertSqlSafe(format!("CREATE DATABASE {name}")))
-            .execute(&admin)
-            .await
-            .unwrap();
-        let opts: sqlx::postgres::PgConnectOptions = url.parse().unwrap();
-        let db = PgPool::connect_with(opts.database(&name)).await.unwrap();
+        let db = scratch_db(&url, "hw_migrate_data_test").await;
 
         upgrade_to(&db, "4bd1a6b2c3d4").await.unwrap();
         assert_eq!(current(&db).await.unwrap().as_deref(), Some("4bd1a6b2c3d4"));
@@ -479,10 +477,6 @@ mod tests {
         .collect();
         assert_eq!(logs, expected);
 
-        db.close().await;
-        sqlx::raw_sql(sqlx::AssertSqlSafe(format!("DROP DATABASE {name}")))
-            .execute(&admin)
-            .await
-            .unwrap();
+        drop_scratch_db(&url, db).await;
     }
 }

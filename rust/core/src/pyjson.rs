@@ -602,6 +602,28 @@ mod tests {
     }
 
     #[test]
+    fn str_and_repr_like_python() {
+        for (v, want) in [
+            (json!(42), "42"),
+            (json!(true), "True"),
+            (json!(null), "None"),
+            (json!(["a", {"b": 1.0}]), "['a', {'b': 1.0}]"),
+            (json!({"a": [true, null, "x"]}), "{'a': [True, None, 'x']}"),
+        ] {
+            assert_eq!(py_str(&v), want);
+        }
+        let v = loads(r#"{"a": [1, 1.50, true, null, "it's"], "b": 1E400}"#).unwrap();
+        assert_eq!(py_str(&v["a"]), "[1, 1.5, True, None, \"it's\"]");
+        assert_eq!(py_str(&v["b"]), "inf");
+        assert_eq!(
+            py_str(&v),
+            "{'a': [1, 1.5, True, None, \"it's\"], 'b': inf}"
+        );
+        let v: Value = serde_json::from_str(r#"{"a": [1, 1.0, null, true, "it's"]}"#).unwrap();
+        assert_eq!(py_repr(&v), r#"{'a': [1, 1.0, None, True, "it's"]}"#);
+    }
+
+    #[test]
     fn dumps_matches_python() {
         let v: Value = loads(r#"{"b": 1.50, "a": [1, "é✓", null, true], "c": {}}"#).unwrap();
         assert_eq!(

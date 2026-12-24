@@ -86,6 +86,19 @@ mod tests {
         assert_eq!(super::parse_int("1.5"), None);
         assert_eq!(super::parse_int(""), None);
         assert_eq!(super::parse_int(&"9".repeat(41)), None);
+        for (s, want) in [
+            (" 12 ", Some(12)),
+            ("+5", Some(5)),
+            ("-3", Some(-3)),
+            ("1_000", Some(1000)),
+            (" 1_0 ", Some(10)),
+            ("1__0", None),
+            ("_1", None),
+            ("1.5", None),
+            ("abc", None),
+        ] {
+            assert_eq!(super::parse_i64(s), want, "{s:?}");
+        }
         assert_eq!(super::parse_i64(&"9".repeat(41)), Some(i64::MAX));
         assert_eq!(
             super::parse_i64(&format!("-{}", "9".repeat(41))),

@@ -2540,8 +2540,13 @@ mod tests {
         assert!(validate_target_url("https://alarm.example.com/hook?x=1").is_ok());
         assert!(validate_target_url("https://alarm.example.com:443/").is_ok());
         assert!(validate_target_url("https://8.8.8.8/").is_ok());
+        assert!(validate_target_url("https://8.8.8.8/x").is_ok());
+        assert!(validate_target_url("https://hooks.example.com/x").is_ok());
         for bad in [
             "http://a.example/",
+            "http://hooks.example.com/x",
+            "https://u:p@hooks.example.com/x",
+            "https://hooks.example.com:8443/x",
             "https://u:p@a.example/",
             "https://a.example:8443/",
             "https://a.example/#f",
@@ -2557,6 +2562,7 @@ mod tests {
         }
         for private in [
             "https://10.0.0.1/",
+            "https://10.0.0.1/x",
             "https://127.0.0.1/",
             "https://[::1]/",
             "https://[fe80::1%25eth0]/",
@@ -2605,6 +2611,7 @@ mod tests {
             "$..a",
             "$.a[123456].b",
             "$.a[-1].b",
+            "$.a[1]",
             "$.a b",
         ] {
             assert!(validate_score_path(bad).is_err(), "{bad}");
@@ -2614,6 +2621,7 @@ mod tests {
         );
         assert_eq!(numeric_score(&json!(70)), Some(70.0));
         assert_eq!(numeric_score(&json!(" 1e2 ")), Some(100.0));
+        assert_eq!(numeric_score(&json!(" 5 ")), Some(5.0));
         assert_eq!(numeric_score(&json!(true)), None);
         assert_eq!(numeric_score(&json!(-1)), None);
         assert_eq!(numeric_score(&json!("nan")), None);
