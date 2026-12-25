@@ -108,15 +108,14 @@ async fn check_auth(cx: &Ctx, username: &str, password: &str) -> Result<Option<U
     }
 }
 
-/// werkzeug `check_password_hash(stored, None)`: False for a hash without two "$", otherwise
-/// `None.encode()` raised (the 500 page).
-fn login_without_password(stored: &str) -> Result<bool> {
-    if stored.splitn(3, '$').count() < 3 {
-        return Ok(false);
-    }
-    Err(Fail::Error(anyhow::anyhow!(
-        "check_password_hash: no password field in the sign-in form"
-    )))
+/// Seconds between the password step and the code step of one sign-in.
+const OTP_STEP_SECONDS: i64 = 600;
+
+/// The password step stored in this session (`pending_since`) is recent enough for the code step.
+fn otp_step_open(since: Option<&Json>, now: i64) -> bool {
+    since
+        .and_then(Json::as_i64)
+        .is_some_and(|t| (0..=OTP_STEP_SECONDS).contains(&(now - t)))
 }
 
 /// Spend the time of a real password check, so the answer does not reveal whether an account
@@ -131,13 +130,16 @@ async fn burn_dummy_hash(password: &str) -> Result<()> {
     Ok(())
 }
 
+/// The refusal for a client outside `GUI_TRUSTED_IPS`.
+pub fn untrusted_ip(cx: &Ctx) -> Option<Resp> {
+    (!client_ip_trusted(&cx.remote_addr))
+        .then(|| Resp::text(403, "Your IP is not authorized to access this GUI."))
+}
+
 /// `auth_required`: Some(response) ends the request before the view.
 pub async fn required(cx: &mut Ctx) -> Result<Option<Resp>> {
-    if !client_ip_trusted(&cx.remote_addr) {
-        return Ok(Some(Resp::text(
-            403,
-            "Your IP is not authorized to access this GUI.",
-        )));
+    if let Some(r) = untrusted_ip(cx) {
+        return Ok(Some(r));
     }
     // Basic auth or an API token was verified earlier in this request; there is no server-side
     // session to check.
@@ -370,6 +372,9 @@ fn flash(cx: &mut Ctx, message: &str, category: &str) {
 
 /// GET/POST /login.
 pub async fn login(cx: &mut Ctx) -> Result<Resp> {
+    if let Some(r) = untrusted_ip(cx) {
+        return Ok(r);
+    }
     let pending = cx
         .session
         .get("pending_user_id")
@@ -380,6 +385,16 @@ pub async fn login(cx: &mut Ctx) -> Result<Resp> {
         if let Some(pending) = pending.clone()
             && cx.form_has("otp")
         {
+            let now = chrono::Utc::now().timestamp();
+            if !otp_step_open(cx.session.get("pending_since"), now) {
+                cx.session.pop("pending_user_id");
+                flash(
+                    cx,
+                    "Your sign-in timed out. Enter your password again.",
+                    "danger",
+                );
+                return login_page(cx, 200, None, Some(entra_ready)).await;
+            }
             let otp = cx
                 .form_get("otp")
                 .unwrap_or_default()
@@ -541,7 +556,8 @@ pub async fn login(cx: &mut Ctx) -> Result<Resp> {
             cx.session.pop("pending_user_id");
         }
         let username = cx.form_get("username");
-        let password = cx.form_get("password");
+        // A missing field is an empty password: any other answer would tell whether the account exists.
+        let password = cx.form_get("password").unwrap_or_default();
         let user = match &username {
             Some(n) => User::by_username(&cx.app.db, n).await?,
             None => None,
@@ -550,15 +566,12 @@ pub async fn login(cx: &mut Ctx) -> Result<Resp> {
             .as_ref()
             .filter(|u| u.quelle() == "local" && !u.password_hash.is_empty());
         if local.is_none() {
-            burn_dummy_hash(password.as_deref().unwrap_or("")).await?;
+            burn_dummy_hash(&password).await?;
         }
         let shown = username.clone().unwrap_or_else(|| "None".into());
         let mut verified = false;
         if let Some(u) = user.as_ref().filter(|u| u.quelle() == "local") {
-            verified = match &password {
-                Some(p) => verify_password(&u.password_hash, p).await?,
-                None => login_without_password(&u.password_hash)?,
-            };
+            verified = verify_password(&u.password_hash, &password).await?;
         }
         if let Some(u) = user.as_ref().filter(|_| verified) {
             let mut u = u.clone();
@@ -575,6 +588,8 @@ pub async fn login(cx: &mut Ctx) -> Result<Resp> {
             }
             if u.is_2fa_enabled {
                 cx.session.set("pending_user_id", json!(u.id));
+                cx.session
+                    .set("pending_since", json!(chrono::Utc::now().timestamp()));
                 return login_page(cx, 200, Some("2fa"), None).await;
             }
             cx.session.clear();
@@ -850,11 +865,14 @@ pub async fn change_own_password(cx: &mut Ctx) -> Result<Resp> {
         }
     };
     let new_hash = hash_password(&new).await?;
+    let mut tx = cx.app.db.begin().await?;
     sqlx::query("UPDATE \"user\" SET password_hash = $1 WHERE id = $2")
         .bind(new_hash)
         .bind(&user.id)
-        .execute(&cx.app.db)
+        .execute(&mut *tx)
         .await?;
+    crate::api_tokens::revoke_all(&mut tx, &user.id).await?;
+    tx.commit().await?;
     audit(
         cx,
         "user_password_change",
@@ -968,12 +986,12 @@ pub async fn revoke_other_own_sessions(cx: &mut Ctx) -> Result<Resp> {
 #[cfg(test)]
 mod tests {
     #[test]
-    fn missing_password_field_like_werkzeug() {
-        assert!(matches!(super::login_without_password(""), Ok(false)));
-        assert!(matches!(
-            super::login_without_password("plain$x"),
-            Ok(false)
-        ));
-        assert!(super::login_without_password("scrypt:32768:8:1$salt$abc").is_err());
+    fn otp_step_expires() {
+        let open = |since: Option<i64>, now| {
+            super::otp_step_open(since.map(|t| serde_json::json!(t)).as_ref(), now)
+        };
+        assert!(open(Some(1000), 1000) && open(Some(1000), 1600));
+        // Too old, from the future, or a session of a release that stored no time.
+        assert!(!open(Some(1000), 1601) && !open(Some(1000), 999) && !open(None, 1000));
     }
 }

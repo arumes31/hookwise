@@ -704,11 +704,15 @@ async fn user_set_password(cx: &mut Ctx) -> R<Resp> {
     if password.chars().count() < 8 {
         return Ok(error(400, "Password needs at least 8 characters."));
     }
+    let hash = crate::crypto::hash_password(&password).await?;
+    let mut tx = cx.app.db.begin().await?;
     sqlx::query("UPDATE \"user\" SET password_hash = $1 WHERE id = $2")
-        .bind(crate::crypto::hash_password(&password).await?)
+        .bind(hash)
         .bind(&user_id)
-        .execute(&cx.app.db)
+        .execute(&mut *tx)
         .await?;
+    crate::api_tokens::revoke_all(&mut tx, &user_id).await?;
+    tx.commit().await?;
     audit(
         cx,
         "user_password_reset",
@@ -752,6 +756,7 @@ async fn user_reset_mfa(cx: &mut Ctx) -> R<Resp> {
         &format!("MFA reset for {}", user.username),
     )
     .await?;
+    end_sessions(cx, &user_id).await;
     Ok(Resp::json(200, &json!({"status": "success"})))
 }
 
@@ -909,6 +914,7 @@ async fn user_reset_entra(cx: &mut Ctx) -> R<Resp> {
         &format!("Entra binding reset for {}", user.username),
     )
     .await?;
+    end_sessions(cx, &user_id).await;
     Ok(Resp::json(200, &json!({"status": "success"})))
 }
 
@@ -1269,6 +1275,9 @@ async fn refuse(cx: &mut Ctx, reason: &str, upn: &str) -> Result<Resp> {
 }
 
 async fn entra_login(cx: &mut Ctx) -> Result<Resp> {
+    if let Some(r) = crate::auth::untrusted_ip(cx) {
+        return Ok(r);
+    }
     if !crate::auth::entra_active() {
         return Ok(Resp::redirect(&url("main.login", &[]), 302));
     }
@@ -1294,6 +1303,9 @@ fn claim_text(claims: &Map<String, Json>, key: &str) -> String {
 }
 
 async fn entra_callback(cx: &mut Ctx) -> Result<Resp> {
+    if let Some(r) = crate::auth::untrusted_ip(cx) {
+        return Ok(r);
+    }
     if !crate::auth::entra_active() {
         return Ok(Resp::redirect(&url("main.login", &[]), 302));
     }

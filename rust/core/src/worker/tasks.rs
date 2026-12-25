@@ -2,7 +2,8 @@
 //! the helpers they share (ticket operation guards, configuration linking, failure threshold).
 
 use chrono::{Duration, Utc};
-use redis::AsyncCommands;
+use redis::aio::ConnectionManager;
+use redis::{AsyncCommands, RedisResult};
 use serde_json::{Map, Value as Json, json};
 use sha2::{Digest, Sha256};
 
@@ -23,6 +24,82 @@ pub const CACHE_PREFIX: &str = "hookwise_ticket:";
 pub const CACHE_TTL: u64 = 3600 * 24;
 const RCA_HEADING: &str = "--- AI AUTOMATED RCA & TROUBLESHOOTING ---\n\n";
 const DEFAULT_SYSTEM_PROMPT: &str = "You are a helpful assistant specialized in ConnectWise ticketing and alert analysis. Be concise and return only the requested value.";
+
+/// Deletes `key` only while it still holds `value`.
+async fn del_if_equal(redis: &ConnectionManager, key: &str, value: &str) -> RedisResult<()> {
+    redis::Script::new(
+        "if redis.call('GET', KEYS[1]) == ARGV[1] then redis.call('DEL', KEYS[1]) end",
+    )
+    .key(key)
+    .arg(value)
+    .invoke_async(&mut redis.clone())
+    .await
+}
+
+const TICKET_LOCK_SECONDS: u64 = 120;
+const TICKET_LOCK_WAIT: std::time::Duration = std::time::Duration::from_secs(45);
+
+/// Held while an alert looks for the open ticket of its summary and creates one, so that two alerts
+/// with the same summary do not both create a ticket. Dropping it releases it.
+struct TicketLock {
+    redis: ConnectionManager,
+    key: String,
+    token: String,
+}
+
+impl TicketLock {
+    /// None after `wait`: the alert then goes on without the lock.
+    /// shortcut: ConnectWise calls slower than that can still give a duplicate ticket, which is better
+    /// than a lost alert; upgrade to a database row per summary if it happens.
+    async fn acquire(
+        redis: &ConnectionManager,
+        cache_key: &str,
+        wait: std::time::Duration,
+    ) -> RedisResult<Option<TicketLock>> {
+        let key = format!("{cache_key}:lock");
+        let token = crate::models::new_id();
+        let started = std::time::Instant::now();
+        loop {
+            let set: Option<String> = redis::cmd("SET")
+                .arg(&key)
+                .arg(&token)
+                .arg("NX")
+                .arg("EX")
+                .arg(TICKET_LOCK_SECONDS)
+                .query_async(&mut redis.clone())
+                .await?;
+            if set.is_some() {
+                return Ok(Some(TicketLock {
+                    redis: redis.clone(),
+                    key,
+                    token,
+                }));
+            }
+            if started.elapsed() >= wait {
+                tracing::warn!(
+                    "Another alert still creates the ticket; continuing without the lock"
+                );
+                return Ok(None);
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+        }
+    }
+}
+
+impl Drop for TicketLock {
+    fn drop(&mut self) {
+        let redis = self.redis.clone();
+        let (key, token) = (
+            std::mem::take(&mut self.key),
+            std::mem::take(&mut self.token),
+        );
+        tokio::spawn(async move {
+            if let Err(e) = del_if_equal(&redis, &key, &token).await {
+                tracing::warn!("Ticket lock not released, it expires by itself: {e}");
+            }
+        });
+    }
+}
 
 fn viability_ttl() -> u64 {
     let raw = std::env::var("VIABILITY_TTL").unwrap_or_else(|_| "300".into());
@@ -1441,97 +1518,110 @@ async fn handle_body(
     };
     let mut r = redis.clone();
     if alert_type == "DOWN" || alert_type == "GENERIC" {
-        let cached: Option<String> = r.get(&cache_key).await?;
-        if let Some(cv) = cached.filter(|v| !v.is_empty()) {
-            let tid = crate::pyint::parse_int(&cv).ok_or_else(|| {
-                TaskErr::new(
-                    "ValueError",
-                    format!(
-                        "invalid literal for int() with base 10: {}",
-                        crate::pyrepr::repr_str(&cv)
-                    ),
-                )
-            })? as i64;
-            let viable_key = format!("{cache_key}:viable");
-            let mut usable = false;
-            let mut ticket_data: Option<Json> = None;
-            let is_replay = request_id.starts_with("replay_") || request_id.starts_with("test_");
-            let viable: Option<String> = if is_replay {
-                None
-            } else {
-                r.get(&viable_key).await?
-            };
-            if viable.is_some_and(|v| !v.is_empty()) {
-                usable = true;
-            } else {
-                match cw::soft(client.get_ticket(tid)).await {
-                    Err(e) if e.is_not_found() => tracing::info!(
-                        "Cached ticket {tid} no longer exists in ConnectWise; dropping the cache entry"
-                    ),
-                    Err(e) => return Err(e.into()),
-                    Ok(Json::Null) => usable = true,
-                    Ok(t) => {
-                        let closed = t.get("closedFlag").is_some_and(truthy);
-                        let status_name = match t.get("status") {
-                            Some(st) => st.get("name").map_or(String::new(), py_str),
-                            None => String::new(),
-                        };
-                        if !closed
-                            && !closed_statuses(client, ep.close_status.as_deref())
-                                .contains(&status_name)
-                        {
-                            usable = true;
-                            if !is_replay {
-                                r.set_ex::<_, _, ()>(&viable_key, "1", viability_ttl())
-                                    .await?;
+        // The first look needs no lock, so alerts for a known ticket do not wait for each other. The
+        // second one sees the ticket that another alert created while this one waited.
+        let mut lock: Option<TicketLock> = None;
+        for locked in [false, true] {
+            if locked {
+                lock = TicketLock::acquire(redis, &cache_key, TICKET_LOCK_WAIT).await?;
+            }
+            let cached: Option<String> = r.get(&cache_key).await?;
+            if let Some(cv) = cached.filter(|v| !v.is_empty()) {
+                let tid = crate::pyint::parse_int(&cv).ok_or_else(|| {
+                    TaskErr::new(
+                        "ValueError",
+                        format!(
+                            "invalid literal for int() with base 10: {}",
+                            crate::pyrepr::repr_str(&cv)
+                        ),
+                    )
+                })? as i64;
+                let viable_key = format!("{cache_key}:viable");
+                let mut usable = false;
+                let mut ticket_data: Option<Json> = None;
+                let is_replay =
+                    request_id.starts_with("replay_") || request_id.starts_with("test_");
+                let viable: Option<String> = if is_replay {
+                    None
+                } else {
+                    r.get(&viable_key).await?
+                };
+                if viable.is_some_and(|v| !v.is_empty()) {
+                    usable = true;
+                } else {
+                    match cw::soft(client.get_ticket(tid)).await {
+                        Err(e) if e.is_not_found() => tracing::info!(
+                            "Cached ticket {tid} no longer exists in ConnectWise; dropping the cache entry"
+                        ),
+                        Err(e) => return Err(e.into()),
+                        Ok(Json::Null) => usable = true,
+                        Ok(t) => {
+                            let closed = t.get("closedFlag").is_some_and(truthy);
+                            let status_name = match t.get("status") {
+                                Some(st) => st.get("name").map_or(String::new(), py_str),
+                                None => String::new(),
+                            };
+                            if !closed
+                                && !closed_statuses(client, ep.close_status.as_deref())
+                                    .contains(&status_name)
+                            {
+                                usable = true;
+                                if !is_replay {
+                                    r.set_ex::<_, _, ()>(&viable_key, "1", viability_ttl())
+                                        .await?;
+                                }
                             }
+                            ticket_data = Some(t);
                         }
-                        ticket_data = Some(t);
                     }
                 }
-            }
-            if usable {
-                let note = duplicate_note(alert_type, &msg, request_id);
-                if !add_ticket_note_once(s, client, l, tid, &note, "duplicate_note", false).await? {
-                    return Err(TaskErr::new(
-                        "ConnectWiseError",
-                        format!("Unable to add duplicate alert note to ticket {tid}"),
-                    ));
+                if usable {
+                    drop(lock);
+                    let note = duplicate_note(alert_type, &msg, request_id);
+                    if !add_ticket_note_once(s, client, l, tid, &note, "duplicate_note", false)
+                        .await?
+                    {
+                        return Err(TaskErr::new(
+                            "ConnectWiseError",
+                            format!("Unable to add duplicate alert note to ticket {tid}"),
+                        ));
+                    }
+                    link_configuration(
+                        s,
+                        client,
+                        l,
+                        LinkArgs {
+                            auto_link: ep.auto_link,
+                            ticket_id: tid,
+                            ticket: ticket_data.as_ref(),
+                            data,
+                            mapped: &mapped,
+                            title: &summary,
+                            description: &description,
+                        },
+                    )
+                    .await;
+                    log_to_web(
+                        redis,
+                        &format!("{alert_type} alert: Updated existing ticket (ID: {tid})"),
+                        level,
+                        &ep.name,
+                        Some(data),
+                        Some(tid),
+                    )
+                    .await;
+                    log_psa_task(redis, "create", "updated").await;
+                    log_webhook_processed(redis, config_id, "processed").await;
+                    s.set(l, "status", orm::s("processed"));
+                    s.set(l, "action", orm::s("update"));
+                    s.set(l, "ticket_id", Cell::Int(tid));
+                    s.commit().await?;
+                    return Ok(());
                 }
-                link_configuration(
-                    s,
-                    client,
-                    l,
-                    LinkArgs {
-                        auto_link: ep.auto_link,
-                        ticket_id: tid,
-                        ticket: ticket_data.as_ref(),
-                        data,
-                        mapped: &mapped,
-                        title: &summary,
-                        description: &description,
-                    },
-                )
-                .await;
-                log_to_web(
-                    redis,
-                    &format!("{alert_type} alert: Updated existing ticket (ID: {tid})"),
-                    level,
-                    &ep.name,
-                    Some(data),
-                    Some(tid),
-                )
-                .await;
-                log_psa_task(redis, "create", "updated").await;
-                log_webhook_processed(redis, config_id, "processed").await;
-                s.set(l, "status", orm::s("processed"));
-                s.set(l, "action", orm::s("update"));
-                s.set(l, "ticket_id", Cell::Int(tid));
-                s.commit().await?;
-                return Ok(());
+                // Not a newer ticket that another alert has stored since.
+                del_if_equal(redis, &cache_key, &cv).await?;
+                r.del::<_, ()>(&viable_key).await?;
             }
-            r.del::<_, ()>(&cache_key).await?;
-            r.del::<_, ()>(&viable_key).await?;
         }
         let existing = match &company {
             Some(co) => {
@@ -1541,6 +1631,7 @@ async fn handle_body(
             None => None,
         };
         if let Some(t) = existing {
+            drop(lock);
             let tid = ticket_id_of(&t)?;
             let note = duplicate_note(alert_type, &msg, request_id);
             if !add_ticket_note_once(s, client, l, tid, &note, "duplicate_note", false).await? {
@@ -1655,6 +1746,7 @@ async fn handle_body(
         }
         r.set_ex::<_, _, ()>(&cache_key, tid.to_string(), CACHE_TTL)
             .await?;
+        drop(lock);
         link_configuration(
             s,
             client,
@@ -1896,6 +1988,30 @@ async fn process_defender(
                 ticket_id = None;
             }
         }
+        let lock = if ticket_id.is_none() {
+            let key = format!(
+                "{CACHE_PREFIX}{}:{}:{inc_summary}",
+                ep.id,
+                company_cache_token(company)
+            );
+            TicketLock::acquire(redis, &key, TICKET_LOCK_WAIT).await?
+        } else {
+            None
+        };
+        if ticket_id.is_none() {
+            // The alert that held the lock may have created the ticket meanwhile. One that was known
+            // before is closed, see above.
+            let known: Option<Option<i32>> = sqlx::query_scalar("SELECT ticket_id FROM cipp_defender_incident_state WHERE config_id = $1 AND tenant_key = $2 AND incident_key = $3")
+                .bind(&ep.id)
+                .bind(&delta.tenant_key)
+                .bind(&inc.incident_key)
+                .fetch_optional(&app.db)
+                .await?;
+            ticket_id = known
+                .flatten()
+                .map(i64::from)
+                .filter(|t| Some(*t) != inc.ticket_id);
+        }
         if ticket_id.is_none()
             && let Some(co) = company
             && let Some(t) = cw::soft(client.find_open_ticket(
@@ -2033,6 +2149,9 @@ async fn process_defender(
             .await;
         }
         defender::persist(s, &ep.id, &delta.tenant_key, inc, Some(tid)).await?;
+        // The next alert must see the row, or both would insert it.
+        s.commit().await?;
+        drop(lock);
         link_configuration(
             s,
             client,
@@ -2209,6 +2328,26 @@ mod tests {
         assert_eq!(get("rr-other").1, "dlq");
         assert_eq!(get("rr-skip-orig").1, "dlq");
         tx.rollback().await.unwrap();
+    }
+
+    /// Needs a Redis (`REDIS_URL`); skipped without one.
+    #[tokio::test]
+    async fn one_alert_at_a_time_holds_the_ticket_lock() {
+        let Ok(url) = std::env::var("REDIS_URL") else {
+            return eprintln!("skipped: no REDIS_URL");
+        };
+        let client = redis::Client::open(url).unwrap();
+        let redis = ConnectionManager::new(client).await.unwrap();
+        let key = crate::models::new_id();
+        let no_wait = std::time::Duration::ZERO;
+        let first = TicketLock::acquire(&redis, &key, no_wait).await.unwrap();
+        assert!(first.is_some());
+        let second = TicketLock::acquire(&redis, &key, no_wait).await.unwrap();
+        assert!(second.is_none());
+        // A waiting alert gets it as soon as the first one is done.
+        let waiting = TicketLock::acquire(&redis, &key, TICKET_LOCK_WAIT);
+        let (third, ()) = tokio::join!(waiting, async { drop(first) });
+        assert!(third.unwrap().is_some());
     }
 
     #[test]

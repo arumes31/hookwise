@@ -167,6 +167,44 @@ async fn upgrade_to(db: &PgPool, target: &str) -> Result<()> {
     Ok(())
 }
 
+/// Creates or updates the role the app works as: it reads and writes rows, owns nothing and is no
+/// superuser, so an SQL injection could not reach the server's files or programs.
+pub async fn ensure_app_role(db: &PgPool, role: &str, password: &str) -> Result<()> {
+    let mut tx = db.begin().await?;
+    // Web, worker and beat start together; two of them changing the same role would fail.
+    sqlx::query("SELECT pg_advisory_xact_lock($1)")
+        .bind(LOCK_KEY)
+        .execute(&mut *tx)
+        .await?;
+    let superuser: Option<bool> =
+        sqlx::query_scalar("SELECT rolsuper FROM pg_roles WHERE rolname = $1")
+            .bind(role)
+            .fetch_optional(&mut *tx)
+            .await?;
+    let create = match superuser {
+        Some(true) => bail!("DATABASE_APP_USER names a superuser ({role}); use another role name"),
+        Some(false) => "",
+        None => "CREATE ROLE %1$I;",
+    };
+    // These statements take no bind parameters, so the server quotes the values itself.
+    let sql: String = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "SELECT format('{create} ALTER ROLE %1$I LOGIN PASSWORD %2$L; \
+         GRANT USAGE ON SCHEMA public TO %1$I; \
+         GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO %1$I; \
+         GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO %1$I', $1::text, $2::text)"
+    )))
+    .bind(role)
+    .bind(password)
+    .fetch_one(&mut *tx)
+    .await?;
+    sqlx::raw_sql(sqlx::AssertSqlSafe(sql))
+        .execute(&mut *tx)
+        .await
+        .context("database role of the app")?;
+    tx.commit().await?;
+    Ok(())
+}
+
 /// The migrations' own `Fernet(os.environ["ENCRYPTION_KEY"])`: unlike `crypto::fernet`, no published-key check.
 fn migration_fernet(what: &str) -> Result<fernet::Fernet> {
     let key = std::env::var("ENCRYPTION_KEY").unwrap_or_default();
@@ -296,6 +334,60 @@ pub(crate) mod tests {
         let admin = PgPool::connect(url).await.unwrap();
         let name = opts.get_database().unwrap();
         sqlx::raw_sql(sqlx::AssertSqlSafe(format!("DROP DATABASE {name}")))
+            .execute(&admin)
+            .await
+            .unwrap();
+    }
+
+    /// Needs `DATABASE_URL` with a superuser; skipped without it.
+    #[tokio::test]
+    async fn app_role_reads_and_writes_rows_only() {
+        let Ok(url) = std::env::var("DATABASE_URL") else {
+            return eprintln!("skipped: no DATABASE_URL");
+        };
+        let db = scratch_db(&url, "hookwise_role").await;
+        upgrade(&db).await.unwrap();
+        let role = format!("Hookwise app {}", std::process::id());
+        // The second call is a restart with another SECRET_KEY.
+        for _ in 0..2 {
+            let password = format!("{}'%s", crate::models::new_id());
+            ensure_app_role(&db, &role, &password).await.unwrap();
+            let opts = (*db.connect_options()).clone();
+            let app = PgPool::connect_with(opts.username(&role).password(&password))
+                .await
+                .unwrap();
+            ensure_head(&app).await.unwrap();
+            sqlx::query(
+                "INSERT INTO rbac_role (id, key, name, is_builtin) VALUES ('t', 't', 't', false)",
+            )
+            .execute(&app)
+            .await
+            .unwrap();
+            sqlx::query("DELETE FROM rbac_role WHERE id = 't'")
+                .execute(&app)
+                .await
+                .unwrap();
+            for refused in [
+                "CREATE TABLE x (id int)",
+                "DROP TABLE rbac_role",
+                "COPY rbac_role TO PROGRAM 'true'",
+                "SELECT pg_read_file('/etc/passwd')",
+            ] {
+                assert!(
+                    sqlx::raw_sql(refused).execute(&app).await.is_err(),
+                    "{refused}"
+                );
+            }
+            app.close().await;
+        }
+        assert!(
+            ensure_app_role(&db, db.connect_options().get_username(), &role)
+                .await
+                .is_err()
+        );
+        drop_scratch_db(&url, db).await;
+        let admin = PgPool::connect(&url).await.unwrap();
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!("DROP ROLE \"{role}\"")))
             .execute(&admin)
             .await
             .unwrap();

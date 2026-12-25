@@ -124,6 +124,8 @@ async fn history_advanced(cx: &mut Ctx) -> Result<Resp> {
     ))
 }
 
+const MAX_SAVED_SEARCHES: i64 = 100;
+
 /// GET, POST /api/history/saved-searches (own searches only).
 async fn saved_history_searches(cx: &mut Ctx) -> Result<Resp> {
     crate::auth_required!(cx);
@@ -154,6 +156,14 @@ async fn saved_history_searches(cx: &mut Ctx) -> Result<Resp> {
         !(v.is_string() || v.is_number() || v.is_boolean()) || py_str(v).chars().count() > 200
     }) {
         return Ok(err(400, "Invalid filter values."));
+    }
+    let saved: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM saved_history_search WHERE user_id = $1")
+            .bind(&uid)
+            .fetch_one(&cx.app.db)
+            .await?;
+    if saved >= MAX_SAVED_SEARCHES {
+        return Ok(err(400, "Delete a saved search first; 100 is the limit."));
     }
     let id = new_id();
     sqlx::query("INSERT INTO saved_history_search (id, user_id, name, filters, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6)")

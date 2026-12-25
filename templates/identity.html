@@ -492,7 +492,7 @@
                 const u = NUTZER.find(x => x.id === passwortKnopf.dataset.passwort);
                 const pw = document.getElementById('detail-passwort').value;
                 if (pw.length < 8) { showToast('Password needs at least 8 characters.', 'error'); return; }
-                if (!await hwConfirm('Set a new password for ' + u.username + '? The previous password stops working immediately and all of their signed-in sessions are signed out.', {
+                if (!await hwConfirm('Set a new password for ' + u.username + '? The previous password stops working immediately, all of their signed-in sessions are signed out and their API tokens are revoked.', {
                     title: 'Reset local password', okText: 'Set new password', danger: true
                 })) return;
                 const a = await senden('/api/users/' + passwortKnopf.dataset.passwort + '/password', 'POST', { password: pw });
@@ -504,7 +504,7 @@
             const mfaKnopf = ev.target.closest('[data-mfa]');
             if (mfaKnopf) {
                 const u = NUTZER.find(x => x.id === mfaKnopf.dataset.mfa);
-                if (!await hwConfirm('Reset MFA for ' + u.username + '? They sign in with the password alone '
+                if (!await hwConfirm('Reset MFA for ' + u.username + '? Their signed-in sessions end, and they sign in with the password alone '
                     + 'until they enrol again.', { title: 'Reset MFA', okText: 'Reset MFA', danger: true })) return;
                 const a = await senden('/api/users/' + u.id + '/mfa', 'DELETE');
                 if (!a.ok) { showToast(a.daten.message || 'Could not reset MFA', 'error'); return; }

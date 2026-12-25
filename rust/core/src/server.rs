@@ -4,7 +4,14 @@
 use std::net::SocketAddr;
 
 use axum::Router;
-use axum::extract::Request;
+use axum::extract::{ConnectInfo, Request};
+use hyper::server::conn::http1;
+use hyper_util::rt::{TokioIo, TokioTimer};
+use hyper_util::service::TowerToHyperService;
+
+/// How long a client may take for the headers of a request, also on an idle connection. Above
+/// nginx's 60 s keep-alive, so that the proxy closes an idle connection first.
+const HEADER_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(75);
 
 /// HTTP server on 0.0.0.0:$PORT (default 5000), answering exactly what Flask answered.
 pub async fn serve() -> anyhow::Result<()> {
@@ -17,13 +24,50 @@ pub async fn serve() -> anyhow::Result<()> {
     let router = Router::new().fallback(|req: Request| crate::port::handle(req));
     let listener = tokio::net::TcpListener::bind(SocketAddr::from(([0, 0, 0, 0], port))).await?;
     tracing::info!("Listening at: http://0.0.0.0:{port}");
-    axum::serve(
-        listener,
-        router.into_make_service_with_connect_info::<SocketAddr>(),
-    )
-    .with_graceful_shutdown(shutdown_signal())
-    .await?;
+    serve_connections(listener, router, HEADER_TIMEOUT, shutdown_signal()).await;
     Ok(())
+}
+
+/// `axum::serve` with a header timeout, which axum 0.8 cannot set.
+async fn serve_connections(
+    mut listener: tokio::net::TcpListener,
+    router: Router,
+    header_timeout: std::time::Duration,
+    shutdown: impl Future<Output = ()>,
+) {
+    let mut http = http1::Builder::new();
+    http.timer(TokioTimer::new())
+        .header_read_timeout(header_timeout);
+    // Every connection holds a receiver until it ends, so `closed` below waits for all of them.
+    let (stop, _) = tokio::sync::watch::channel(());
+    let mut shutdown = std::pin::pin!(shutdown);
+    loop {
+        let (stream, addr) = tokio::select! {
+            c = axum::serve::Listener::accept(&mut listener) => c,
+            () = &mut shutdown => break,
+        };
+        let app = router.clone().layer(axum::Extension(ConnectInfo(addr)));
+        let conn = http
+            .serve_connection(TokioIo::new(stream), TowerToHyperService::new(app))
+            .with_upgrades();
+        let mut stopping = stop.subscribe();
+        tokio::spawn(async move {
+            let mut conn = std::pin::pin!(conn);
+            let ended = tokio::select! {
+                r = conn.as_mut() => r,
+                _ = stopping.changed() => {
+                    conn.as_mut().graceful_shutdown();
+                    conn.await
+                }
+            };
+            if let Err(e) = ended {
+                tracing::debug!("connection closed: {e}");
+            }
+        });
+    }
+    drop(listener);
+    let _ = stop.send(());
+    stop.closed().await;
 }
 
 pub async fn shutdown_signal() {
@@ -236,11 +280,72 @@ pub async fn run(args: &[String]) -> i32 {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::time::Duration;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
     #[test]
     fn compare_flags_engine_differences() {
         let same = "{\"config_id\":\"c\",\"rule\":1,\"pattern\":\"^db-\\\\d+$\",\"value\":\"DB-12\",\"matched\":true}\n";
         assert_eq!(super::compare_regexes(same.as_bytes()), 0);
         let differs = "{\"config_id\":\"c\",\"rule\":1,\"pattern\":\"(?:web){e<=1}\",\"value\":\"wab\",\"matched\":true}\n";
         assert_eq!(super::compare_regexes(differs.as_bytes()), 1);
+    }
+
+    #[tokio::test]
+    async fn slow_headers_end_the_connection_and_a_stop_waits_for_requests() {
+        let started = Arc::new(tokio::sync::Notify::new());
+        let done = Arc::new(AtomicBool::new(false));
+        let seen = (started.clone(), done.clone());
+        let router = Router::new().fallback(move |req: Request| {
+            let (started, done) = seen.clone();
+            async move {
+                if req.uri().path() == "/slow" {
+                    started.notify_one();
+                    tokio::time::sleep(Duration::from_millis(500)).await;
+                    done.store(true, Ordering::SeqCst);
+                }
+                let ConnectInfo(peer) = req.extensions().get::<ConnectInfo<SocketAddr>>().unwrap();
+                peer.ip().to_string()
+            }
+        });
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
+        let server = tokio::spawn(serve_connections(
+            listener,
+            router,
+            Duration::from_millis(300),
+            async move { stopped.await.unwrap() },
+        ));
+        let answer = async |sent: &'static [u8]| {
+            let mut s = tokio::net::TcpStream::connect(addr).await.unwrap();
+            s.write_all(sent).await.unwrap();
+            let mut got = Vec::new();
+            // The server ends the connection; a reset counts as well.
+            let read = s.read_to_end(&mut got);
+            let _ = tokio::time::timeout(Duration::from_secs(10), read)
+                .await
+                .expect("the connection stayed open");
+            String::from_utf8(got).unwrap()
+        };
+        let full = answer(b"GET / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n").await;
+        assert!(full.starts_with("HTTP/1.1 200") && full.ends_with("127.0.0.1"));
+        for slow in [&b""[..], b"GET / HTTP/1.1\r\nHost: x\r\n"] {
+            assert!(!answer(slow).await.contains("200 OK"));
+        }
+        let (last, answered_first) =
+            tokio::join!(answer(b"GET /slow HTTP/1.1\r\nHost: x\r\n\r\n"), async {
+                started.notified().await;
+                stop.send(()).unwrap();
+                tokio::time::timeout(Duration::from_secs(10), server)
+                    .await
+                    .expect("the server did not stop")
+                    .unwrap();
+                done.load(Ordering::SeqCst)
+            });
+        assert!(answered_first && last.starts_with("HTTP/1.1 200"));
     }
 }

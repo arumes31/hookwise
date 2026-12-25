@@ -1,6 +1,7 @@
 //! services/cipp_defender.py: CIPP Defender incident correlation and per-incident state.
 
 use chrono::{DateTime, Duration, NaiveDate, NaiveDateTime, Utc};
+use indexmap::IndexSet;
 use serde_json::{Map, Value as Json, json};
 use sha2::{Digest, Sha256};
 
@@ -194,13 +195,11 @@ fn display_id(key: &str) -> String {
     }
 }
 
-fn collect_alert_ids(v: &Json, out: &mut Vec<String>) {
+fn collect_alert_ids(v: &Json, out: &mut IndexSet<String>) {
     match v {
         Json::Object(m) => {
-            if let Some(id) = field_value(v, &ALERT_ID_FIELDS)
-                && !out.contains(&id)
-            {
-                out.push(id);
+            if let Some(id) = field_value(v, &ALERT_ID_FIELDS) {
+                out.insert(id);
             }
             for n in m.values() {
                 if n.is_object() || n.is_array() {
@@ -332,11 +331,12 @@ pub async fn prepare(
     for (key, items) in grouped {
         let hash = payload_hash(&items);
         let ex = existing.iter().find(|r| r.s("incident_key") == Some(&key));
-        let mut current = Vec::new();
+        // Sets: one incident can carry as many ids as fit into a request.
+        let mut current = IndexSet::new();
         for i in &items {
             collect_alert_ids(i, &mut current);
         }
-        let previous: Vec<String> = ex
+        let previous: IndexSet<String> = ex
             .and_then(|r| crate::pyjson::loads(r.s("seen_alert_ids").unwrap_or("[]")).ok())
             .and_then(|v| v.as_array().cloned())
             .map(|a| a.iter().map(py_str).collect())
@@ -344,7 +344,7 @@ pub async fn prepare(
         let legacy = ex.is_some_and(|r| r.get("bundle_key").truthy());
         let new_ids: Vec<String> = current
             .iter()
-            .filter(|c| !previous.contains(c))
+            .filter(|c| !previous.contains(*c))
             .cloned()
             .collect();
         let changed = ex.is_none()

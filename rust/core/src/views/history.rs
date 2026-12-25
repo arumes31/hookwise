@@ -711,6 +711,14 @@ pub async fn replay_webhook(cx: &mut Ctx) -> Result<Resp> {
             .filter(|s| !s.is_empty())
             .map_or_else(|| take(&original, 100), str::to_string);
         let (_, dispatched) = stage_replay(cx, &log, &request_id, &correlation, &data).await?;
+        crate::auth::audit(
+            cx,
+            "history_replay",
+            log.s("config_id"),
+            &format!("Queued replay for log {}", log.id()),
+        )
+        .await
+        .map_err(|e| anyhow::anyhow!("{e:?}"))?;
         if !dispatched {
             return Ok(Resp::json(
                 503,

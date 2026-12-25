@@ -508,6 +508,8 @@ pub async fn csrf_error(cx: &mut Ctx, description: &str) -> Resp {
     }
 }
 
+pub(crate) const BODY_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(60);
+
 /// The whole request: build the context, run Flask's cycle, turn the answer into axum's.
 pub async fn handle(app: Arc<App>, req: axum::extract::Request) -> Response {
     let (parts, body) = req.into_parts();
@@ -520,7 +522,9 @@ pub async fn handle(app: Arc<App>, req: axum::extract::Request) -> Response {
     let (body, body_fail) = if declared.is_some_and(|n| n > limit) {
         (bytes::Bytes::new(), Some(413))
     } else {
-        match read_body(body, limit).await {
+        // A client that stalls in the body is one whose body cannot be read.
+        let read = tokio::time::timeout(BODY_TIMEOUT, read_body(body, limit));
+        match read.await.unwrap_or(Err(400)) {
             Ok(b) => (b, None),
             Err(code) => (bytes::Bytes::new(), Some(code)),
         }
@@ -1081,6 +1085,7 @@ mod tests {
                 session_cookie_secure: false,
                 max_content_length: 1024,
                 database_url,
+                database_app_user: None,
                 rbac_enforce: "off".into(),
                 limiter_storage: redis_url.clone(),
                 redis_url,

@@ -13,6 +13,23 @@ All notable changes to this project will be documented in this file.
   characters; before, one unauthenticated request could keep a worker thread busy.
 - `HEAD` requests run a view as `GET`, so they can no longer reach code that writes without a CSRF check.
 - Forwarding checks the IPv4 address behind a NAT64 address (`64:ff9b::/96`) before it contacts a target.
+- **Upgrade note:** HookWise no longer starts with the sample `SECRET_KEY` from `.env.example`, and does not create
+  or reset the `admin` account with the sample `GUI_PASSWORD`. After setting a new `SECRET_KEY` everyone signs in again.
+- The Compose files run the app as the PostgreSQL role `hookwise_app` (`DATABASE_APP_USER`), which can only read and
+  write rows. `hookwise migrate` creates it; without the variable nothing changes.
+- The Compose files turn on Redis' append-only file, so a crash no longer brings back signed-out sessions or loses
+  queued jobs. An existing volume is converted at the first start.
+- Changing or resetting a password also revokes the account's API tokens; an MFA or Entra reset ends its sessions.
+- The code step of a sign-in must follow the password within 10 minutes.
+- `GUI_TRUSTED_IPS` also covers the sign-in page and the Microsoft sign-in.
+- A sign-in without a password field gets the same answer whether or not the account exists.
+- Cloning an endpoint no longer copies its HMAC secret; the copy uses its own bearer token until a secret is set.
+- Requests for unknown endpoint ids share one rate limit per source address, and an endpoint whose stored bearer
+  token is empty refuses every request.
+- Slow connections are closed: 75 seconds for the headers, 60 seconds for the body.
+- Exporting the configuration and replaying a single delivery are written to the audit log. Feedback entries are cut
+  to 2,000 characters, an account can save 100 history searches, and an endpoint can have 200 routing rules.
+- The delivery outbox drops its copy of payload and headers once a job is queued.
 - Deleting history needs `history:delete` even with `RBAC_ENFORCE=log` or `off`, and is audited.
 - `/metrics` needs `dashboard:read` (every built-in role has it); before, any signed-in account could read it.
 - Restoring a plaintext (unencrypted JSON) backup also needs `endpoint:write` and `secret:rotate`.
@@ -20,6 +37,8 @@ All notable changes to this project will be documented in this file.
   role keys with 400 and passwords shorter than 8 characters.
 
 ### Fixed
+- Two alerts with the same summary that arrive at the same moment share one ticket. A second one can still appear while
+  ConnectWise takes longer than 45 seconds to answer.
 - A delivery whose endpoint allows more than 6 attempts now retries up to that number and then goes to the
   dead-letter queue; before it stopped after 6 and stayed in `retrying`.
 - Replaying or retrying a dead-lettered or failed delivery now removes it from the dead-letter queue once the

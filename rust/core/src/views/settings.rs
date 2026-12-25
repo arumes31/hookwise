@@ -421,8 +421,16 @@ pub async fn submit_feedback(cx: &mut Ctx) -> Result<Resp> {
             "feedback body has no attribute 'get'"
         )));
     };
-    let get = |k: &str| py_str(data.get(k).unwrap_or(&Json::Null));
-    let details = format!("Feedback: {} | UA: {}", get("message"), get("ua"));
+    // The audit log is never pruned, so one entry stays small.
+    let get = |k: &str, max: usize| -> String {
+        let v = py_str(data.get(k).unwrap_or(&Json::Null));
+        v.chars().take(max).collect()
+    };
+    let details = format!(
+        "Feedback: {} | UA: {}",
+        get("message", 2000),
+        get("ua", 300)
+    );
     crate::auth::audit(cx, "feedback_submitted", None, &details).await?;
     Ok(Resp::json(200, &json!({"status": "success"})))
 }
@@ -454,6 +462,7 @@ pub async fn trigger_timeout_check(cx: &mut Ctx) -> Result<Resp> {
 pub async fn backup_config(cx: &mut Ctx) -> Result<Resp> {
     crate::auth_required!(cx);
     let payload = backups::export_backup(&cx.app.db).await?;
+    crate::auth::audit(cx, "backup_config", None, "Exported the configuration").await?;
     let mut resp = Resp::new(200, "application/vnd.hookwise.backup", payload);
     resp.add_header(
         "Content-Disposition",

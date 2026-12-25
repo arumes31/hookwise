@@ -281,6 +281,12 @@ pub async fn debug_process(cx: &mut Ctx) -> Result<Resp> {
             &json!({"status": "error", "message": "No sample payload provided"}),
         ));
     }
+    if routing::too_many_rules(dict_get(&config, "routing_rules")?.and_then(Json::as_str)) {
+        return Ok(Resp::json(
+            400,
+            &json!({"status": "error", "message": routing::TOO_MANY_RULES}),
+        ));
+    }
     let mut steps: Vec<String> = Vec::new();
     let mut results: Map<String, Json> = Map::new();
 

@@ -412,6 +412,11 @@ fn form_error(f: &Fields, rec: Option<&Rec>) -> Option<String> {
     {
         return Some("Enable bearer authentication, configure HMAC, or explicitly allow an unauthenticated endpoint.".into());
     }
+    if let Some(V::S(rules)) = f.get("routing_rules")
+        && crate::routing::too_many_rules(rules.as_deref())
+    {
+        return Some(crate::routing::TOO_MANY_RULES.into());
+    }
     if v("connectwise_delivery_enabled") == V::B(false)
         || !v("timeout_alerts_enabled").truthy()
         || v("is_draft").truthy()
@@ -944,7 +949,6 @@ async fn clone_endpoint(cx: &mut Ctx) -> Result<Resp> {
         "routing_rules",
         "maintenance_windows",
         "trusted_ips",
-        "hmac_secret",
         "ai_rca_enabled",
         "bearer_auth_enabled",
         "allow_unauthenticated",
@@ -962,10 +966,11 @@ async fn clone_endpoint(cx: &mut Ctx) -> Result<Resp> {
     ] {
         put(&mut f, k, cell_v(rec.get(k)));
     }
-    if let Some(V::S(Some(h))) = f.get("hmac_secret").cloned()
-        && !h.is_empty()
-    {
-        f.insert("hmac_secret", V::S(Some(ensure_encrypted(&h)?)));
+    // The signature does not name the endpoint, so a shared secret would let a request signed for the
+    // original pass here too. The copy uses its own new bearer token until it gets a secret.
+    let had_hmac = rec.s("hmac_secret").is_some_and(|h| !h.is_empty());
+    if had_hmac {
+        f.insert("bearer_auth_enabled", V::B(true));
     }
     f.insert("auto_link_configuration_enabled", V::B(false));
     let token = token_urlsafe(32);
@@ -995,7 +1000,14 @@ async fn clone_endpoint(cx: &mut Ctx) -> Result<Resp> {
     )
     .await?;
     cx.session.flash(
-        &format!("Endpoint \"{name}\" cloned successfully!"),
+        &format!(
+            "Endpoint \"{name}\" cloned successfully!{}",
+            if had_hmac {
+                " The HMAC secret was not copied: the copy uses its own bearer token until you set a new secret."
+            } else {
+                ""
+            }
+        ),
         "message",
     );
     Ok(Resp::redirect(&url("main.webhooks", &[]), 302))

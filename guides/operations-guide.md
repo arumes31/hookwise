@@ -241,7 +241,7 @@ The dashboard provides drill-down KPIs, comparison deltas, endpoint activity, an
 ### Endpoint Management
 
 - Search and filter by name, URL, board, company, health, state, tags, or the safe last four characters of a token. Switch between list and grid views, sort/group results, and pin or drag endpoints into priority order.
-- Create drafts, clone configurations, queue a realistic test webhook, preview routing without calling ConnectWise, rotate bearer tokens, and import or export endpoint JSON. Single-endpoint exports omit bearer and HMAC secrets; imports receive a fresh ID/token and start paused.
+- Create drafts, clone configurations, queue a realistic test webhook, preview routing without calling ConnectWise, rotate bearer tokens, and import or export endpoint JSON. Single-endpoint exports omit bearer and HMAC secrets; imports receive a fresh ID/token and start paused. A clone gets a new bearer token and no HMAC secret. An endpoint can have at most 200 routing rules.
 - Apply bulk board/priority changes, pause, resume, archive, or export selected endpoints. Archived endpoints preserve their configuration and history and can be restored.
 - The editor progressively hydrates ConnectWise board/status/type data while preserving saved selections. Unsaved non-secret form fields are restored locally after a reload; secret, file, and hidden fields are never placed in that draft cache.
 
@@ -434,22 +434,23 @@ The `LLM_MAX_TOKENS` environment variable controls how many tokens Ollama is all
 | Variable | Usage |
 |----------|-------|
 | `DATABASE_URL` | PostgreSQL connection URL (Compose builds it from `POSTGRES_PASSWORD`). Only PostgreSQL is supported. |
+| `DATABASE_APP_USER` | PostgreSQL role the app works as (Compose: `hookwise_app`; default: the user of `DATABASE_URL`). See [Database Migrations](#database-migrations). |
 | `REDIS_HOST` / `REDIS_PORT` / `REDIS_PASSWORD` | Redis for the job queue, caches and live feed (Defaults: `localhost` / `6379` / none). |
 | `LIMITER_STORAGE_URI` | Optional separate Redis URL for rate-limit counters (Default: the Redis above). |
 | `PORT` | Port `hookwise serve` listens on (Default: `5000`). |
 | `AUTO_DB_UPGRADE` | Apply pending migrations when web, worker and beat start (Default: `true`; always off with `TESTING=true`); see [Database Migrations](#database-migrations). |
 | `BOOTSTRAP_ADMIN` | `true` creates the local `admin` account from `GUI_PASSWORD` at every process start if it is missing (never resets it). |
-| `SECRET_KEY` | Session-signing secret (cookies stay compatible with sessions issued by the former Python release). Always set a stable value outside disposable local development. |
+| `SECRET_KEY` | Session-signing secret (cookies stay compatible with sessions issued by the former Python release). Always set a stable value outside disposable local development; the sample value of `.env.example` is refused at startup. |
 | `DEBUG_MODE` | Development conveniences only: permits a temporary random `SECRET_KEY` when none is configured, shows the red UI badge, and skips the confirmation before replaying a webhook. It does **not** enable an interactive debugger or verbose logging and must remain `false` in production. |
 | `ENCRYPTION_KEY` | 32-byte Fernet key. **DO NOT LOSE.** Keys published in this repository's history are refused at startup; see [Rotating the encryption key](#rotating-the-encryption-key). |
 | `RBAC_ENFORCE` | Role enforcement: `on` (default), `log` (check + log only), `off`. See [Identity & Access](#-identity--access-rbac--entra-id). |
 | `ENTRA_*` | Microsoft Entra ID sign-in — see [Identity & Access](#-identity--access-rbac--entra-id). |
-| `GUI_PASSWORD` | Bootstraps the local `admin` account (`hookwise bootstrap-admin`, run by the `hookwise-migrate` service); changing `GUI_PASSWORD` later does not change an existing admin password unless you run `hookwise bootstrap-admin --reset-password` (the admin can still change it under Account Settings). It is no longer accepted as a Basic Auth secret. The account name is always `admin`; `GUI_USERNAME` (still in the Compose files and `.env.example`) is not read. |
+| `GUI_PASSWORD` | Bootstraps the local `admin` account (`hookwise bootstrap-admin`, run by the `hookwise-migrate` service; the sample value `admin` is refused); changing `GUI_PASSWORD` later does not change an existing admin password unless you run `hookwise bootstrap-admin --reset-password` (the admin can still change it under Account Settings). It is no longer accepted as a Basic Auth secret. The account name is always `admin`; `GUI_USERNAME` (still in the Compose files and `.env.example`) is not read. |
 | `GUI_BASIC_AUTH` | Enable HTTP Basic Auth for headless clients (Default: `false`). Credentials are checked against the account's current password; accounts with 2FA are refused. Pair with `GUI_TRUSTED_IPS`. |
 | `MCP_ENABLED` | Enable the MCP endpoint `POST /mcp` and personal API tokens (Default: `false`); see [MCP for AI assistants](#mcp-for-ai-assistants). |
 | `HOOKWISE_BIND_ADDRESS` | Host address the Compose files publish port 5000 on (Default: `127.0.0.1`). Use `0.0.0.0` only if HookWise must be reachable without a reverse proxy on the same host. |
 | `WEBHOOK_REJECTION_LIMIT` | Rejected webhook requests allowed per source address (Default: `30 per minute`). |
-| `GUI_TRUSTED_IPS` | Optional global IP/CIDR allowlist for authenticated GUI and administrative routes (e.g., `10.0.0.0/24, 192.168.1.5`). |
+| `GUI_TRUSTED_IPS` | Optional global IP/CIDR allowlist for the sign-in page and all authenticated GUI and administrative routes (e.g., `10.0.0.0/24, 192.168.1.5`). |
 | `LOG_RETENTION_DAYS` | Auto-cleanup limit for the `webhook_log` table. |
 | `SESSION_COOKIE_SECURE` | Send the session cookie only over HTTPS (Default: `true` outside tests). Disable only for local HTTP development. |
 | `MAX_CONTENT_LENGTH_KB` | Maximum inbound request size before a `413` response (Default: `1024`). |
@@ -781,7 +782,7 @@ legacy `role` column.
 
 ### Local two-factor authentication
 
-Local accounts can enroll or disable time-based one-time password (TOTP) authentication under **Settings > Two-Factor Auth** by scanning a QR code with a standard authenticator app. TOTP secrets are encrypted at rest. An administrator can reset another user's enrollment on the Identity page; that user signs in with only their password until they enroll again. Entra accounts delegate MFA to Microsoft and do not use HookWise TOTP.
+Local accounts can enroll or disable time-based one-time password (TOTP) authentication under **Settings > Two-Factor Auth** by scanning a QR code with a standard authenticator app. TOTP secrets are encrypted at rest. An administrator can reset another user's enrollment on the Identity page; their sessions end, and they sign in with only their password until they enroll again. Entra accounts delegate MFA to Microsoft and do not use HookWise TOTP.
 
 ### Microsoft Entra ID sign-in
 
@@ -1004,6 +1005,22 @@ Migrations are plain SQL files in `rust/core/migrations/` (one per former Alembi
 revision, applied in order and recorded in `alembic_version`), embedded in the binary.
 To change the schema, add the next numbered file and append it to `REVISIONS` in
 `rust/core/src/migrate.rs`.
+
+With `DATABASE_APP_USER` set, as in the bundled Compose files, only the migrations use the user of
+`DATABASE_URL`. They create that role, derive its password from `SECRET_KEY` and grant it access to the
+rows; web, worker and beat connect with it and cannot change the schema or reach the server's files.
+The user of `DATABASE_URL` needs the right to create roles. A `pg_dump` contains the role's grants but not
+the role itself: dump with `--no-acl` to restore on another server; `hookwise migrate` grants the access again.
+
+### Redis persistence
+
+The bundled Compose files keep Redis data in an append-only file, so a crash loses at most about the last
+second of sign-outs and queued jobs. A volume that only holds `dump.rdb` is converted when the container
+starts. In your own Redis setup do **not** simply add `--appendonly yes` to a server that already has data:
+it would start empty. Run `redis-cli config set appendonly yes` on the running server first.
+
+If you go back to an older Compose file and later return, delete `appendonlydir` from the volume before
+returning. Redis would otherwise load that older file and ignore the newer `dump.rdb`.
 
 ---
 
