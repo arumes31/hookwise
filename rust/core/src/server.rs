@@ -5,9 +5,8 @@ use std::net::SocketAddr;
 
 use axum::Router;
 use axum::extract::{ConnectInfo, Request};
-use hyper_util::rt::{TokioExecutor, TokioIo, TokioTimer};
-use hyper_util::server::conn::auto::Builder;
-use hyper_util::server::graceful::GracefulShutdown;
+use hyper::server::conn::http1;
+use hyper_util::rt::{TokioIo, TokioTimer};
 use hyper_util::service::TowerToHyperService;
 
 /// How long a client may take for the headers of a request, also on an idle connection. Above
@@ -36,11 +35,11 @@ async fn serve_connections(
     header_timeout: std::time::Duration,
     shutdown: impl Future<Output = ()>,
 ) {
-    let mut http = Builder::new(TokioExecutor::new());
-    http.http1()
-        .timer(TokioTimer::new())
+    let mut http = http1::Builder::new();
+    http.timer(TokioTimer::new())
         .header_read_timeout(header_timeout);
-    let connections = GracefulShutdown::new();
+    // Every connection holds a receiver until it ends, so `closed` below waits for all of them.
+    let (stop, _) = tokio::sync::watch::channel(());
     let mut shutdown = std::pin::pin!(shutdown);
     loop {
         let (stream, addr) = tokio::select! {
@@ -49,17 +48,26 @@ async fn serve_connections(
         };
         let app = router.clone().layer(axum::Extension(ConnectInfo(addr)));
         let conn = http
-            .serve_connection_with_upgrades(TokioIo::new(stream), TowerToHyperService::new(app))
-            .into_owned();
-        let conn = connections.watch(conn);
+            .serve_connection(TokioIo::new(stream), TowerToHyperService::new(app))
+            .with_upgrades();
+        let mut stopping = stop.subscribe();
         tokio::spawn(async move {
-            if let Err(e) = conn.await {
+            let mut conn = std::pin::pin!(conn);
+            let ended = tokio::select! {
+                r = conn.as_mut() => r,
+                _ = stopping.changed() => {
+                    conn.as_mut().graceful_shutdown();
+                    conn.await
+                }
+            };
+            if let Err(e) = ended {
                 tracing::debug!("connection closed: {e}");
             }
         });
     }
     drop(listener);
-    connections.shutdown().await;
+    let _ = stop.send(());
+    stop.closed().await;
 }
 
 pub async fn shutdown_signal() {

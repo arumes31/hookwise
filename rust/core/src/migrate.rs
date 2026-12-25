@@ -349,10 +349,11 @@ pub(crate) mod tests {
         upgrade(&db).await.unwrap();
         let role = format!("Hookwise app {}", std::process::id());
         // The second call is a restart with another SECRET_KEY.
-        for password in ["first", "it's 100% new"] {
-            ensure_app_role(&db, &role, password).await.unwrap();
+        for _ in 0..2 {
+            let password = format!("{}'%s", crate::models::new_id());
+            ensure_app_role(&db, &role, &password).await.unwrap();
             let opts = (*db.connect_options()).clone();
-            let app = PgPool::connect_with(opts.username(&role).password(password))
+            let app = PgPool::connect_with(opts.username(&role).password(&password))
                 .await
                 .unwrap();
             ensure_head(&app).await.unwrap();
@@ -380,7 +381,7 @@ pub(crate) mod tests {
             app.close().await;
         }
         assert!(
-            ensure_app_role(&db, db.connect_options().get_username(), "x")
+            ensure_app_role(&db, db.connect_options().get_username(), &role)
                 .await
                 .is_err()
         );

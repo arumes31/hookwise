@@ -26,7 +26,8 @@ qrcode = { version = "0.15", default-features = false }
 hex = "0.4"
 indexmap = "2"
 hmac = "0.13"
-hyper-util = { version = "0.1", features = ["http1", "server-auto", "server-graceful", "service", "tokio"] }
+hyper = { version = "1", features = ["http1", "server"] }
+hyper-util = { version = "0.1", features = ["service", "tokio"] }
 minijinja = { version = "3", features = ["serde", "urlencode", "preserve_order", "builtins"] }
 minijinja-contrib = { version = "3", features = ["pycompat"] }
 rand = "0.10"
