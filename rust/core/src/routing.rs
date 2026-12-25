@@ -241,6 +241,15 @@ pub fn apply_mapping(data: &Json, raw_mapping: Option<&str>) -> Map<String, Json
     mapped
 }
 
+const MAX_RULES: usize = 200;
+pub const TOO_MANY_RULES: &str = "An endpoint can have at most 200 routing rules.";
+
+/// Every rule costs a regex compilation and a match. Checked where rules are entered, not where they
+/// are applied: skipping rules of a stored endpoint would route its alerts wrongly.
+pub fn too_many_rules(raw_rules: Option<&str>) -> bool {
+    json_list(raw_rules).len() > MAX_RULES
+}
+
 /// `apply_rules(data, raw_rules)`: (overrides, matched rules).
 pub fn apply_rules(data: &Json, raw_rules: Option<&str>) -> (Map<String, Json>, Vec<Json>) {
     let mut overrides = Map::new();

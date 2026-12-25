@@ -128,8 +128,10 @@ pub async fn check_limits(cx: &mut Ctx) -> Result<bool> {
             .await?
     };
     let per_minute = i64::from(configured.unwrap_or(60)).clamp(1, 10000) as u64;
-    let endpoint_key = if config_id.is_empty() {
-        "unknown-endpoint".to_string()
+    // Unknown ids share one budget per address, or every random id would bring a fresh one. They do not
+    // count as rejections: those would also block the address's valid endpoints.
+    let endpoint_key = if configured.is_none() {
+        format!("unknown-endpoint:{}", cx.remote_addr)
     } else {
         config_id
     };
@@ -273,7 +275,8 @@ async fn validate_auth(cx: &Ctx, config: &Rec) -> (bool, String, u16) {
             Ok(t) => t,
             Err(_) => return fail("Endpoint authentication secret unavailable", 503),
         };
-        if !crate::crypto::constant_eq(token.as_bytes(), expected.as_bytes()) {
+        if expected.is_empty() || !crate::crypto::constant_eq(token.as_bytes(), expected.as_bytes())
+        {
             return fail("Invalid Bearer Token", 401);
         }
     }

@@ -717,6 +717,14 @@ pub async fn replay_webhook(cx: &mut Ctx) -> Result<Resp> {
                 &json!({"status": "enqueue_failed", "message": "Replay retained for retry"}),
             ));
         }
+        crate::auth::audit(
+            cx,
+            "history_replay",
+            log.s("config_id"),
+            &format!("Queued replay for log {}", log.id()),
+        )
+        .await
+        .map_err(|e| anyhow::anyhow!("{e:?}"))?;
         let name = log.str_or("config_name", "");
         crate::live::log_to_web(
             &cx.app.redis,

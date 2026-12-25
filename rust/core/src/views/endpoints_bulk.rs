@@ -241,6 +241,11 @@ async fn import_endpoint(cx: &mut Ctx) -> Result<Resp> {
         };
         super::endpoints::put(&mut f, key, v);
     }
+    if let Some(V::S(rules)) = f.get("routing_rules")
+        && crate::routing::too_many_rules(rules.as_deref())
+    {
+        return Ok(error(crate::routing::TOO_MANY_RULES));
+    }
     let plain = crate::user_sessions::token_urlsafe(32);
     f.insert(
         "bearer_token",
