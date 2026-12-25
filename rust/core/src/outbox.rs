@@ -78,11 +78,18 @@ pub async fn stage_delivery(
 /// `dispatch_outbox`: push one committed outbox row to the queue and record the result.
 pub async fn dispatch_outbox(app: &App, outbox_id: &str) -> anyhow::Result<bool> {
     let db = &app.db;
-    let row = sqlx::query("SELECT log_id, arguments, attempts FROM delivery_outbox WHERE id = $1")
-        .bind(outbox_id)
-        .fetch_optional(db)
-        .await?;
+    let row = sqlx::query(
+        "SELECT log_id, arguments, attempts, status FROM delivery_outbox WHERE id = $1",
+    )
+    .bind(outbox_id)
+    .fetch_optional(db)
+    .await?;
     let Some(row) = row else { return Ok(false) };
+    // Only a claimed row is pushed: one that another dispatcher finished has no arguments left.
+    let status: String = row.get("status");
+    if status != "dispatching" {
+        return Ok(status != "pending");
+    }
     let log_id: String = row.get("log_id");
     let arguments: String = row.get("arguments");
     let attempts: i32 = row.get("attempts");
@@ -153,7 +160,11 @@ pub async fn dispatch_outbox(app: &App, outbox_id: &str) -> anyhow::Result<bool>
     let mut tx = db.begin().await?;
     if let Err(e) = pushed {
         let msg: String = format!("{e}").chars().take(2000).collect();
-        sqlx::query("UPDATE delivery_outbox SET attempts = $1, status = 'pending', last_error = $2 WHERE id = $3").bind(attempts).bind(msg).bind(outbox_id).execute(&mut *tx).await?;
+        let kept = sqlx::query("UPDATE delivery_outbox SET attempts = $1, status = 'pending', last_error = $2 WHERE id = $3 AND status = 'dispatching'").bind(attempts).bind(msg).bind(outbox_id).execute(&mut *tx).await?;
+        if kept.rows_affected() == 0 {
+            // Another dispatcher finished or reclaimed the row meanwhile; its result stands.
+            return Ok(true);
+        }
         sqlx::query("UPDATE webhook_log SET status = 'enqueue_failed', error_type = 'task_enqueue_failed', error_message = 'Task broker unavailable; durable outbox will retry.' WHERE id = $1")
             .bind(&log_id)
             .execute(&mut *tx)
@@ -162,7 +173,8 @@ pub async fn dispatch_outbox(app: &App, outbox_id: &str) -> anyhow::Result<bool>
         return Ok(false);
     }
     let now = now_naive();
-    sqlx::query("UPDATE delivery_outbox SET attempts = $1, status = 'dispatched', last_error = NULL, dispatched_at = $2 WHERE id = $3").bind(attempts).bind(now).bind(outbox_id).execute(&mut *tx).await?;
+    // The job carries the payload now; the outbox keeps no second copy of it.
+    sqlx::query("UPDATE delivery_outbox SET attempts = $1, status = 'dispatched', last_error = NULL, dispatched_at = $2, arguments = '{}' WHERE id = $3").bind(attempts).bind(now).bind(outbox_id).execute(&mut *tx).await?;
     // A worker may already have picked the job up and moved the log on ("processing" and
     // later): only a log still waiting for the queue becomes "queued" and loses its error.
     sqlx::query(
