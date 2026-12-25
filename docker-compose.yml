@@ -33,6 +33,9 @@ services:
       - "CELERY_BROKER_URL=redis://:${REDIS_PASSWORD}@redis:6379/0"
       - "CELERY_CONCURRENCY=${CELERY_CONCURRENCY:-20}"
       - "DATABASE_URL=postgresql://${POSTGRES_USER:-hookwise}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-hookwise}"
+      # The app works as this role, which can only read and write rows. DATABASE_URL's user creates
+      # it and runs the migrations.
+      - "DATABASE_APP_USER=hookwise_app"
       - "POSTGRES_USER=hookwise"
       - "POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}"
       - "POSTGRES_DB=hookwise"
@@ -184,8 +187,25 @@ services:
     networks: [backend]
     container_name: hookwise-redis
     restart: unless-stopped
-    command: >
-      sh -c "redis-server --requirepass $$REDIS_PASSWORD"
+    # The append-only file keeps sign-outs and queued jobs through a crash (up to the last second).
+    # Redis ignores an existing dump.rdb once it is on, so a volume from before is converted first.
+    command:
+      - sh
+      - -ec
+      - |
+        if [ -s dump.rdb ] && [ ! -s appendonlydir/appendonly.aof.manifest ]; then
+          echo "Converting dump.rdb to an append-only file"
+          cli() { redis-cli -s /tmp/convert.sock "$$@"; }
+          redis-server --port 0 --unixsocket /tmp/convert.sock &
+          until [ "$$(cli ping 2>/dev/null)" = PONG ]; do kill -0 $$!; sleep 0.2; done
+          cli config set appendonly yes
+          while cli info persistence | grep -qE 'aof_rewrite_(in_progress|scheduled):1'; do sleep 0.2; done
+          cli info persistence | grep -q aof_last_bgrewrite_status:ok
+          cli shutdown
+          wait $$!
+          [ -s appendonlydir/appendonly.aof.manifest ]
+        fi
+        exec redis-server --requirepass "$$REDIS_PASSWORD" --appendonly yes
     environment:
       - "REDIS_PASSWORD=${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}"
     volumes:
@@ -195,6 +215,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+      start_period: 60s
 
   postgres:
     image: postgres:16.16-alpine

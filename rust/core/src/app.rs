@@ -6,8 +6,10 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use anyhow::{Context, Result, bail};
+use hmac::{Hmac, KeyInit, Mac};
 use minijinja::value::Value;
 use sha2::{Digest, Sha256};
+use sqlx::postgres::PgConnectOptions;
 
 use crate::flask_session::Codec;
 use crate::templates::Templates;
@@ -17,6 +19,8 @@ pub struct Config {
     pub session_cookie_secure: bool,
     pub max_content_length: usize,
     pub database_url: String,
+    /// The role the app works as (`DATABASE_APP_USER`); unset: the user of `database_url`.
+    pub database_app_user: Option<String>,
     pub rbac_enforce: String,
     pub redis_url: String,
     pub limiter_storage: String,
@@ -35,6 +39,11 @@ impl Config {
             }
             None => bail!("SECRET_KEY env var is required"),
         };
+        if secret_key == "your_very_secret_key" {
+            bail!(
+                "SECRET_KEY is the sample value from .env.example, so anyone could sign their own session. Set a random value; everyone then signs in again."
+            );
+        }
         if let Some(key) = env("ENCRYPTION_KEY") {
             crate::crypto::reject_published_encryption_key(&key)?;
         }
@@ -67,6 +76,7 @@ impl Config {
             database_url: env("DATABASE_URL")
                 .filter(|u| !u.is_empty())
                 .ok_or_else(|| anyhow::anyhow!("DATABASE_URL must be set"))?,
+            database_app_user: env("DATABASE_APP_USER").filter(|u| !u.is_empty()),
             rbac_enforce: if ["off", "log", "on"].contains(&rbac.as_str()) {
                 rbac
             } else {
@@ -77,6 +87,24 @@ impl Config {
                 .unwrap_or_else(|| redis_url.clone()),
             redis_url,
         })
+    }
+}
+
+impl Config {
+    /// The connection of `DATABASE_URL`, whose user owns the schema.
+    pub fn owner_options(&self) -> Result<PgConnectOptions> {
+        self.database_url
+            .replacen("postgresql+psycopg2://", "postgresql://", 1)
+            .parse()
+            .context("database URL")
+    }
+
+    /// The password of `database_app_user`: derived, so that every process of the stack knows it.
+    pub fn app_role_password(&self) -> String {
+        let mut mac =
+            Hmac::<Sha256>::new_from_slice(self.secret_key.as_bytes()).expect("any key length");
+        mac.update(b"hookwise database role");
+        hex::encode(mac.finalize().into_bytes())
     }
 }
 
@@ -172,14 +200,13 @@ impl App {
         crate::proxyfix::warn_on_risky_trust();
         let root = root_dir();
         let static_assets = Arc::new(StaticAssets::build(&root.join("static"))?);
+        let mut options = config.owner_options()?;
+        if let Some(role) = &config.database_app_user {
+            options = options.username(role).password(&config.app_role_password());
+        }
         let db = sqlx::postgres::PgPoolOptions::new()
             .max_connections(30)
-            .connect_lazy(&config.database_url.replacen(
-                "postgresql+psycopg2://",
-                "postgresql://",
-                1,
-            ))
-            .context("database URL")?;
+            .connect_lazy_with(options);
         // Bounded waits, so a stalled Redis fails a call instead of hanging it (nothing blocking
         // runs on this connection; the worker's BLMOVE has its own).
         let bounded = || {

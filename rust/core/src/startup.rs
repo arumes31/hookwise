@@ -62,8 +62,20 @@ pub async fn ensure_celery_drained(app: &App) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// With `DATABASE_APP_USER` the app itself cannot change the schema, so this connects as the user of
+/// `DATABASE_URL` and then gives the app's role access to what the migrations created.
 pub async fn migrate(app: &App) -> anyhow::Result<()> {
-    crate::migrate::upgrade(&app.db).await
+    let Some(role) = &app.config.database_app_user else {
+        return crate::migrate::upgrade(&app.db).await;
+    };
+    let owner = sqlx::postgres::PgPoolOptions::new()
+        .max_connections(1)
+        .connect_with(app.config.owner_options()?)
+        .await?;
+    crate::migrate::upgrade(&owner).await?;
+    crate::migrate::ensure_app_role(&owner, role, &app.config.app_role_password()).await?;
+    owner.close().await;
+    Ok(())
 }
 
 /// Worker and beat start like the web app did (create_app): upgrade or require head first.
