@@ -69,7 +69,8 @@ fi
 # evaluating each rule on the endpoints' recent payloads must give the same result as the
 # Python release (its own code, run in the old image).
 say "checking stored routing regexes under PCRE2 (ADR-005)"
-$COMPOSE run --rm -T --no-deps hookwise-migrate hookwise check-regexes \
+# Without DATABASE_APP_USER: the migration below creates that role.
+$COMPOSE run --rm -T --no-deps -e DATABASE_APP_USER= hookwise-migrate hookwise check-regexes \
   || { say "some stored regexes do not compile under PCRE2; rewrite them (listed above) and run again. Nothing changed."; exit 1; }
 sample=$(mktemp)
 trap 'rm -f "$sample"' EXIT  # holds patterns and payload values

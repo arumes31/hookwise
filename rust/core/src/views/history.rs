@@ -711,12 +711,6 @@ pub async fn replay_webhook(cx: &mut Ctx) -> Result<Resp> {
             .filter(|s| !s.is_empty())
             .map_or_else(|| take(&original, 100), str::to_string);
         let (_, dispatched) = stage_replay(cx, &log, &request_id, &correlation, &data).await?;
-        if !dispatched {
-            return Ok(Resp::json(
-                503,
-                &json!({"status": "enqueue_failed", "message": "Replay retained for retry"}),
-            ));
-        }
         crate::auth::audit(
             cx,
             "history_replay",
@@ -725,6 +719,12 @@ pub async fn replay_webhook(cx: &mut Ctx) -> Result<Resp> {
         )
         .await
         .map_err(|e| anyhow::anyhow!("{e:?}"))?;
+        if !dispatched {
+            return Ok(Resp::json(
+                503,
+                &json!({"status": "enqueue_failed", "message": "Replay retained for retry"}),
+            ));
+        }
         let name = log.str_or("config_name", "");
         crate::live::log_to_web(
             &cx.app.redis,

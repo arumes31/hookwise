@@ -37,7 +37,8 @@ All notable changes to this project will be documented in this file.
   role keys with 400 and passwords shorter than 8 characters.
 
 ### Fixed
-- Two alerts with the same summary that arrive at the same moment no longer create two tickets.
+- Two alerts with the same summary that arrive at the same moment share one ticket. A second one can still appear while
+  ConnectWise takes longer than 45 seconds to answer.
 - A delivery whose endpoint allows more than 6 attempts now retries up to that number and then goes to the
   dead-letter queue; before it stopped after 6 and stayed in `retrying`.
 - Replaying or retrying a dead-lettered or failed delivery now removes it from the dead-letter queue once the

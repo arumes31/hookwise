@@ -1009,7 +1009,8 @@ To change the schema, add the next numbered file and append it to `REVISIONS` in
 With `DATABASE_APP_USER` set, as in the bundled Compose files, only the migrations use the user of
 `DATABASE_URL`. They create that role, derive its password from `SECRET_KEY` and grant it access to the
 rows; web, worker and beat connect with it and cannot change the schema or reach the server's files.
-The user of `DATABASE_URL` needs the right to create roles.
+The user of `DATABASE_URL` needs the right to create roles. A `pg_dump` contains the role's grants but not
+the role itself: dump with `--no-acl` to restore on another server; `hookwise migrate` grants the access again.
 
 ### Redis persistence
 

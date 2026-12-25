@@ -70,7 +70,10 @@ pub async fn migrate(app: &App) -> anyhow::Result<()> {
     };
     let owner = sqlx::postgres::PgPoolOptions::new()
         .max_connections(1)
-        .connect_with(app.config.owner_options()?)
+        // sqlx logs slow statements in full, and one of these sets the role's password.
+        .connect_with(sqlx::ConnectOptions::disable_statement_logging(
+            app.config.owner_options()?,
+        ))
         .await?;
     crate::migrate::upgrade(&owner).await?;
     crate::migrate::ensure_app_role(&owner, role, &app.config.app_role_password()).await?;
