@@ -46,8 +46,16 @@ pub async fn init_admin(app: &App, reset_password: bool) -> Result<()> {
         sqlx::query("SELECT id, password_hash FROM \"user\" WHERE username = 'admin' LIMIT 1")
             .fetch_optional(&app.db)
             .await?;
+    let sample = || {
+        anyhow::ensure!(
+            password != "admin",
+            "GUI_PASSWORD is the sample value from .env.example; set your own password"
+        );
+        Ok(())
+    };
     match row {
         None => {
+            sample()?;
             sqlx::query(
                 "INSERT INTO \"user\" (id, username, password_hash, is_2fa_enabled, role, created_at, auth_source, is_active, is_override_active) \
                  VALUES ($1, 'admin', $2, false, 'admin', $3, 'local', true, false)",
@@ -59,17 +67,21 @@ pub async fn init_admin(app: &App, reset_password: bool) -> Result<()> {
             .await?;
         }
         Some(r) if reset_password => {
+            sample()?;
             let (id, hash): (String, String) = (r.get("id"), r.get("password_hash"));
             if !verify_password(&hash, &password).await? {
                 // Abort without changing the password if the registry cannot prove it.
                 crate::user_sessions::revoke_all(&mut app.redis.clone(), &id)
                     .await
                     .map_err(|e| anyhow!("{}", e.0))?;
+                let mut tx = app.db.begin().await?;
                 sqlx::query("UPDATE \"user\" SET password_hash = $1 WHERE id = $2")
                     .bind(hash_password(&password).await?)
                     .bind(&id)
-                    .execute(&app.db)
+                    .execute(&mut *tx)
                     .await?;
+                crate::api_tokens::revoke_all(&mut tx, &id).await?;
+                tx.commit().await?;
                 tracing::warn!("Admin password reset to GUI_PASSWORD on explicit request.");
             }
         }

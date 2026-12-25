@@ -38,6 +38,16 @@ pub async fn list(db: &PgPool, user_id: &str) -> sqlx::Result<Vec<Rec>> {
     .await
 }
 
+/// Ends every token of a user whose password changed.
+pub async fn revoke_all(db: &mut sqlx::PgConnection, user_id: &str) -> sqlx::Result<()> {
+    sqlx::query("UPDATE api_token SET revoked_at = $2 WHERE user_id = $1 AND revoked_at IS NULL")
+        .bind(user_id)
+        .bind(now_naive())
+        .execute(db)
+        .await?;
+    Ok(())
+}
+
 /// A new token for the user, with its audit record, as (token id, secret); None when the user
 /// already has the maximum of active tokens. The secret is not recoverable afterwards.
 async fn create(
