@@ -11,6 +11,9 @@ import time
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
+from typing import Any
+
+import pytest
 
 from .stack import BASE_URL, compose, literal, requires_stack, sql
 from .test_stack import _create_endpoint
@@ -18,11 +21,20 @@ from .test_stack import _create_endpoint
 pytestmark = requires_stack
 
 
-def _post(endpoint_id: str, token: str, name: str) -> int:
+PLAIN = {"status": "down", "monitor": {"name": "it-parallel"}, "msg": "parallel"}
+DEFENDER = {
+    "status": "down",
+    "Tenant": "it.example",
+    "TaskInfo": {"Command": "Get-CIPPAlertDefenderIncidents"},
+    "Results": [{"IncidentId": "4711", "AlertId": "a-1", "Title": "parallel"}],
+}
+
+
+def _post(endpoint_id: str, token: str, payload: dict[str, Any]) -> int:
     """Send one alert and return the HTTP status."""
     request = urllib.request.Request(
         f"{BASE_URL}/w/{endpoint_id}",
-        data=json.dumps({"status": "down", "monitor": {"name": name}, "msg": "parallel"}).encode(),
+        data=json.dumps(payload).encode(),
         headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
         method="POST",
     )
@@ -33,12 +45,13 @@ def _post(endpoint_id: str, token: str, name: str) -> int:
         return error.code
 
 
-def test_parallel_alerts_create_one_ticket() -> None:
+@pytest.mark.parametrize("payload", [PLAIN, DEFENDER], ids=["plain", "defender"])
+def test_parallel_alerts_create_one_ticket(payload: dict[str, Any]) -> None:
     """Equal alerts arriving together share one ticket, and the outbox keeps no copy of them."""
     name, token = f"IT parallel {secrets.token_hex(4)}", secrets.token_urlsafe(32)
     endpoint_id = _create_endpoint(name, "ACME", token)
     with ThreadPoolExecutor(8) as pool:
-        assert list(pool.map(lambda _: _post(endpoint_id, token, name), range(8))) == [202] * 8
+        assert list(pool.map(lambda _: _post(endpoint_id, token, payload), range(8))) == [202] * 8
 
     deadline = time.monotonic() + 90
     while True:
@@ -47,11 +60,14 @@ def test_parallel_alerts_create_one_ticket() -> None:
             "FROM webhook_log l LEFT JOIN delivery_outbox o ON o.log_id = l.id "
             f"WHERE l.config_id = {literal(endpoint_id)};"
         )
-        if all(log["status"] == "processed" for log in logs):
+        if all(log["status"] in {"processed", "skipped"} for log in logs):
             break
         assert time.monotonic() < deadline, logs
         time.sleep(1)
-    assert sorted(log["action"] for log in logs) == ["create"] + ["update"] * 7, logs
+    # A Defender alert that starts after the first one is done has nothing new to tell and is skipped.
+    done = [log["action"] for log in logs if log["status"] == "processed"]
+    assert done.count("create") == 1 and set(done) <= {"create", "update"}, logs
+    assert len(done) == 8 or payload is DEFENDER, logs
     assert {log["arguments"] for log in logs} == {"{}"}, logs
 
 
@@ -61,16 +77,16 @@ def test_unknown_endpoints_share_one_budget() -> None:
     endpoint_id = _create_endpoint(name, "ACME", token)
     with ThreadPoolExecutor(8) as pool:
         # More than two minutes' budget, so a minute that ends in between does not matter.
-        answers = list(pool.map(lambda _: _post(secrets.token_urlsafe(48), token, name), range(130)))
+        answers = list(pool.map(lambda _: _post(secrets.token_urlsafe(48), token, PLAIN), range(130)))
     assert set(answers) == {404, 429}, answers
-    assert _post(endpoint_id, token, name) == 202
+    assert _post(endpoint_id, token, PLAIN) == 202
 
 
 def test_the_app_is_no_database_superuser() -> None:
     """Web, worker and beat are connected, all as the restricted role."""
     users = sql(
         "SELECT json_agg(DISTINCT usename) FROM pg_stat_activity "
-        "WHERE datname = 'hookwise' AND pid <> pg_backend_pid();"
+        "WHERE datname = 'hookwise' AND backend_type = 'client backend' AND pid <> pg_backend_pid();"
     )
     assert users == ["hookwise_app"]
     rights = "SELECT to_json(rolsuper OR rolcreaterole OR rolcreatedb) FROM pg_roles WHERE rolname = 'hookwise_app';"

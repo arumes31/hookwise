@@ -1998,6 +1998,20 @@ async fn process_defender(
         } else {
             None
         };
+        if ticket_id.is_none() {
+            // The alert that held the lock may have created the ticket meanwhile. One that was known
+            // before is closed, see above.
+            let known: Option<Option<i32>> = sqlx::query_scalar("SELECT ticket_id FROM cipp_defender_incident_state WHERE config_id = $1 AND tenant_key = $2 AND incident_key = $3")
+                .bind(&ep.id)
+                .bind(&delta.tenant_key)
+                .bind(&inc.incident_key)
+                .fetch_optional(&app.db)
+                .await?;
+            ticket_id = known
+                .flatten()
+                .map(i64::from)
+                .filter(|t| Some(*t) != inc.ticket_id);
+        }
         if ticket_id.is_none()
             && let Some(co) = company
             && let Some(t) = cw::soft(client.find_open_ticket(
@@ -2135,6 +2149,8 @@ async fn process_defender(
             .await;
         }
         defender::persist(s, &ep.id, &delta.tenant_key, inc, Some(tid)).await?;
+        // The next alert must see the row, or both would insert it.
+        s.commit().await?;
         drop(lock);
         link_configuration(
             s,

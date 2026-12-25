@@ -162,7 +162,7 @@ pub async fn dispatch_outbox(app: &App, outbox_id: &str) -> anyhow::Result<bool>
         let msg: String = format!("{e}").chars().take(2000).collect();
         let kept = sqlx::query("UPDATE delivery_outbox SET attempts = $1, status = 'pending', last_error = $2 WHERE id = $3 AND status = 'dispatching'").bind(attempts).bind(msg).bind(outbox_id).execute(&mut *tx).await?;
         if kept.rows_affected() == 0 {
-            // Another dispatcher finished or reclaimed the row meanwhile; its result stands.
+            // Another dispatcher finished the row meanwhile; its result stands.
             return Ok(true);
         }
         sqlx::query("UPDATE webhook_log SET status = 'enqueue_failed', error_type = 'task_enqueue_failed', error_message = 'Task broker unavailable; durable outbox will retry.' WHERE id = $1")
