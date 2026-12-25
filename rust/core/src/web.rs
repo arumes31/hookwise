@@ -508,7 +508,7 @@ pub async fn csrf_error(cx: &mut Ctx, description: &str) -> Resp {
     }
 }
 
-const BODY_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(60);
+pub(crate) const BODY_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(60);
 
 /// The whole request: build the context, run Flask's cycle, turn the answer into axum's.
 pub async fn handle(app: Arc<App>, req: axum::extract::Request) -> Response {

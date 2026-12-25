@@ -353,12 +353,19 @@ pub async fn handle(app: Arc<App>, req: Request) -> Response {
         return r;
     }
     let live = live(app).await;
-    match live.svc.clone().oneshot(req).await {
-        Ok(resp) => resp.map(Body::new),
-        Err(e) => {
+    // A POST lasts as long as its body; a GET waits for events.
+    let limit = if req.method() == axum::http::Method::POST {
+        crate::web::BODY_TIMEOUT
+    } else {
+        std::time::Duration::MAX
+    };
+    match tokio::time::timeout(limit, live.svc.clone().oneshot(req)).await {
+        Ok(Ok(resp)) => resp.map(Body::new),
+        Ok(Err(e)) => {
             tracing::error!("socket.io service failed: {e}");
             axum::http::StatusCode::INTERNAL_SERVER_ERROR.into_response()
         }
+        Err(_) => axum::http::StatusCode::REQUEST_TIMEOUT.into_response(),
     }
 }
 

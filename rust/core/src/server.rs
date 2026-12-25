@@ -280,6 +280,12 @@ pub async fn run(args: &[String]) -> i32 {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::time::Duration;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
     #[test]
     fn compare_flags_engine_differences() {
         let same = "{\"config_id\":\"c\",\"rule\":1,\"pattern\":\"^db-\\\\d+$\",\"value\":\"DB-12\",\"matched\":true}\n";
@@ -287,19 +293,23 @@ mod tests {
         let differs = "{\"config_id\":\"c\",\"rule\":1,\"pattern\":\"(?:web){e<=1}\",\"value\":\"wab\",\"matched\":true}\n";
         assert_eq!(super::compare_regexes(differs.as_bytes()), 1);
     }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use std::time::Duration;
-    use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
     #[tokio::test]
-    async fn slow_headers_end_the_connection() {
-        let router = Router::new().fallback(|req: Request| async move {
-            let ConnectInfo(peer) = req.extensions().get::<ConnectInfo<SocketAddr>>().unwrap();
-            peer.ip().to_string()
+    async fn slow_headers_end_the_connection_and_a_stop_waits_for_requests() {
+        let started = Arc::new(tokio::sync::Notify::new());
+        let done = Arc::new(AtomicBool::new(false));
+        let seen = (started.clone(), done.clone());
+        let router = Router::new().fallback(move |req: Request| {
+            let (started, done) = seen.clone();
+            async move {
+                if req.uri().path() == "/slow" {
+                    started.notify_one();
+                    tokio::time::sleep(Duration::from_millis(500)).await;
+                    done.store(true, Ordering::SeqCst);
+                }
+                let ConnectInfo(peer) = req.extensions().get::<ConnectInfo<SocketAddr>>().unwrap();
+                peer.ip().to_string()
+            }
         });
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
@@ -326,10 +336,16 @@ mod tests {
         for slow in [&b""[..], b"GET / HTTP/1.1\r\nHost: x\r\n"] {
             assert!(!answer(slow).await.contains("200 OK"));
         }
-        stop.send(()).unwrap();
-        tokio::time::timeout(Duration::from_secs(10), server)
-            .await
-            .expect("the server did not stop")
-            .unwrap();
+        let (last, answered_first) =
+            tokio::join!(answer(b"GET /slow HTTP/1.1\r\nHost: x\r\n\r\n"), async {
+                started.notified().await;
+                stop.send(()).unwrap();
+                tokio::time::timeout(Duration::from_secs(10), server)
+                    .await
+                    .expect("the server did not stop")
+                    .unwrap();
+                done.load(Ordering::SeqCst)
+            });
+        assert!(answered_first && last.starts_with("HTTP/1.1 200"));
     }
 }
