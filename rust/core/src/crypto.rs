@@ -259,7 +259,12 @@ fn totp_at(secret: &str, counter: u64) -> Option<String> {
     while !padded.len().is_multiple_of(8) {
         padded.push('=');
     }
-    let key = base32::decode(base32::Alphabet::Rfc4648 { padding: true }, &padded)?;
+    // Like pyotp (Python's b32decode), accept trailing nonzero bits in the last symbol.
+    let mut key = vec![0u8; base32::RFC4648.decoded_length(&padded).ok()?];
+    match base32::RFC4648.decode_buf(&padded, &mut key) {
+        Ok(_) | Err(base32::Error::Noncanonical { .. }) => {}
+        Err(_) => return None,
+    }
     let mut mac = Hmac::<Sha1>::new_from_slice(&key).ok()?;
     mac.update(&counter.to_be_bytes());
     let h = mac.finalize().into_bytes();
@@ -392,10 +397,18 @@ mod tests {
     #[test]
     fn totp_rfc6238_vector() {
         // RFC 6238 SHA-1 secret "12345678901234567890" at T=59s -> 94287082 (8 digits) -> 287082.
-        let secret = base32::encode(
-            base32::Alphabet::Rfc4648 { padding: false },
-            b"12345678901234567890",
-        );
+        let secret = base32::RFC4648_NOPAD.encode(b"12345678901234567890");
         assert_eq!(totp_at(&secret, 1).as_deref(), Some("287082"));
+    }
+
+    #[test]
+    fn totp_accepts_noncanonical_and_rejects_invalid_secrets() {
+        // The two secrets differ only in the unused trailing bit of the last symbol (both are
+        // b"abcdefgh"); pyotp, via Python's b32decode, accepts both.
+        assert!(totp_at("MFRGGZDFMZTWQ", 1).is_some());
+        assert_eq!(totp_at("MFRGGZDFMZTWR", 1), totp_at("MFRGGZDFMZTWQ", 1));
+        assert!(totp_at("jbswy3dpehpk3pxp", 1).is_some());
+        assert!(totp_at("not base32!", 1).is_none());
+        assert!(totp_at("ABC", 1).is_none());
     }
 }
